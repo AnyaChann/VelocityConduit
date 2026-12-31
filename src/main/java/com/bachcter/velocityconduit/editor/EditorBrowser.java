@@ -8,6 +8,7 @@ import com.bachcter.velocityconduit.editor.schema.CommandSchema;
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.editor.schema.FieldSpec;
 import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.types.CommandFactory;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import com.bachcter.velocityconduit.types.CommandTypeRegistry;
 import com.bachcter.velocityconduit.util.CommandValidator;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 /**
@@ -49,11 +51,11 @@ import java.util.function.Supplier;
 public final class EditorBrowser {
    /** Presentation-only sets used to tell "fields" from "extra fields (kept)" in the detail view. */
    private static final Set<String> KNOWN_COMMAND_FIELDS = Set.of(
-      "type", "command", "aliases", "enabled", "permission", "cooldown", "sound", "message", "view_permission", "to-run", "actions", "subcommands"
+      "type", "command", "aliases", "enabled", "permission", "cooldown", "sound", "message", "view_permission", "to-run", "actions", "subcommands", "while-running"
    );
    private static final Set<String> KNOWN_TRIGGER_FIELDS = Set.of(
       "on", "enabled", "actions", "from", "to", "conditions", "proxy_conditions", "once", "cooldown", "max_times",
-      "then", "every", "start", "scope", "at", "days", "timezone", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external"
+      "then", "every", "start", "scope", "at", "days", "timezone", "on_failure", "on_error", "commands", "cancel", "arguments", "pack_status", "external", "while-running"
    );
 
    /**
@@ -103,7 +105,7 @@ public final class EditorBrowser {
    }
 
    /** A view the chat layer can render. */
-   public sealed interface View permits Listing, Detail, DraftView, CommandForm, ActionList, StepList, SubcommandList, DiffView, FlowView, FlowMapView, DryRunView, BackupGroups, BackupSnapshots, BackupInspect, Failure {
+   public sealed interface View permits Listing, Detail, DraftView, CommandForm, ActionList, StepList, SubcommandList, PartList, DiffView, FlowView, FlowMapView, DryRunView, BackupGroups, BackupSnapshots, BackupInspect, Failure {
    }
 
    /** A page of definitions of one kind, already filtered by the query. */
@@ -126,6 +128,9 @@ public final class EditorBrowser {
    /**
     * A type-specific command form (M8c): only the fields valid for the selected type are offered. Foreign fields are
     * listed separately so the admin can see they are kept.
+    *
+    * @param conditions      M43c: the conditions as they are written, for the editor that a trigger's have
+    * @param conditionSchema what such conditions can be
     */
    public record CommandForm(
       DefinitionEntry entry,
@@ -136,13 +141,16 @@ public final class EditorBrowser {
       List<Field> inactiveFields,
       List<ParameterRow> parameters,
       boolean canEditHere,
-      List<String> capabilities
+      List<String> capabilities,
+      Object conditions,
+      Map<String, Object> conditionSchema,
+      List<ActionSlotRegistry.Slot> actionSlots
    ) implements View {
       public CommandForm(
          DefinitionEntry entry, String type, List<String> types, List<FormField> fields, List<Field> extraFields,
          List<Field> inactiveFields, List<ParameterRow> parameters, boolean canEditHere
       ) {
-         this(entry, type, types, fields, extraFields, inactiveFields, parameters, canEditHere, List.of());
+         this(entry, type, types, fields, extraFields, inactiveFields, parameters, canEditHere, List.of(), null, Map.of(), List.of());
       }
    }
 
@@ -151,17 +159,21 @@ public final class EditorBrowser {
    }
 
    /** One form input: its schema, and the definition's current value as text (empty when unset). */
-   public record FormField(String key, boolean required, String help, String value, FieldKind kind, boolean formatted, com.bachcter.velocityconduit.editor.schema.FieldOffer offer) {
+   public record FormField(String key, boolean required, String help, String value, FieldKind kind, boolean formatted, com.bachcter.velocityconduit.editor.schema.FieldOffer offer, boolean common) {
    }
 
-   /** The ordered action list of a sequence command (M8c), with the entry types valid for a command sequence. */
+   /**
+    * The ordered action list of a sequence command (M8c), with the entry types valid for a command sequence.
+    *
+    * @param typesInside M43d: the types for a list below a {@code for_each}, where they are others; else empty
+    */
    public record ActionList(
-      DefinitionEntry entry, String commandType, String listRoute, List<ActionRow> entries, List<String> types, boolean canEditHere, String slot
+      DefinitionEntry entry, String commandType, String listRoute, List<ActionRow> entries, List<String> types, boolean canEditHere, String slot, List<String> typesInside
    ) implements View {
       public ActionList(
          DefinitionEntry entry, String commandType, String listRoute, List<ActionRow> entries, List<String> types, boolean canEditHere
       ) {
-         this(entry, commandType, listRoute, entries, types, canEditHere, ActionSlotRegistry.COMMAND_ACTIONS);
+         this(entry, commandType, listRoute, entries, types, canEditHere, ActionSlotRegistry.COMMAND_ACTIONS, List.of());
       }
    }
 
@@ -171,11 +183,18 @@ public final class EditorBrowser {
     */
    public record ActionRow(
       int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable,
-      List<String> textFields, String line
+      List<String> textFields, String line, Map<String, Object> conditions, List<RowPart> parts
    ) {
       public ActionRow {
+         conditions = conditions == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(conditions));
+         parts = parts == null ? List.of() : List.copyOf(parts);
          textFields = textFields == null ? List.of() : List.copyOf(textFields);
          line = line == null ? "" : line;
+      }
+
+      /** M43d: a row without conditions, and no list of actions inside it. */
+      public ActionRow(int index, String type, String summary, Map<String, String> fields, List<String> foreignFields, String effect, boolean renderable, List<String> textFields, String line) {
+         this(index, type, summary, fields, foreignFields, effect, renderable, textFields, line, Map.of(), List.of());
       }
 
       /** A row with preview metadata but no player-visible text fields named. */
@@ -187,6 +206,19 @@ public final class EditorBrowser {
       public ActionRow(int index, String type, String summary, Map<String, String> fields, List<String> foreignFields) {
          this(index, type, summary, fields, foreignFields, ActionTypeRegistry.Preview.OTHER.effect(), false);
       }
+   }
+
+   /**
+    * M43d: a list of actions inside an action.
+    *
+    * @param key        the field it belongs to: branches, else, otherwise or actions
+    * @param number     which branch it is, counted from 1; 0 when it is none
+    * @param path       where it stands below the action, as {@link ActionPlace} reads it: {@code branches.1.actions}
+    * @param conditions what a branch needs to run, as the form for conditions reads it; null when it has none of its own
+    * @param weight     how often a branch is drawn; empty when it is not
+    * @param there      whether the list stands in the file; a list an action can do without may be missing
+    */
+   public record RowPart(String key, int number, String path, Object conditions, String weight, boolean there, List<ActionRow> rows) {
    }
 
    /** M13F F4.2: the numbered steps of a console_command, in the order the parser runs them. Keys are the stored keys. */
@@ -612,6 +644,11 @@ public final class EditorBrowser {
     * @param part the subcommand to show, or "" for the definition itself
     */
    public Showing showing(EditorActor actor, DraftTarget.Kind kind, String name, String part) throws Exception {
+      return this.showing(actor, kind, name, part, Map.of());
+   }
+
+   /** @param taken which branch to play, by the place of its action; see {@link ShowPlan.Choice} */
+   public Showing showing(EditorActor actor, DraftTarget.Kind kind, String name, String part, Map<String, Integer> taken) throws Exception {
       if (!EditorPermission.canEdit(actor)) {
          throw new EditorService.EditorPermissionException(com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
       }
@@ -624,11 +661,11 @@ public final class EditorBrowser {
       DefinitionEntry entry = found.get();
       DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
       if (session != null && session.target().name().equalsIgnoreCase(entry.name()) && session.target().sourceName().equalsIgnoreCase(entry.file())) {
-         return new Showing(ShowPlan.of(this.service.context(), session.target(), session.document(), session.baseText(), part, this::written), true);
+         return new Showing(ShowPlan.of(this.service.context(), session.target(), session.document(), session.baseText(), part, taken, this::written), true);
       }
 
       EditorService.SavedSource saved = this.service.readSaved(actor, new DraftTarget(kind, entry.name(), Path.of(entry.file())));
-      return new Showing(ShowPlan.of(this.service.context(), saved.target(), saved.document(), saved.text(), part, this::written), false);
+      return new Showing(ShowPlan.of(this.service.context(), saved.target(), saved.document(), saved.text(), part, taken, this::written), false);
    }
 
    /** M41: what <i>Show me</i> plays of actions somebody is still making, as they would be in a list. */
@@ -692,6 +729,23 @@ public final class EditorBrowser {
       ExportService.Body body = ExportService.bodyOf(kind, draft ? session.target().name() : entry.name(), text);
       String yaml = kind.directory() + ":\n" + body.text().replace("\r\n", "\n");
       return new Source(entry.file(), yaml, body.commentsKept(), draft, body.commentsKept() && this.editorWritable(entry, actor));
+   }
+
+   /** @param turned null when it cannot be turned line by line; {@code source} is what it was made of */
+   public record FullFormView(Source source, FullForm.Turned turned) {
+   }
+
+   /** M43d: a command, or one of its subcommands, with a list of actions in place of its short form. Nothing is changed: see {@link #editSource}. */
+   public FullFormView fullForm(EditorActor actor, String name, String part, java.util.function.Predicate<String> proxyKnows) throws Exception {
+      Source source = this.source(actor, DraftTarget.Kind.COMMAND, name);
+      String known = this.resolveEntry(actor, DraftTarget.Kind.COMMAND, name).map(DefinitionEntry::name).orElse(name);
+      Section command = DraftRoutes.section(DraftDocuments.load(source.yaml()), DraftTarget.Kind.COMMAND, known);
+      Section shown = command == null || CommandParts.usage(part) != 0 ? null : CommandParts.section(command, part);
+      java.util.Set<String> own = new java.util.HashSet<>();
+      if (shown != null) {
+         this.registries.commands().fieldsOf(CommandFactory.typeOf(shown)).forEach(field -> own.add(field.key()));
+      }
+      return new FullFormView(source, !source.editable() || shown == null ? null : FullForm.turn(source.yaml(), known, part, shown, own, proxyKnows));
    }
 
    /**
@@ -1069,17 +1123,23 @@ public final class EditorBrowser {
    }
 
    private View commandFormView(DefinitionEntry entry, Section section, EditorActor actor) {
-      String type = section == null ? "" : CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE)));
+      return this.commandFormView(entry, section, "", actor);
+   }
+
+   private View commandFormView(DefinitionEntry entry, Section section, String part, EditorActor actor) {
+      boolean usage = CommandParts.usage(part) > 0;
+      String type = CommandFactory.typeOf(section);
       List<FormField> fields = new ArrayList<>();
-      for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type).fields()) {
+      java.util.Set<String> common = CommandSchema.commonKeys(this.registries.commands());
+      for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type, usage).fields()) {
          Object value = section == null ? null : section.get(spec.key());
-         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value), spec.kind(), spec.formatted(), spec.offer()));
+         fields.add(new FormField(spec.key(), spec.required(), spec.help(), FieldCodec.display(spec.kind(), value), spec.kind(), spec.formatted(), spec.offer(), common.contains(spec.key())));
       }
 
       List<Field> extra = new ArrayList<>();
       if (section != null) {
          for (String key : section.getRoutesAsStrings(false)) {
-            if (!CommandSchema.allKnownKeys(this.registries.commands()).contains(key)) {
+            if (!CommandSchema.allKnownKeys(this.registries.commands(), usage).contains(key)) {
                extra.add(new Field(key, describe(section.get(key))));
             }
          }
@@ -1089,7 +1149,7 @@ public final class EditorBrowser {
       List<Field> inactive = new ArrayList<>();
       if (section != null && !type.isBlank() && CommandSchema.isKnownType(this.registries.commands(), type)) {
          for (String key : section.getRoutesAsStrings(false)) {
-            if (CommandSchema.allKnownKeys(this.registries.commands()).contains(key) && !CommandSchema.isAllowed(this.registries.commands(), type, key)) {
+            if (CommandSchema.allKnownKeys(this.registries.commands(), usage).contains(key) && !CommandSchema.isAllowed(this.registries.commands(), type, key, usage)) {
                inactive.add(new Field(key, describe(section.get(key))));
             }
          }
@@ -1097,9 +1157,10 @@ public final class EditorBrowser {
 
       // M13F F4.4: the parameter DSL lives in the command text; this is a read-only projection of what the parser reads.
       List<ParameterRow> parameters = new ArrayList<>();
-      String commandText = section == null ? "" : scalar(section.get("command"));
+      String commandText = section == null ? "" : scalar(section.get(usage ? CommandFactory.ARGUMENTS : "command"));
       if (!commandText.isBlank()) {
-         List<CommandParameter> parsed = CommandValidator.parseCommandLine(entry.name(), commandText, "", new Problems());
+         List<CommandParameter> parsed = usage ? CommandValidator.parseArguments(commandText, CommandFactory.ARGUMENTS, "", new Problems())
+            : CommandValidator.parseCommandLine(CommandParts.names(part).isEmpty() ? entry.name() : CommandParts.names(part).get(CommandParts.names(part).size() - 1), commandText, "", new Problems());
          if (parsed != null) {
             for (CommandParameter parameter : parsed) {
                parameters.add(new ParameterRow(parameter.name, parameter.baseType(), parameter.isOptional()));
@@ -1114,39 +1175,93 @@ public final class EditorBrowser {
          }
       }
 
-      return new CommandForm(entry, type, this.registries.commands().ids(), fields, extra, inactive, parameters, editorWritable(entry, actor), capabilities);
+      if (!usage && FullForm.can(section)) {
+         capabilities.add("full_form"); // M43d: written in a short form that can be turned into a list of actions
+      }
+
+      return new CommandForm(entry, type, this.registries.commands().ids(), fields, extra, inactive, parameters, editorWritable(entry, actor), capabilities,
+         section == null ? null : webValue(section.get("conditions")), this.conditionSchemaWithIntegrations(), this.slotsOf(DraftTarget.Kind.COMMAND));
+   }
+
+   /** M43c: the form of one part of a command, see {@link CommandParts}; that of a usage has {@code arguments} in place of {@code command}. */
+   public View commandForm(EditorActor actor, String name, String part) {
+      if (part == null || part.isEmpty()) {
+         return this.commandForm(actor, DraftTarget.Kind.COMMAND, name);
+      }
+
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, DraftTarget.Kind.COMMAND, name);
+      Section section = found.map(entry -> this.draftSection(actor, DraftTarget.Kind.COMMAND, name).orElseGet(() -> this.section(entry).orElse(null))).orElse(null);
+      Section shown = section == null ? null : CommandParts.section(section, part);
+      return shown == null ? new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.commandParts.gone", "part", part)) : this.commandFormView(found.get(), shown, part, actor);
+   }
+
+   /** Changes a command or one part of it: the check that it can be edited, the change, the new validation. @param change makes the edits for the thing at a route */
+   private Operation changed(EditorActor actor, DraftSession session, DraftTarget.Kind kind, String name, String part, BiFunction<YamlDocument, String, List<EditOp>> change) {
+      this.applyOps(session, CommandParts.edit(session.document(), definitionRoute(session, kind, name), part, change));
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   private Operation formChanged(EditorActor actor, DraftTarget.Kind kind, String name, String part, BiFunction<YamlDocument, String, List<EditOp>> change) {
+      this.requireEdit(actor);
+      this.requireCommandForm(kind);
+      return this.changed(actor, this.writableDraft(actor, kind, name), kind, name, part, change);
    }
 
    /** Applies a whole-form edit (type plus any fields); the returned draft is validated through the real parsers. */
    public Operation applyCommandForm(
       EditorActor actor, DraftTarget.Kind kind, String name, String type, Map<String, Object> fields
    ) {
-      this.requireEdit(actor);
-      this.requireCommandForm(kind);
-      DraftSession session = this.writableDraft(actor, kind, name);
-      String route = definitionRoute(session, kind, name);
+      return this.applyCommandForm(actor, kind, name, "", type, fields);
+   }
+
+   public Operation applyCommandForm(
+      EditorActor actor, DraftTarget.Kind kind, String name, String part, String type, Map<String, Object> fields
+   ) {
       // A null or blank type keeps the command's current type, so several fields can change in one batch (one revision).
-      String resolved = type == null || type.isBlank() ? CommandForms.currentType(session.document(), route) : type;
-      this.applyOps(session, CommandForms.apply(this.registries.commands(), session.document(), route, resolved, fields));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.formChanged(actor, kind, name, part, (document, route) -> CommandForms.apply(this.registries.commands(), document, route,
+         type == null || type.isBlank() ? CommandForms.currentType(document, route) : type, fields, CommandParts.usage(part) > 0));
    }
 
    /** Sets one field on a command; a field not valid for its type is refused before the draft changes. */
    public Operation setCommandField(EditorActor actor, DraftTarget.Kind kind, String name, String field, Object value) {
-      this.requireEdit(actor);
-      this.requireCommandForm(kind);
-      DraftSession session = this.writableDraft(actor, kind, name);
-      this.applyOps(session, CommandForms.set(this.registries.commands(), session.document(), definitionRoute(session, kind, name), field, value));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.setCommandField(actor, kind, name, "", field, value);
+   }
+
+   public Operation setCommandField(EditorActor actor, DraftTarget.Kind kind, String name, String part, String field, Object value) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> CommandForms.set(this.registries.commands(), document, route, field, value, CommandParts.usage(part) > 0));
    }
 
    /** Clears one known field; a foreign field is refused so it is never dropped implicitly. */
    public Operation clearCommandField(EditorActor actor, DraftTarget.Kind kind, String name, String field) {
-      this.requireEdit(actor);
-      this.requireCommandForm(kind);
-      DraftSession session = this.writableDraft(actor, kind, name);
-      this.applyOps(session, CommandForms.clear(this.registries.commands(), session.document(), definitionRoute(session, kind, name), field));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.clearCommandField(actor, kind, name, "", field);
+   }
+
+   public Operation clearCommandField(EditorActor actor, DraftTarget.Kind kind, String name, String part, String field) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> CommandForms.clear(this.registries.commands(), document, route, field));
+   }
+
+   // ---- M43c: the other ways to type a command ---------------------------------------------------------
+
+   /** One more way to type a command, or the subcommand {@code part}. */
+   public Operation addUsage(EditorActor actor, String name, String part, String arguments) {
+      return this.usageChanged(actor, name, (document, route) -> CommandParts.addUsage(document, route, part, arguments));
+   }
+
+   public Operation deleteUsage(EditorActor actor, String name, String part) {
+      return this.usageChanged(actor, name, (document, route) -> CommandParts.removeUsage(document, route, part));
+   }
+
+   public Operation copyUsage(EditorActor actor, String name, String part) {
+      return this.usageChanged(actor, name, (document, route) -> CommandParts.copyUsage(document, route, part));
+   }
+
+   public Operation moveUsage(EditorActor actor, String name, String part, int delta) {
+      return this.usageChanged(actor, name, (document, route) -> CommandParts.moveUsage(document, route, part, delta));
+   }
+
+   private Operation usageChanged(EditorActor actor, String name, BiFunction<YamlDocument, String, List<EditOp>> change) {
+      return this.formChanged(actor, DraftTarget.Kind.COMMAND, name, "", change);
    }
 
    // ---- M8c: action-list builder ---------------------------------------------------------------------
@@ -1168,10 +1283,15 @@ public final class EditorBrowser {
     * context but edited by the same engine.
     */
    public View actionList(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey) {
+      return this.actionList(actor, kind, name, "", slotKey);
+   }
+
+   /** M43c: the same for one part of a command, see {@link CommandParts}. */
+   public View actionList(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey) {
       this.requireBrowse(actor);
       ActionSlotRegistry.Slot slot;
       try {
-         slot = this.slot(kind, slotKey);
+         slot = this.slot(kind, ActionPlace.of(slotKey).slot());
       } catch (EditorOperationException e) {
          return new Failure(com.bachcter.velocityconduit.i18n.Text.of(e));
       }
@@ -1183,7 +1303,48 @@ public final class EditorBrowser {
 
       DefinitionEntry entry = found.get();
       Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      if (part != null && !part.isEmpty()) {
+         section = section == null ? null : CommandParts.section(section, part);
+         if (section == null) {
+            return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.commandParts.gone", "part", part));
+         }
+      }
+
       return this.buildActionList(entry, section, actor, slot);
+   }
+
+   /** M43d: conditions as {@link ActionRow#conditions} has them, in one line; empty when there are none. */
+   public static String conditionWords(Object conditions) {
+      List<ConditionTree> tree = conditions instanceof List<?> list && list.isEmpty() ? List.of() : ConditionTree.fromList(conditions);
+      return tree == null ? "?" : tree.isEmpty() ? "" : ConditionTree.describe(tree);
+   }
+
+   /** M43d: the list a place names, also one inside an action, as a list of its own. The page takes the whole list instead. */
+   public View actionListAt(EditorActor actor, DraftTarget.Kind kind, String name, String place) {
+      View whole = this.actionList(actor, kind, name, place);
+      try {
+         return whole instanceof ActionList list ? inside(list, ActionPlace.of(place)) : whole;
+      } catch (EditorOperationException e) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of(e));
+      }
+   }
+
+   private static ActionList inside(ActionList whole, ActionPlace place) {
+      List<ActionRow> rows = whole.entries();
+      List<String> types = whole.types();
+      for (ActionPlace.Turn turn : place.way()) {
+         ActionRow row = turn.index() >= 0 && turn.index() < rows.size() ? rows.get(turn.index()) : null;
+         String path = turn.branch() < 0 ? turn.key() : "branches." + (turn.branch() + 1) + "." + turn.key();
+         RowPart part = row == null ? null : row.parts().stream().filter(one -> one.path().equals(path)).findFirst().orElse(null);
+         if (part == null) {
+            throw ActionPlace.gone();
+         }
+
+         rows = part.rows();
+         types = row.type().equals("for_each") && !whole.typesInside().isEmpty() ? whole.typesInside() : types;
+      }
+
+      return new ActionList(whole.entry(), whole.commandType(), whole.listRoute(), rows, types, whole.canEditHere(), whole.slot(), whole.typesInside());
    }
 
    /** The same view as {@link #actionList}; kept so existing Web callers read unchanged. */
@@ -1214,19 +1375,46 @@ public final class EditorBrowser {
 
    /** One raw action entry as the views show it: its type, its values and what it is set to in one line. */
    public ActionRow actionRow(int index, Map<String, Object> item) {
+      String type = ActionLists.typeOf(item);
       Map<String, String> values = new LinkedHashMap<>();
+      Map<String, Object> conditions = new LinkedHashMap<>();
+      List<RowPart> parts = new ArrayList<>();
       for (Map.Entry<String, Object> field : item.entrySet()) {
-         values.put(field.getKey(), FieldCodec.display(ActionSchema.kindOf(this.registries.actions(), field.getKey()), field.getValue()));
+         FieldKind kind = ActionSchema.kindOf(this.registries.actions(), type, field.getKey());
+         if (kind == FieldKind.CONDITION_TREE) {
+            conditions.put(field.getKey(), webValue(field.getValue()));
+         } else if (kind != FieldKind.ACTIONS && kind != FieldKind.BRANCHES) {
+            values.put(field.getKey(), FieldCodec.display(kind, field.getValue()));
+         }
       }
 
-      String type = ActionLists.typeOf(item);
+      for (FieldSpec spec : ActionSchema.fieldsOf(this.registries.actions(), type)) {
+         this.addParts(spec, type, item.get(spec.key()), parts);
+      }
       ActionTypeRegistry.Preview preview = this.registries.actions().previewOf(type);
       return new ActionRow(index, type, ActionLists.describe(item, this.registries.actions()), values, ActionLists.foreignKeys(this.registries.actions(), item), preview.effect(), preview.renderable(), this.registries.actions().formattedKeys(type),
-         ActionLists.line(this.registries.actions(), type, values));
+         ActionLists.line(this.registries.actions(), type, values), conditions, parts);
+   }
+
+   /** The lists of actions a field holds. What is no list at all is left to the messages of the check. */
+   private void addParts(FieldSpec spec, String type, Object written, List<RowPart> parts) {
+      if (spec.kind() == FieldKind.ACTIONS) {
+         parts.add(new RowPart(spec.key(), 0, spec.key(), null, "", written != null, this.actionRowsOf(written)));
+      } else if (spec.kind() == FieldKind.BRANCHES && written instanceof List<?> branches) {
+         int number = 0;
+         for (Object one : branches) {
+            number++;
+            if (EditOp.deepCopy(one) instanceof Map<?, ?> branch) {
+               Object weight = branch.get("weight");
+               parts.add(new RowPart(spec.key(), number, spec.key() + "." + number + ".actions", type.equals("choose") ? webValue(branch.get("if") == null ? List.of() : branch.get("if")) : null,
+                  type.equals("random") ? weight == null ? "1" : String.valueOf(weight) : "", branch.get("actions") != null, this.actionRowsOf(branch.get("actions"))));
+            }
+         }
+      }
    }
 
    private ActionList buildActionList(DefinitionEntry entry, Section section, EditorActor actor, ActionSlotRegistry.Slot slot) {
-      String type = section == null ? "" : CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE)));
+      String type = CommandFactory.typeOf(section);
       String route = entry.name() + "." + slot.key();
       List<ActionRow> rows = new ArrayList<>();
       List<Map<String, Object>> entries = ActionLists.readList(section == null ? null : section.get(slot.key()));
@@ -1234,8 +1422,10 @@ public final class EditorBrowser {
          rows.add(this.actionRow(index, entries.get(index)));
       }
 
+      ActionTypeRegistry.Scope scope = this.slotScope(slot, section);
       return new ActionList(
-         entry, type, route, rows, ActionSchema.types(this.registries.actions(), this.slotScope(slot, section)), editorWritable(entry, actor), slot.id()
+         entry, type, route, rows, ActionSchema.types(this.registries.actions(), scope), editorWritable(entry, actor), slot.id(),
+         scope == ActionTypeRegistry.Scope.PROXY_TRIGGER ? ActionSchema.types(this.registries.actions(), ActionTypeRegistry.Scope.TRIGGER) : List.of()
       );
    }
 
@@ -1302,18 +1492,35 @@ public final class EditorBrowser {
       return definitionRoute(session, kind, name) + "." + slot.key();
    }
 
+   /** A change of one action list, wherever it stands. @param change makes the edits for the list at a route */
+   private Operation listChanged(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, ListChange change) {
+      ActionPlace place = ActionPlace.of(slotKey);
+      ActionSlotRegistry.Slot slot = this.slot(kind, place.slot());
+      this.requireEdit(actor);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      return this.changed(actor, session, kind, name, part, (document, route) -> {
+         this.requireList(kind, name, CommandForms.currentType(document, route));
+         String list = route + "." + slot.key();
+         ActionTypeRegistry.Scope scope = this.slotScope(slot, document.isSection(route) ? document.getSection(route) : null);
+         return change.ops(document, place.on(list), place.isInside() ? place.scope(this.registries.actions(), scope, ActionLists.read(document, list)) : scope, slot);
+      });
+   }
+
+   private interface ListChange {
+      List<EditOp> ops(YamlDocument document, String route, ActionTypeRegistry.Scope scope, ActionSlotRegistry.Slot slot);
+   }
+
    /** Appends an action; only a valid type/field set for the list's scope is accepted. */
    public Operation addAction(EditorActor actor, DraftTarget.Kind kind, String name, String type, Map<String, Object> fields) {
       return this.addAction(actor, kind, name, null, type, fields);
    }
 
    public Operation addAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, String type, Map<String, Object> fields) {
-      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
-      DraftSession session = this.actionDraft(actor, kind, name, slot);
-      this.applyOps(
-         session, List.of(ActionLists.add(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), type, fields, this.sessionScope(slot, kind, session, name)))
-      );
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.addAction(actor, kind, name, "", slotKey, type, fields);
+   }
+
+   public Operation addAction(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, String type, Map<String, Object> fields) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.add(this.registries.actions(), document, route, type, fields, scope)));
    }
 
    /** M10c: copies one action block, preserving every field including foreign ones, directly after the original. */
@@ -1322,10 +1529,11 @@ public final class EditorBrowser {
    }
 
    public Operation duplicateAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index) {
-      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
-      DraftSession session = this.actionDraft(actor, kind, name, slot);
-      this.applyOps(session, List.of(ActionLists.duplicate(session.document(), listRoute(session, kind, name, slot), index)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.duplicateAction(actor, kind, name, "", slotKey, index);
+   }
+
+   public Operation duplicateAction(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.duplicate(document, route, index)));
    }
 
    /** Edits one action, preserving its foreign fields; {@code type} null keeps the entry's type. */
@@ -1338,12 +1546,13 @@ public final class EditorBrowser {
    public Operation editAction(
       EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index, String type, Map<String, Object> fields
    ) {
-      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
-      DraftSession session = this.actionDraft(actor, kind, name, slot);
-      this.applyOps(
-         session, List.of(ActionLists.update(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), index, type, fields, this.sessionScope(slot, kind, session, name)))
-      );
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.editAction(actor, kind, name, "", slotKey, index, type, fields);
+   }
+
+   public Operation editAction(
+      EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index, String type, Map<String, Object> fields
+   ) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.update(this.registries.actions(), document, route, index, type, fields, scope)));
    }
 
    /**
@@ -1353,12 +1562,13 @@ public final class EditorBrowser {
    public Operation replaceActions(
       EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index, int count, List<ActionLists.Entry> list
    ) {
-      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
-      DraftSession session = this.actionDraft(actor, kind, name, slot);
-      this.applyOps(
-         session, List.of(ActionLists.replace(this.registries.actions(), session.document(), listRoute(session, kind, name, slot), index, count, list, this.sessionScope(slot, kind, session, name)))
-      );
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.replaceActions(actor, kind, name, "", slotKey, index, count, list);
+   }
+
+   public Operation replaceActions(
+      EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index, int count, List<ActionLists.Entry> list
+   ) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.replace(this.registries.actions(), document, route, index, count, list, scope)));
    }
 
    /** Deletes one action. The chat layer should confirm before saving (a delete is destructive). */
@@ -1367,19 +1577,21 @@ public final class EditorBrowser {
    }
 
    public Operation deleteAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index) {
-      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
-      DraftSession session = this.actionDraft(actor, kind, name, slot);
-      String route = listRoute(session, kind, name, slot);
-      // An optional slot with no actions is simply absent: an empty 'on_failure: []' is a parser error, so removing
-      // the last handler action removes the key instead of leaving an invalid empty list.
-      if (!slot.required() && ActionLists.read(session.document(), route).size() == 1) {
-         ActionLists.remove(session.document(), route, index);
-         this.applyOps(session, List.of(EditOp.remove(route)));
-      } else {
-         this.applyOps(session, List.of(ActionLists.remove(session.document(), route, index)));
-      }
+      return this.deleteAction(actor, kind, name, "", slotKey, index);
+   }
 
-      return this.validated(actor, session, this.entryOf(kind, name));
+   public Operation deleteAction(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> {
+         EditOp without = ActionLists.remove(document, route, index);
+         // An optional slot with no actions is simply absent: an empty 'on_failure: []' is a parser error, so removing
+         // the last handler action removes the key instead of leaving an invalid empty list.
+         return List.of(!ActionPlace.of(slotKey).isInside() && !slot.required() && ActionLists.read(document, route).size() == 1 ? EditOp.remove(route) : without);
+      });
+   }
+
+   /** M43d: adds, removes, copies or moves a branch of an action, or sets what it needs to run. */
+   public Operation changeBranch(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index, ActionLists.BranchChange change) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.branch(this.registries.actions(), document, route, index, change)));
    }
 
    /** Moves one action by {@code delta} (-1 up, +1 down). */
@@ -1388,16 +1600,21 @@ public final class EditorBrowser {
    }
 
    public Operation moveAction(EditorActor actor, DraftTarget.Kind kind, String name, String slotKey, int index, int delta) {
-      ActionSlotRegistry.Slot slot = this.slot(kind, slotKey);
-      DraftSession session = this.actionDraft(actor, kind, name, slot);
-      this.applyOps(session, List.of(ActionLists.move(session.document(), listRoute(session, kind, name, slot), index, delta)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.moveAction(actor, kind, name, "", slotKey, index, delta);
+   }
+
+   public Operation moveAction(EditorActor actor, DraftTarget.Kind kind, String name, String part, String slotKey, int index, int delta) {
+      return this.listChanged(actor, kind, name, part, slotKey, (document, route, scope, slot) -> List.of(ActionLists.move(document, route, index, delta)));
    }
 
    // ---- M13F F4.2: console_command step list -----------------------------------------------------------
 
    /** The draft-aware step list of a console_command, or a Failure when the command has another type. */
    public View stepList(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.stepList(actor, kind, name, "");
+   }
+
+   public View stepList(EditorActor actor, DraftTarget.Kind kind, String name, String part) {
       this.requireBrowse(actor);
       if (kind != DraftTarget.Kind.COMMAND) {
          return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.stepsBelongConsoleCommandCommands"));
@@ -1409,8 +1626,9 @@ public final class EditorBrowser {
       }
 
       DefinitionEntry entry = found.get();
-      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
-      if (section == null || !this.registries.commands().has(CommandSchema.normalise(scalar(section.get(CommandSchema.TYPE))), CommandTypeRegistry.Capability.STEP_LIST)) {
+      Section whole = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      Section section = whole == null ? null : CommandParts.section(whole, part);
+      if (section == null || !this.registries.commands().has(CommandFactory.typeOf(section), CommandTypeRegistry.Capability.STEP_LIST)) {
          return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.hasTypeWithoutStepList2", "name", name));
       }
 
@@ -1438,55 +1656,169 @@ public final class EditorBrowser {
    }
 
    public Operation addStep(EditorActor actor, DraftTarget.Kind kind, String name, Map<String, Object> fields) {
-      DraftSession session = this.stepDraft(actor, kind, name);
-      this.applyOps(session, List.of(StepLists.add(session.document(), stepRoute(session, kind, name), fields)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.addStep(actor, kind, name, "", fields);
+   }
+
+   public Operation addStep(EditorActor actor, DraftTarget.Kind kind, String name, String part, Map<String, Object> fields) {
+      return this.stepsChanged(actor, kind, name, part, (document, route) -> List.of(StepLists.add(document, route, fields)));
    }
 
    public Operation editStep(EditorActor actor, DraftTarget.Kind kind, String name, String key, Map<String, Object> fields) {
-      DraftSession session = this.stepDraft(actor, kind, name);
-      this.applyOps(session, List.of(StepLists.update(session.document(), stepRoute(session, kind, name), key, fields)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.editStep(actor, kind, name, "", key, fields);
+   }
+
+   public Operation editStep(EditorActor actor, DraftTarget.Kind kind, String name, String part, String key, Map<String, Object> fields) {
+      return this.stepsChanged(actor, kind, name, part, (document, route) -> List.of(StepLists.update(document, route, key, fields)));
    }
 
    public Operation deleteStep(EditorActor actor, DraftTarget.Kind kind, String name, String key) {
-      DraftSession session = this.stepDraft(actor, kind, name);
-      this.applyOps(session, List.of(StepLists.remove(session.document(), stepRoute(session, kind, name), key)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.deleteStep(actor, kind, name, "", key);
+   }
+
+   public Operation deleteStep(EditorActor actor, DraftTarget.Kind kind, String name, String part, String key) {
+      return this.stepsChanged(actor, kind, name, part, (document, route) -> List.of(StepLists.remove(document, route, key)));
    }
 
    public Operation copyStep(EditorActor actor, DraftTarget.Kind kind, String name, String key) {
-      DraftSession session = this.stepDraft(actor, kind, name);
-      this.applyOps(session, List.of(StepLists.duplicate(session.document(), stepRoute(session, kind, name), key)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.copyStep(actor, kind, name, "", key);
+   }
+
+   public Operation copyStep(EditorActor actor, DraftTarget.Kind kind, String name, String part, String key) {
+      return this.stepsChanged(actor, kind, name, part, (document, route) -> List.of(StepLists.duplicate(document, route, key)));
    }
 
    public Operation moveStep(EditorActor actor, DraftTarget.Kind kind, String name, String key, int delta) {
-      DraftSession session = this.stepDraft(actor, kind, name);
-      this.applyOps(session, List.of(StepLists.move(session.document(), stepRoute(session, kind, name), key, delta)));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.moveStep(actor, kind, name, "", key, delta);
    }
 
-   private static String stepRoute(DraftSession session, DraftTarget.Kind kind, String name) {
-      return definitionRoute(session, kind, name) + ".to-run";
+   public Operation moveStep(EditorActor actor, DraftTarget.Kind kind, String name, String part, String key, int delta) {
+      return this.stepsChanged(actor, kind, name, part, (document, route) -> List.of(StepLists.move(document, route, key, delta)));
    }
 
-   private DraftSession stepDraft(EditorActor actor, DraftTarget.Kind kind, String name) {
-      this.requireEdit(actor);
-      this.requireCommandForm(kind);
-      DraftSession session = this.writableDraft(actor, kind, name);
-      String type = CommandForms.currentType(session.document(), definitionRoute(session, kind, name));
-      if (!this.registries.commands().has(type, CommandTypeRegistry.Capability.STEP_LIST)) {
-         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.hasTypeWithoutStepList", "name", name, "stepList", String.join(", ", this.registries.commands().withCapability(CommandTypeRegistry.Capability.STEP_LIST))));
+   private Operation stepsChanged(EditorActor actor, DraftTarget.Kind kind, String name, String part, BiFunction<YamlDocument, String, List<EditOp>> change) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> {
+         if (!this.registries.commands().has(CommandForms.currentType(document, route), CommandTypeRegistry.Capability.STEP_LIST)) {
+            throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.hasTypeWithoutStepList", "name", name, "stepList", String.join(", ", this.registries.commands().withCapability(CommandTypeRegistry.Capability.STEP_LIST))));
+         }
+
+         return change.apply(document, route + ".to-run");
+      });
+   }
+
+   /**
+    * M43c: one part of a command, see {@link CommandParts}: a subcommand or another way to type one.
+    *
+    * @param line       how it is typed: {@code /warp set <place>}
+    * @param parameters what it takes
+    * @param arguments  the same as it is written: {@code [place:choice(shop,arena)]}
+    * @param acts       whether something happens when it is typed; a subcommand may only hold others
+    * @param list       whether it is one that has a list of actions
+    * @param actions    its actions, when it is one that has a list of them
+    */
+   public record PartRow(String part, String name, String line, List<ParameterRow> parameters, String arguments, String type, String permission, List<String> aliases,
+                         boolean enabled, boolean acts, boolean list, boolean conditions, List<ActionRow> actions, Map<String, List<ActionRow>> handlers, List<String> foreignFields) {
+   }
+
+   /**
+    * @param line      how the command itself is typed
+    * @param acts      whether something happens then
+    * @param malformed the parts whose subcommands are written as something that holds none; "" is the command itself
+    * @param own       the command itself, written as a part is; null when it cannot be read
+    * @param ways      whether a command of this type may have others below it
+    */
+   public record PartList(DefinitionEntry entry, String line, boolean acts, List<PartRow> parts, boolean canEditHere, List<String> malformed, PartRow own, boolean ways) implements View {
+   }
+
+   /** Everything below a command, as it is written. */
+   public View partList(EditorActor actor, String name) {
+      this.requireBrowse(actor);
+      Optional<DefinitionEntry> found = this.resolveEntry(actor, DraftTarget.Kind.COMMAND, name);
+      if (found.isEmpty()) {
+         return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.noCommandNamed", "name", name));
       }
 
-      return session;
+      DefinitionEntry entry = found.get();
+      Section section = this.draftSection(actor, DraftTarget.Kind.COMMAND, name).orElseGet(() -> this.section(entry).orElse(null));
+      List<PartRow> rows = new ArrayList<>();
+      for (String part : section == null ? List.<String>of() : CommandParts.all(section)) {
+         rows.add(this.partRow(entry.name(), section, part));
+      }
+
+      PartRow whole = section == null ? null : this.partRow(entry.name(), section, "");
+      List<String> malformed = new ArrayList<>();
+      for (String part : section == null ? List.<String>of() : java.util.stream.Stream.concat(java.util.stream.Stream.of(""), rows.stream().map(PartRow::part)).toList()) {
+         Section one = CommandParts.section(section, part);
+         if (CommandParts.usage(part) == 0 && one.contains(SubcommandForms.KEY) && !one.isSection(SubcommandForms.KEY)) {
+            malformed.add(part);
+         }
+      }
+
+      return new PartList(entry, whole == null ? "/" + entry.name() : whole.line(), whole != null && whole.acts(), rows, editorWritable(entry, actor), malformed, whole,
+         whole == null || !whole.type().equalsIgnoreCase(com.bachcter.velocityconduit.types.CommandType.BLOCK.name()));
    }
 
-   // ---- M13F F4.3: one-level subcommands ---------------------------------------------------------------
+   private PartRow partRow(String name, Section command, String part) {
+      Section section = CommandParts.section(command, part);
+      List<String> names = CommandParts.names(part);
+      boolean usage = CommandParts.usage(part) > 0;
+      String own = names.isEmpty() ? name : names.get(names.size() - 1);
+      String text = scalar(section.get(usage ? CommandFactory.ARGUMENTS : "command"));
+      List<CommandParameter> parameters = usage ? CommandValidator.parseArguments(text, CommandFactory.ARGUMENTS, "", new Problems())
+         : text.isEmpty() ? List.of() : CommandValidator.parseCommandLine(own, text, "", new Problems());
+      StringBuilder line = new StringBuilder("/" + name);
+      names.forEach(one -> line.append(' ').append(one));
+      List<ParameterRow> takes = new ArrayList<>();
+      for (CommandParameter parameter : parameters == null ? List.<CommandParameter>of() : parameters) {
+         line.append(' ').append(parameter.shown());
+         takes.add(new ParameterRow(parameter.name, parameter.baseType(), parameter.isOptional()));
+      }
+
+      String type = CommandFactory.typeOf(section);
+      type = type.isEmpty() && usage ? CommandFactory.WITH_ACTIONS : type;
+      boolean list = this.registries.commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST);
+      Map<String, List<ActionRow>> handlers = new LinkedHashMap<>();
+      for (ActionSlotRegistry.Slot slot : this.slotsOf(DraftTarget.Kind.COMMAND)) {
+         if (!slot.required() && section.contains(slot.key())) {
+            handlers.put(slot.key(), this.actionRowsOf(section.get(slot.key())));
+         }
+      }
+
+      List<String> foreign = new ArrayList<>();
+      for (String key : section.getRoutesAsStrings(false)) {
+         if (!key.equals(SubcommandForms.KEY) && !CommandSchema.allKnownKeys(this.registries.commands(), usage).contains(key)) {
+            foreign.add(key);
+         }
+      }
+
+      List<String> aliases = new ArrayList<>();
+      for (Object alias : section.get("aliases") instanceof List<?> many ? many : section.get("aliases") == null ? List.of() : List.of(section.get("aliases"))) {
+         aliases.add(String.valueOf(alias));
+      }
+
+      return new PartRow(part, own, line.toString(), takes, usage ? text : text.indexOf('[') < 0 ? "" : text.substring(text.indexOf('[')), type, scalar(section.get("permission")), aliases,
+         !Boolean.FALSE.equals(CommandValidator.toBoolean(section.get("enabled") == null ? Boolean.TRUE : section.get("enabled"))), !list || section.contains("actions"), list, section.contains("conditions"),
+         list ? this.actionRowsOf(section.get("actions")) : List.of(), handlers, foreign);
+   }
+
+   private List<ActionRow> actionRowsOf(Object written) {
+      List<ActionRow> rows = new ArrayList<>();
+      List<Map<String, Object>> entries = ActionLists.readList(written);
+      for (int index = 0; index < entries.size(); index++) {
+         rows.add(this.actionRow(index, entries.get(index)));
+      }
+
+      return rows;
+   }
+
+   // ---- M13F F4.3, M43c: subcommands, at any level ---------------------------------------------------------------
 
    /** The draft-aware subcommand list of a command. */
    public View subcommandList(EditorActor actor, DraftTarget.Kind kind, String name) {
+      return this.subcommandList(actor, kind, name, "");
+   }
+
+   /** @param part whose subcommands, see {@link CommandParts} */
+   public View subcommandList(EditorActor actor, DraftTarget.Kind kind, String name, String part) {
       this.requireBrowse(actor);
       if (kind != DraftTarget.Kind.COMMAND) {
          return new Failure(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.subcommandsBelongCommands"));
@@ -1498,7 +1830,8 @@ public final class EditorBrowser {
       }
 
       DefinitionEntry entry = found.get();
-      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      Section whole = this.draftSection(actor, kind, name).orElseGet(() -> this.section(entry).orElse(null));
+      Section section = whole == null ? null : CommandParts.section(whole, part);
       boolean malformed = section != null && section.contains(SubcommandForms.KEY) && !section.isSection(SubcommandForms.KEY);
       List<SubcommandRow> rows = new ArrayList<>();
       if (section != null && section.isSection(SubcommandForms.KEY)) {
@@ -1509,10 +1842,10 @@ public final class EditorBrowser {
             }
 
             Section child = subs.getSection(childName);
-            String type = CommandSchema.normalise(scalar(child.get(CommandSchema.TYPE)));
+            String type = CommandFactory.typeOf(child);
             Map<String, String> values = new LinkedHashMap<>();
             for (FieldSpec spec : CommandSchema.form(this.registries.commands(), type).fields()) {
-               if (spec.key().equals(CommandSchema.TYPE) || spec.key().equals("aliases")) {
+               if (spec.key().equals(CommandSchema.TYPE)) {
                   continue;
                }
 
@@ -1522,8 +1855,8 @@ public final class EditorBrowser {
             List<String> inactive = new ArrayList<>();
             List<String> foreign = new ArrayList<>();
             for (String key : child.getRoutesAsStrings(false)) {
-               if (SubcommandForms.INACTIVE_KEYS.contains(key)) {
-                  inactive.add(key);
+               if (key.equals(SubcommandForms.KEY)) {
+                  continue; // M43c: its own subcommands, which are parts of the command like it
                } else if (!CommandSchema.allKnownKeys(this.registries.commands()).contains(key)) {
                   foreign.add(key);
                } else if (!type.isBlank() && CommandSchema.isKnownType(this.registries.commands(), type)
@@ -1541,39 +1874,48 @@ public final class EditorBrowser {
    }
 
    public Operation addSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, String type, Map<String, Object> fields) {
-      DraftSession session = this.subcommandDraft(actor, kind, name);
-      this.applyOps(session, SubcommandForms.add(this.registries.commands(), session.document(), definitionRoute(session, kind, name), child, type, fields));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.addSubcommand(actor, kind, name, "", child, type, fields);
+   }
+
+   /** @param part the command or subcommand it belongs to, see {@link CommandParts} */
+   public Operation addSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String part, String child, String type, Map<String, Object> fields) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> SubcommandForms.add(this.registries.commands(), document, route, child, type, fields));
    }
 
    public Operation editSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, String type, Map<String, Object> fields) {
-      DraftSession session = this.subcommandDraft(actor, kind, name);
-      this.applyOps(session, SubcommandForms.update(this.registries.commands(), session.document(), definitionRoute(session, kind, name), child, type, fields));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.editSubcommand(actor, kind, name, "", child, type, fields);
+   }
+
+   /** @param part the command or subcommand it belongs to, see {@link CommandParts} */
+   public Operation editSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String part, String child, String type, Map<String, Object> fields) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> SubcommandForms.update(this.registries.commands(), document, route, child, type, fields));
    }
 
    public Operation deleteSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child) {
-      DraftSession session = this.subcommandDraft(actor, kind, name);
-      this.applyOps(session, SubcommandForms.remove(session.document(), definitionRoute(session, kind, name), child));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.deleteSubcommand(actor, kind, name, "", child);
+   }
+
+   /** @param part the command or subcommand it belongs to, see {@link CommandParts} */
+   public Operation deleteSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String part, String child) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> SubcommandForms.remove(document, route, child));
    }
 
    public Operation renameSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, String newName) {
-      DraftSession session = this.subcommandDraft(actor, kind, name);
-      this.applyOps(session, SubcommandForms.rename(session.document(), definitionRoute(session, kind, name), child, newName));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.renameSubcommand(actor, kind, name, "", child, newName);
+   }
+
+   /** @param part the command or subcommand it belongs to, see {@link CommandParts} */
+   public Operation renameSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String part, String child, String newName) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> SubcommandForms.rename(document, route, child, newName));
    }
 
    public Operation moveSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String child, int delta) {
-      DraftSession session = this.subcommandDraft(actor, kind, name);
-      this.applyOps(session, SubcommandForms.move(session.document(), definitionRoute(session, kind, name), child, delta));
-      return this.validated(actor, session, this.entryOf(kind, name));
+      return this.moveSubcommand(actor, kind, name, "", child, delta);
    }
 
-   private DraftSession subcommandDraft(EditorActor actor, DraftTarget.Kind kind, String name) {
-      this.requireEdit(actor);
-      this.requireCommandForm(kind);
-      return this.writableDraft(actor, kind, name);
+   /** @param part the command or subcommand it belongs to, see {@link CommandParts} */
+   public Operation moveSubcommand(EditorActor actor, DraftTarget.Kind kind, String name, String part, String child, int delta) {
+      return this.formChanged(actor, kind, name, part, (document, route) -> SubcommandForms.move(document, route, child, delta));
    }
 
    /** The draft route of a command's action list. */
@@ -1581,25 +1923,12 @@ public final class EditorBrowser {
       return name + ".actions";
    }
 
-   /** Opens (or reuses) the managed draft; a command must be a sequence, a trigger always has an action list. */
-   private DraftSession actionDraft(EditorActor actor, DraftTarget.Kind kind, String name, ActionSlotRegistry.Slot slot) {
-      this.requireEdit(actor);
-      DraftSession session = this.writableDraft(actor, kind, name);
-      if (kind == DraftTarget.Kind.COMMAND) {
-         String type = CommandForms.currentType(session.document(), definitionRoute(session, kind, name));
-         if (!this.registries.commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST)) {
-            throw new EditorOperationException(
-               com.bachcter.velocityconduit.i18n.Text.of(type.isBlank() ? "diag.editorBrowser.commandSetTypeUntyped" : "diag.editorBrowser.commandSetTypeBeforeEditing", "name", name, "type", type, "listType", this.registries.commands().withCapability(CommandTypeRegistry.Capability.ACTION_LIST).stream().findFirst().orElse("sequence")));
-         }
+   /** A command must be one that has a list of actions; a trigger always has one. */
+   private void requireList(DraftTarget.Kind kind, String name, String type) {
+      if (kind == DraftTarget.Kind.COMMAND && !this.registries.commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST)) {
+         throw new EditorOperationException(
+            com.bachcter.velocityconduit.i18n.Text.of(type.isBlank() ? "diag.editorBrowser.commandSetTypeUntyped" : "diag.editorBrowser.commandSetTypeBeforeEditing", "name", name, "type", type, "listType", this.registries.commands().withCapability(CommandTypeRegistry.Capability.ACTION_LIST).stream().findFirst().orElse("sequence")));
       }
-
-      return session;
-   }
-
-   /** The action scope of an open draft's section, so a trigger edit uses its own vocabulary. */
-   private ActionTypeRegistry.Scope sessionScope(ActionSlotRegistry.Slot slot, DraftTarget.Kind kind, DraftSession session, String name) {
-      Section section = DraftRoutes.section(session.document(), kind, name);
-      return this.slotScope(slot, section);
    }
 
    private void requireCommandForm(DraftTarget.Kind kind) {
@@ -1702,7 +2031,7 @@ public final class EditorBrowser {
             continue;
          }
 
-         String key = field.name().toLowerCase(Locale.ROOT);
+         String key = field.key;
          (this.triggerSchema.rule(field, events, scope).shown() ? shown : hidden).add(key);
       }
 

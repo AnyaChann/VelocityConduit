@@ -59,16 +59,52 @@ Thẻ **Lần chạy gần đây** và lệnh `/velocityconduit history` hiển 
 
 Một trigger có thể khởi chạy chính nó, hoặc khởi chạy một trigger khác dẫn ngược về nó. Nếu một trigger trong vòng lặp không thể chạy, hệ thống quay lại thử trigger đầu tiên. Nếu trigger đầu tiên cũng không thể chạy, vòng lặp kết thúc mà không phát sinh thông báo. Một vòng lặp không có gì chặn lại sẽ chạy cho tới khi chạm `chain.max-runs`; hãy thêm một bước `delay` để nó chạy chậm lại.
 
+### Vòng lặp vô tận
+
+Đặt `chain.max-runs` là `0` thì chuỗi không còn giới hạn. Nó chạy mãi cho tới khi một trigger trong chuỗi từ chối chạy, người chơi rời đi, hoặc bạn tắt trigger đó.
+
+- **Mỗi vòng có một khoảng chờ**, dù `delay` chỉ một tick: vòng lặp chạy đúng nhịp của nó.
+- **Không có khoảng chờ nào:** nó chạy liền 100 lần, sau đó 20 lần mỗi giây, nên không làm treo proxy. Console báo một lần, và `/velocityconduit load` nêu tên nó.
+- **Mỗi lần chạy lại kích hoạt nhiều hơn một trigger khác:** chuỗi cứ thế nhân lên mãi. Nó bị dừng khi có 10.000 lần chạy của nó cùng chờ một lúc.
+
+Dòng chữ dưới đây thay đổi liên tục phía trên thanh công cụ suốt lúc người chơi online:
+
+```yaml
+triggers:
+  hotbar-tip:
+    on: [join, chain]
+    while-running: skip
+    actions:
+      - type: actionbar
+        message: "<gray>Gõ <yellow>/menu <gray>để bắt đầu"
+      - delay: 2s
+      - type: actionbar
+        message: "<gray>Gõ <gold>/vote <gray>để nhận quà"
+      - delay: 2s
+    then: [hotbar-tip]
+```
+
 ## Giới hạn trong config.yaml
 
 | Thiết lập | Mặc định | Khoảng cho phép | Giới hạn điều gì |
 |---|---|---|---|
 | `chain.max-depth` | 100 | 1–1000 | Số cấp của chuỗi; cả một vòng lặp chỉ tính là một cấp. Chuỗi sâu hơn giới hạn này bị báo lỗi khi nạp. |
-| `chain.max-runs` | 100 | 1–100000 | Tổng số lần chạy trigger trong một chuỗi, tính mọi lần gọi và mọi vòng lặp. |
+| `chain.max-runs` | 100 | 0–100000 | Tổng số lần chạy trigger trong một chuỗi, tính mọi lần gọi và mọi vòng lặp. `0` là không giới hạn. |
 | `chain.retries` | 3 | 0–100 | Số lần thử lại một trigger đích đã từ chối chạy. |
 | `chain.retry-delay` | 1s | 100ms–1h | Khoảng thời gian giữa hai lần thử lại. |
 
 Bạn có thể thay đổi cả bốn thiết lập này trong [thẻ Cấu hình](configs).
+
+## Khi nó bắt đầu lại lúc chưa chạy xong
+
+Một trigger có `delay` có thể bắt đầu lại cho cùng một người chơi trong khi lần chạy trước vẫn chưa xong. `while-running` cho biết điều gì xảy ra lúc đó. Lệnh chạy một danh sách hành động cũng có thiết lập này.
+
+| `while-running` | Điều gì xảy ra |
+|---|---|
+| `together` | Cả hai cùng chạy. Đây là mặc định. |
+| `skip` | Lần mới không chạy. |
+| `restart` | Lần trước dừng ngay tại chỗ, lần mới chạy từ đầu. |
+| `queue` | Lần mới chờ tới khi lần trước xong. |
 
 ## Khi một hành động thất bại: on_failure và on_error
 

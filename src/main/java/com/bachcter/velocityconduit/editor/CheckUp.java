@@ -151,9 +151,8 @@ public final class CheckUp {
                   names(definition.get("from"), named);
                   names(definition.get("to"), named);
                }
-               this.conditions(definition.get("conditions"), named);
-               this.conditions(definition.get("proxy_conditions"), named);
             }
+            com.bachcter.velocityconduit.integration.IntegrationDependencies.conditionsOf(definition).forEach(one -> this.conditions(one, named));
             this.actions(definition, named);
             this.placeholders(definition, named);
 
@@ -180,20 +179,22 @@ public final class CheckUp {
       return this.registries.events().hasCapability(events, TriggerEventRegistry.Capability.SERVER_SWITCH);
    }
 
-   /** The server of a {@code server} command and of every {@code connect} action, at any depth. */
+   private static final Set<String> GOES_OR_LISTS = Set.of("server", "list");
+
+   /** The server of a {@code server} command, those of a {@code list} and of every {@code connect} action, at any depth. */
    private void actions(Object node, Set<String> named) {
       if (node instanceof Section section) {
          if (off(section)) {
             return; // a subcommand that is switched off
          }
-         if ("server".equals(word(section.get("type")))) {
+         if (GOES_OR_LISTS.contains(word(section.get("type")))) {
             names(section.get("server"), named);
          }
          for (String key : section.getRoutesAsStrings(false)) {
             this.actions(section.get(key), named);
          }
       } else if (node instanceof Map<?, ?> map) {
-         if ("connect".equals(word(map.get("type")))) {
+         if ("connect".equals(word(map.get("type"))) || GOES_OR_LISTS.contains(word(map.get("type")))) { // M43c: a usage is a map
             names(map.get("server"), named);
          }
          map.values().forEach(value -> this.actions(value, named));
@@ -261,7 +262,9 @@ public final class CheckUp {
       for (ConfigManager.Source source : sources) {
          if (source.file().equals(trigger.file()) && source.definitions().isSection(trigger.name())
             && source.definitions().getSection(trigger.name()).get("actions") instanceof List<?> actions) {
-            return actions.stream().anyMatch(action -> action instanceof Map<?, ?> map && GREETINGS.contains(word(map.get("type"))));
+            boolean[] greets = {false};
+            ActionLists.everyEntry(actions, (number, action) -> greets[0] |= GREETINGS.contains(word(action.get("type"))));
+            return greets[0];
          }
       }
 

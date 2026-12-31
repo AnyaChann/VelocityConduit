@@ -43,6 +43,7 @@ public final class ReferenceCatalog {
       out.put("commandTypes", commandTypes(set));
       out.put("commonCommandFields", fields(set.commands().commonFields()));
       out.put("actionTypes", actionTypes(set));
+      out.put("commonActionFields", List.of(actionField(ActionTypeRegistry.TO_FIELD), actionField(ActionTypeRegistry.IF_FIELD), actionField(ActionTypeRegistry.WAIT_FIELD)));
       out.put("events", events(set, view));
       out.put("conditions", conditions(set, view));
       out.put("placeholders", placeholders(set, view));
@@ -105,19 +106,24 @@ public final class ReferenceCatalog {
          item.put("scopes", type.scopes().stream().map(s -> s.name().toLowerCase(Locale.ROOT)).toList());
          List<Map<String, Object>> fields = new ArrayList<>();
          for (ActionTypeRegistry.Field field : type.fields()) {
-            Map<String, Object> one = field(field.key(), field.required(), field.kind().name(), field.help());
-            one.put("formatted", field.formatted());
-            field.offer().describe(one);
-            fields.add(one);
+            fields.add(actionField(field));
          }
 
          item.put("fields", fields);
+         item.put("common", type.commonFields().stream().map(ActionTypeRegistry.Field::key).toList());
          item.put("privileged", privilege(type.id()));
          item.put("example", type.example());
          list.add(item);
       }
 
       return list;
+   }
+
+   private static Map<String, Object> actionField(ActionTypeRegistry.Field field) {
+      Map<String, Object> one = field(field.key(), field.required(), field.kind().name(), field.help());
+      one.put("formatted", field.formatted());
+      field.offer().describe(one);
+      return one;
    }
 
    private static String privilege(String type) {
@@ -149,7 +155,7 @@ public final class ReferenceCatalog {
 
             // A setting is listed when it applies in at least one context the event can run in.
             if (schema.rule(field, one, null).shown() || (schema.supportsScope(one) && schema.rule(field, one, "proxy").shown())) {
-               settings.add(field.name().toLowerCase(Locale.ROOT));
+               settings.add(field.key);
             }
          }
 

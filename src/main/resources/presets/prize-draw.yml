@@ -1,0 +1,57 @@
+preset:
+  format: 1
+  name: Prize draw
+  description: A command that spins for a moment and then draws one of three outcomes by chance.
+  inputs:
+    wait:
+      type: duration
+      label: How long until the next draw
+      default: 1d
+    nothing:
+      type: text
+      label: Most of the time
+      default: Nothing this time
+    prize:
+      type: text
+      label: Now and then
+      default: A small prize!
+    jackpot:
+      type: text
+      label: Once in a while
+      default: The jackpot!
+
+commands:
+  draw:
+    command: /draw
+    cooldown: ${wait}
+    actions:
+      - type: repeat
+        times: 5
+        every: 300ms
+        actions:
+          - type: title
+            title: <gold><obfuscated>%player_name%</obfuscated>
+            fade-in: 0
+            fade-out: 0
+          - type: sound
+            sound: block.note_block.hat
+      - type: random
+        branches:
+          - weight: 70
+            actions:
+              - type: title
+                title: <gray>${nothing}
+          - weight: 25
+            actions:
+              - type: title
+                title: <aqua>${prize}
+              - type: sound
+                sound: entity.player.levelup
+          - weight: 5
+            actions:
+              - type: title
+                title: <gold><b>${jackpot}</b>
+              - type: sound
+                sound: ui.toast.challenge_complete
+              - type: broadcast
+                message: <gold>%player_name% drew the jackpot!

@@ -68,7 +68,7 @@ final class TriggerRoutes {
       if (!form.hiddenFields().isEmpty()) {
          List<String> hidden = new ArrayList<>();
          for (TriggerSchema.Field field : form.hiddenFields()) {
-            hidden.add(field.name().toLowerCase(Locale.ROOT));
+            hidden.add(field.key);
          }
 
          source.sendMessage(Component.text("  " + EditorCommand.tr(source, "chat.trigger.notApplicable", "fields", String.join(", ", hidden)), NamedTextColor.DARK_GRAY));
@@ -100,7 +100,7 @@ final class TriggerRoutes {
             continue;
          }
 
-         String key = field.name().toLowerCase(Locale.ROOT);
+         String key = field.key;
          String stored = field == TriggerSchema.Field.ON ? String.join(", ", form.events())
             : field == TriggerSchema.Field.SCOPE ? form.scope() == null ? "" : form.scope()
             : form.values().getOrDefault(key, "");
@@ -134,7 +134,7 @@ final class TriggerRoutes {
       if (!form.hiddenFields().isEmpty()) {
          List<String> hidden = new ArrayList<>();
          for (TriggerSchema.Field field : form.hiddenFields()) {
-            hidden.add(field.name().toLowerCase(Locale.ROOT));
+            hidden.add(field.key);
          }
 
          // Which settings do not apply is a detail: a count on the line, the names in the hover.
@@ -215,6 +215,7 @@ final class TriggerRoutes {
          case "once" -> editor.setOnce(parseBoolean(source, value));
          case "max_times" -> editor.setMaxTimes(parseInt(source, value, "max_times"));
          case "cooldown" -> editor.setCooldown(value);
+         case "while_running" -> editor.setWhileRunning(value);
          case "every" -> editor.setEvery(value);
          case "start" -> editor.setStart(value);
          case "at" -> editor.setScheduleTimes(split(value));
@@ -222,7 +223,7 @@ final class TriggerRoutes {
          case "timezone" -> editor.setTimezone(value);
          case "then" -> editor.setThen(value.equalsIgnoreCase("clear") ? List.of() : split(value));
          default -> throw new EditorBrowser.EditorOperationException(
-            EditorCommand.tr(source, "chat.trigger.unknownField", "field", field, "fields", "on, scope, from, to, commands, cancel, arguments, pack_status, once, max_times, cooldown, every, start, at, days, timezone, then")
+            EditorCommand.tr(source, "chat.trigger.unknownField", "field", field, "fields", "on, scope, from, to, commands, cancel, arguments, pack_status, once, max_times, cooldown, while-running, every, start, at, days, timezone, then")
          );
       };
    }

@@ -33,12 +33,14 @@ public class M11cCheck {
    private static int passed;
    private static int failed;
 
-   // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound, M41 animation before it.
-   private static final List<String> COMMAND_TYPES = List.of("message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", "delay");
+   // M17F added set_var, connect, tablist, clear_title, kick, resource_pack and transfer after sound, M41 animation before it. M43d added those from stop_sound on, and gave run_trigger to commands
+   // and the actions for a player ('to') to triggers that run for the proxy.
    private static final List<String> TRIGGER_TYPES = List.of(
-      "message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "run_trigger", "run_random", "console_command", "player_command", "delay"
+      "message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "run_trigger", "run_random", "console_command", "player_command",
+      "stop_sound", "clear_chat", "clear_bossbar", "suggestions", "server_links", "set_cookie", "set_global", "log", "server_command", "plugin_message", "add_server", "remove_server", "choose", "random", "repeat", "for_each", "wait_for", "stop", "delay"
    );
-   private static final List<String> PROXY_TYPES = List.of("broadcast", "animation", "console_command", "delay");
+   private static final List<String> COMMAND_TYPES = TRIGGER_TYPES;
+   private static final List<String> PROXY_TYPES = TRIGGER_TYPES.stream().filter(type -> !type.equals("run_trigger") && !type.equals("run_random")).toList();
 
    /** The one test-only type registered for the proof. */
    private static final String TEST_TYPE = "tts_note";
@@ -84,9 +86,9 @@ public class M11cCheck {
    // ---- sections ------------------------------------------------------------------------------------
 
    private static void backwardsCompatible() throws Exception {
-      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.COMMAND).equals(COMMAND_TYPES), "a command sequence offers exactly the player actions, the two command actions and delay");
-      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.TRIGGER).equals(TRIGGER_TYPES), "a trigger offers exactly the player, trigger and command actions and delay");
-      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers exactly broadcast, console_command and delay");
+      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.COMMAND).equals(COMMAND_TYPES), "a command sequence offers every built-in action and delay");
+      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.TRIGGER).equals(TRIGGER_TYPES), "a trigger offers the same");
+      check(ActionSchema.types(ActionTypeRegistry.builtIn(), Scope.PROXY_TRIGGER).equals(PROXY_TYPES), "a proxy-wide trigger offers all but those that start a trigger for the player");
 
       // Representative YAML: several existing types plus a bare delay parse identically through the registry dispatch.
       Problems problems = parseSequence("""
@@ -108,9 +110,7 @@ public class M11cCheck {
       check(emptyTitle.hasErrors() && mentions(emptyTitle, "needs a 'title' and/or a 'subtitle'"),
          "empty title and subtitle strings are rejected rather than accepted as a valid title action");
 
-      // A trigger-only type inside a command sequence is still refused with the same reasoning.
-      Problems triggerOnly = parseSequence("- type: run_trigger\n  trigger: other\n");
-      check(mentions(triggerOnly, "only available in triggers"), "a trigger-only type is still refused inside a command sequence");
+      check(!parseSequence("- type: run_trigger\n  trigger: other\n").hasErrors(), "a command starts a trigger too (M43d)");
    }
 
    private static void registeredTypeAppears() {
@@ -122,13 +122,13 @@ public class M11cCheck {
       check(ActionSchema.isKnown(registry, TEST_TYPE, Scope.COMMAND), "ActionSchema knows the registered Type");
 
       List<FieldSpec> fields = ActionSchema.fieldsOf(registry, TEST_TYPE);
-      check(fields.size() == 2, "fieldsOf returns the registered Type's two fields");
+      check(fields.size() == 3 && fields.get(2).key().equals("if"), "fieldsOf returns the registered Type's two fields, and 'if', which every action has");
       check(fields.get(0).key().equals("message") && fields.get(0).required()
             && fields.get(0).help().equals("text of the note"), "the first field carries its registry key, requiredness and help");
       check(fields.get(1).key().equals("channel") && !fields.get(1).required(), "the second field is the optional channel");
 
       NodeSpec form = ActionSchema.form(registry, TEST_TYPE);
-      check(form.id().equals(TEST_TYPE) && form.keys().equals(new java.util.LinkedHashSet<>(List.of("message", "channel"))),
+      check(form.id().equals(TEST_TYPE) && form.keys().equals(new java.util.LinkedHashSet<>(List.of("message", "channel", "if"))),
          "the guided form exposes the registered Type's fields");
       check(ActionSchema.allowedKeys(registry, TEST_TYPE).contains("message") && ActionSchema.allowedKeys(registry, TEST_TYPE).contains("channel"),
          "the registered Type's fields are valid keys");
@@ -143,7 +143,7 @@ public class M11cCheck {
       check(dtoTypes.contains(TEST_TYPE), "WebViews.actionList offers the registered Type");
       Map<String, Object> schemas = castMap(dto.get("schemas"));
       List<Map<String, Object>> specs = castList(schemas.get(TEST_TYPE));
-      check(specs != null && specs.size() == 2 && "message".equals(specs.get(0).get("key")) && Boolean.TRUE.equals(specs.get(0).get("required")),
+      check(specs != null && specs.size() == 3 && "message".equals(specs.get(0).get("key")) && Boolean.TRUE.equals(specs.get(0).get("required")),
          "WebViews.actionList ships the registered Type's field schema without a UI change");
 
       check(!registry.types(Scope.PROXY_TRIGGER).contains(TEST_TYPE), "the registry excludes the Type from the proxy scope");
@@ -182,7 +182,7 @@ public class M11cCheck {
    private static void unknownRejected() throws Exception {
       Problems unknown = parseSequence("- type: totally_unknown\n  message: hi\n");
       check(unknown.hasErrors() && mentions(unknown, "invalid type 'totally_unknown'"), "an unknown type is still rejected");
-      check(mentions(unknown, "valid action types:"), "the rejection lists the valid types");
+      check(mentions(unknown, "Reference pages list them"), "the rejection says where the valid types are listed");
       check(!ActionSchema.isKnown(ActionTypeRegistry.builtIn(), "totally_unknown", Scope.COMMAND), "ActionSchema does not know the unknown type");
    }
 
@@ -216,7 +216,7 @@ public class M11cCheck {
       check(!mine.allFieldKeys().contains("leak"), "the field key set of a built registry cannot leak a mutation");
 
       // Registration order is deterministic.
-      check(mine.types(Scope.COMMAND).equals(List.of("message", "broadcast", "title", "actionbar", "bossbar", "animation", "sound", "set_var", "connect", "tablist", "clear_title", "kick", "resource_pack", "transfer", "console_command", "player_command", TEST_TYPE)),
+      check(mine.types(Scope.COMMAND).equals(java.util.stream.Stream.concat(COMMAND_TYPES.stream().filter(type -> !type.equals("delay")), java.util.stream.Stream.of(TEST_TYPE)).toList()),
          "registration order is kept, the added Type last");
       check(RegistrySet.builtIns().build().actions().types(Scope.TRIGGER).equals(TRIGGER_TYPES.subList(0, TRIGGER_TYPES.size() - 1)),
          "two builds of the built-in set have identical order");

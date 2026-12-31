@@ -7,21 +7,18 @@ import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.actions.ChainSettings;
-import com.bachcter.velocityconduit.actions.CommandAction;
 import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.actions.LoadBook;
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.actions.WaitingRuns;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.util.DurationParser;
 import com.bachcter.velocityconduit.util.Problems;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,7 +26,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 
@@ -53,6 +49,9 @@ import java.util.function.LongSupplier;
  *   <li>A final refusal stops the whole chain, except inside a loop: the call to the loop's first trigger is then made
  *       again, and when that trigger itself refuses to start again, the loop simply ends.</li>
  *   <li>chain.max-runs (calls per event) and chain.max-depth (levels, a loop counts as one) stop a branch.</li>
+ *   <li>With chain.max-runs 0 a loop goes on until something ends it (M43b): a condition, the player who leaves, or a
+ *       change of its triggers. One without a pause is held to 20 turns a second ({@link ChainContext}), and a chain that
+ *       doubles with every turn is stopped ({@link ChainRun#MOST_WAITING}).</li>
  * </ul>
  *
  * <p><b>interval.</b> A trigger with 'on: interval' runs every 'every' for each player who is online and on a server.
@@ -60,7 +59,7 @@ import java.util.function.LongSupplier;
  * memory only. A timer starts when the player joins (and is dropped when they leave), a late tick runs a trigger once
  * and does not make up for the missed runs, and a reload that changes or removes a trigger needs no rescheduling,
  * because the live set is read on every tick. Every run is the root of its own chain, like an event. Two ticks never
- * run at the same time (M40f, {@link Look}): one that comes while another is still busy leaves everything to the next.
+ * run at the same time (M40f, {@link Looks}): one that comes while another is still busy leaves everything to the next.
  *
  * <p><b>conditions_met.</b> A trigger with 'on: conditions_met' has no event: {@link #tick} looks at its conditions for
  * each player who is online and on a server, and runs it when they became true since the last look. What was true is
@@ -74,7 +73,7 @@ import java.util.function.LongSupplier;
  * every 'every' counted from when the trigger was loaded. A schedule runs when the clock enters a minute that its 'at',
  * 'days' and 'timezone' name, while the proxy is running and the trigger is loaded: a minute during which the proxy was
  * off, or the one in which the trigger was loaded, is not made up for. Like an interval, a late tick runs once, also for
- * a minute that passed while the tick before was busy ({@link #LATE_MINUTES} at most).
+ * a minute that passed while the tick before was busy (a few at most, {@link Looks}).
  *
  * <p><b>Login events.</b> Each source of a login has an event of its own ({@code veloauth_auth_success},
  * {@code online_mode_auth_success}, {@code external_auth_success}). A source reports that a player is authenticated
@@ -91,11 +90,13 @@ public final class TriggerManager {
    private enum Refusal {
       CONDITIONS(true, "log.trigger.refusedConditions"),
       COOLDOWN(true, "log.trigger.refusedCooldown"),
-      MAX_TIMES(false, "log.trigger.refusedMaxTimes");
+      MAX_TIMES(false, "log.trigger.refusedMaxTimes"),
+      /** M43b: the run before is not over, and {@code while-running} says so; a chain goes on without it. */
+      RUNNING(false, null);
 
       /** Whether trying again later can help. */
       final boolean mayChange;
-      /** The message key of the reason, shown in the server's language. */
+      /** The message key of the reason, shown in the server's language when it stops a chain. */
       final String reason;
 
       Refusal(boolean mayChange, String reason) {
@@ -125,62 +126,8 @@ public final class TriggerManager {
    private final LongSupplier clock;
    /** M20: what was decided about each trigger recently (memory only, bounded). */
    private final RunHistory history;
-   /** Interval timers per player: trigger key to {next run, every}. */
-   private final Map<UUID, Map<String, long[]>> intervals = new ConcurrentHashMap<>();
-   /**
-    * M37: for each player on the proxy, whether the conditions of each conditions_met trigger held at the last look. The
-    * player's entry is made once their join has been handled, so first_join and last_seen already have their answer.
-    */
-   private final Map<UUID, Map<String, Boolean>> conditionsHeld = new ConcurrentHashMap<>();
-   /** M37: the conditions_met triggers whose conditions threw at the last look; said once, not every second. */
-   private final Set<String> conditionsBroken = ConcurrentHashMap.newKeySet();
-   /** Timers of the interval triggers that run for the proxy: trigger key to {next run, every}. */
-   private final Map<String, long[]> proxyTimers = new ConcurrentHashMap<>();
-   /** The last minute (epoch minutes) each schedule trigger has looked at; a run needs the minute to change. */
-   private final Map<String, Long> scheduleMinutes = new ConcurrentHashMap<>();
-   /** The local minute each schedule trigger last ran in, so the repeated hour when daylight saving time ends runs it once. */
-   private final Map<String, LocalDateTime> scheduleFired = new ConcurrentHashMap<>();
-   /** M40f: how many minutes late a schedule trigger still runs, when the ticks before were busy during its minute. */
-   private static final long LATE_MINUTES = 5L;
-   /** M40f: a trigger that has not come back for this long is left to itself, and the ticks go on without it. */
-   static final long STUCK_AFTER_MILLIS = 10_000L;
-   /** M40f: the tick under way, or null. */
-   private final AtomicReference<Look> look = new AtomicReference<>();
-   /** M40f: the triggers that hold up a tick which was given up; left out until they come back, or a reload replaces them. */
-   private final Set<Trigger> stuck = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
-
-   /**
-    * M40f: one tick, and what it is busy with. While it runs, the ticks after it stand back, so nobody gets a message
-    * twice; each of them also sees whether this one gets on. Without that, a single trigger that never returns (a
-    * placeholder of another plugin, waiting for its database) would hold up all the others for good.
-    */
-   private static final class Look {
-      final Thread thread = Thread.currentThread();
-      /** Written by the tick before every step; {@code step} last, so whoever reads it first sees the other two. */
-      private Trigger trigger;
-      private String player;
-      private volatile int step;
-      /** What the ticks that stood back saw last, and since when. */
-      private int seen = -1;
-      private long seenSince;
-
-      void on(Trigger trigger, Player player) {
-         this.trigger = trigger;
-         this.player = player == null ? null : player.getUsername();
-         this.step++;
-      }
-
-      /** Whether it has been at the same step for {@link #STUCK_AFTER_MILLIS}, as seen by a tick at {@code now}. */
-      synchronized boolean isStuck(long now) {
-         int step = this.step;
-         if (step != this.seen) {
-            this.seen = step;
-            this.seenSince = now;
-         }
-
-         return step > 0 && now - this.seenSince >= STUCK_AFTER_MILLIS;
-      }
-   }
+   /** M43b: the look at everybody once a second: intervals, schedules and conditions_met. */
+   private final Looks looks = new Looks(this);
    /** How long an authentication report waits for the player to arrive on the server it names. */
    private static final long PENDING_AUTH_MILLIS = 30_000L;
 
@@ -208,6 +155,8 @@ public final class TriggerManager {
       TriggerType.LIBRELOGIN_AUTH_SUCCESS);
 
    private volatile Live live = new Live(TriggerSet.EMPTY, ChainSettings.DEFAULTS);
+   /** What was said about chains without a limit since the last reload: a loop that every player is in is told of once, not a thousand times. */
+   private final java.util.Set<String> saidOfLoops = java.util.concurrent.ConcurrentHashMap.newKeySet();
    /** Players whose current connection to the proxy was their first ever; lets a login event know about first_join. */
    private final Set<UUID> firstJoinConnections = ConcurrentHashMap.newKeySet();
    /** Authentication reports whose player has not reached the named server yet. */
@@ -286,7 +235,12 @@ public final class TriggerManager {
 
    /** Validates the trigger files of a load without applying anything. */
    public TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain) {
-      TriggerSet set = TriggerFactory.parse(sources, problems, chain, this.registries);
+      return this.parse(sources, problems, chain, List.of());
+   }
+
+   /** @param fromCommands M43d: what the commands of this load start */
+   public TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain, List<com.bachcter.velocityconduit.actions.RunTriggerAction> fromCommands) {
+      TriggerSet set = TriggerFactory.parse(sources, problems, chain, this.registries, fromCommands);
       this.warnAboutInactiveIntegrations(set, problems);
       return set;
    }
@@ -321,12 +275,13 @@ public final class TriggerManager {
 
    /** Makes the given set the live one; the chain limits stay as they are. */
    public void apply(TriggerSet set) {
-      this.live = new Live(set, this.live.chain());
+      this.apply(set, this.live.chain());
    }
 
    /** Makes the given set and chain limits the live ones, together. */
    public void apply(TriggerSet set, ChainSettings chain) {
       this.live = new Live(set, chain);
+      this.saidOfLoops.clear();
    }
 
    public TriggerSet current() {
@@ -406,8 +361,8 @@ public final class TriggerManager {
             }
 
             this.fire(TriggerType.JOIN, player, null, first);
-            this.startIntervals(player);
-            this.conditionsHeld.put(player.getUniqueId(), new ConcurrentHashMap<>());
+            this.looks.timersStart(player, this.clock.getAsLong());
+            this.looks.conditionsStart(player);
             // M17i: on an online-mode proxy Mojang has already checked the account; the option makes that the login
             if (this.onlineModeAuth.getAsBoolean() && onlineMode(player)) {
                this.authenticated(player, TriggerType.ONLINE_MODE_AUTH_SUCCESS, "premium", null);
@@ -433,8 +388,7 @@ public final class TriggerManager {
          this.firstJoinConnections.remove(player.getUniqueId());
          this.pendingAuth.keySet().removeIf(key -> key.player().equals(player.getUniqueId()));
          this.authenticatedVisits.removeIf(key -> key.player().equals(player.getUniqueId()));
-         this.intervals.remove(player.getUniqueId());
-         this.conditionsHeld.remove(player.getUniqueId());
+         this.looks.left(player);
          StoppedServers.Arrival lost = this.stopped.over(player);
          if (lost != null) {
             lost.triggers().forEach(trigger -> this.record(trigger.name(), player, TriggerType.SERVER_STOPPED.id, RunHistory.Outcome.SKIPPED, Text.of("runtime.history.skipped.nowhere", "server", lost.from())));
@@ -442,7 +396,10 @@ public final class TriggerManager {
          this.store.touch(player.getUniqueId());
          this.store.rememberName(player.getUniqueId(), player.getUsername());
          this.fire(TriggerType.DISCONNECT, player, null, false);
-         com.bachcter.velocityconduit.actions.WaitingRuns.all().left(player);
+         WaitingRuns.all().left(player);
+         com.bachcter.velocityconduit.actions.ShownBars.left(player);
+         OneAtATime.all().left(player);
+         com.bachcter.velocityconduit.util.CommandRegisterer.left(player);
          com.bachcter.velocityconduit.animation.Animations.all().left(player);
          com.bachcter.velocityconduit.state.Visits.left(player.getUniqueId());
          this.locales.remove(player.getUniqueId());
@@ -624,8 +581,12 @@ public final class TriggerManager {
             player.getUniqueId(), protocol(player), locale(player), brand(player));
          if (down && player.isActive()) {
             for (Trigger trigger : this.live.set().get(TriggerType.SERVER_STOPPED)) {
-               if (this.admitted(trigger, player, conditions, TriggerType.SERVER_STOPPED.id)) {
+               Decision decision = this.conditions(trigger, conditions);
+               decision = decision == null ? this.limits(trigger, player) : decision;
+               if (decision == null) {
                   admitted.add(trigger);
+               } else {
+                  this.record(trigger.name(), player, TriggerType.SERVER_STOPPED.id, RunHistory.Outcome.SKIPPED, decision.detail());
                }
             }
          }
@@ -646,26 +607,127 @@ public final class TriggerManager {
 
    /** The player whose server stopped has arrived: the actions of the triggers that were let through then. */
    private void arrived(Player player, StoppedServers.Arrival arrival) {
-      Live current = this.live;
       ExecutionContext context = new ExecutionContext(player, stoppedValues(arrival.from())::get);
       for (Trigger trigger : arrival.triggers()) {
-         this.start(current, trigger, player, context, arrival.conditions(), TriggerType.SERVER_STOPPED.id);
+         // their conditions and limits said yes when the server stopped
+         Start start = new Start(trigger, player, context, arrival.conditions(), TriggerType.SERVER_STOPPED.id, null);
+         Gate gate = this.whileRunning(trigger, player, ticket -> this.run(start, ticket));
+         if (gate.isOpen()) {
+            this.run(start, gate.ticket());
+         } else if (gate.refusal() != null) {
+            this.record(trigger.name(), player, start.event(), RunHistory.Outcome.SKIPPED, gate.refusal().detail());
+         }
       }
    }
 
-   /** Runs one trigger as the root of a chain of its own, and records how that went. */
-   private void start(Live current, Trigger trigger, Player player, ExecutionContext context, ConditionContext conditions, String event) {
-      ChainRun run = new ChainRun(current.chain(), trigger, conditions);
+   // ---------------------------------------------------------------- starting a trigger
+
+   /**
+    * M43b: one start of a trigger by something other than a trigger; it is the root of a chain of its own.
+    *
+    * @param event what the history says started it
+    * @param note  what the history says about the run, or null
+    */
+   private record Start(Trigger trigger, Player player, ExecutionContext context, ConditionContext conditions, String event, Text note) {
+   }
+
+   /**
+    * M43b: the answer to whether a trigger may run now: no, with a decision; later, when its turn has come; or yes, and then
+    * it may have a ticket to hold while it runs.
+    */
+   private record Gate(Decision refusal, boolean later, OneAtATime.Ticket ticket) {
+      private static final Gate OPEN = new Gate(null, false, null);
+      private static final Gate LATER = new Gate(null, true, null);
+
+      private static Gate closed(Decision refusal) {
+         return new Gate(refusal, false, null);
+      }
+
+      private boolean isOpen() {
+         return this.refusal == null && !this.later;
+      }
+   }
+
+   /**
+    * The conditions, then {@code while-running} and the limits, then the actions; and the history hears how it went.
+    *
+    * @param asked whether the conditions have been asked already and held
+    * @return whether the event is in its hands: it runs, now or when its turn has come, or it is running still and leaves this one out
+    */
+   private boolean begin(Start start, boolean asked) {
+      Trigger trigger = start.trigger();
       try {
-         run.takeRun();
-         this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
-         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
+         Decision failed = asked ? null : this.conditions(trigger, start.conditions());
+         Gate gate = failed != null ? Gate.closed(failed) : this.gate(trigger, start.player(), ticket -> this.itsTurn(start, ticket));
+         if (gate.refusal() != null) {
+            this.record(trigger.name(), start.player(), start.event(), RunHistory.Outcome.SKIPPED, gate.refusal().detail());
+            return gate.refusal().refusal() == Refusal.RUNNING;
+         }
+
+         if (gate.isOpen()) {
+            this.run(start, gate.ticket());
+         }
+
+         return true;
+      } catch (Exception e) {
+         this.failed(start, e);
+         return false;
       } catch (StackOverflowError overflow) {
+         return false; // its conditions found no room; the chain that got this deep says so
+      }
+   }
+
+   /** The actions of a trigger that may run. Never throws. */
+   private void run(Start start, OneAtATime.Ticket ticket) {
+      Trigger trigger = start.trigger();
+      ChainRun run = new ChainRun(this.live.chain(), trigger, start.conditions());
+      try {
+         run.takeRun(run.settings());
+         this.record(trigger.name(), start.player(), start.event(), RunHistory.Outcome.RAN, start.note());
+         this.runActions(trigger, start.context().withChain(new ChainContext(run, this, trigger.name())), ticket);
+      } catch (StackOverflowError overflow) {
+         giveBack(ticket);
          this.outOfStack(run, trigger);
       } catch (Exception e) {
-         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
-         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         giveBack(ticket);
+         this.failed(start, e);
       }
+   }
+
+   private static void giveBack(OneAtATime.Ticket ticket) {
+      if (ticket != null) {
+         ticket.giveBack();
+      }
+   }
+
+   private void failed(Start start, Exception e) {
+      Trigger trigger = start.trigger();
+      this.record(trigger.name(), start.player(), start.event(), RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
+      this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+   }
+
+   /** {@code while-running: queue}: the run before is over. The trigger as it is now runs, if it is still there. */
+   private void itsTurn(Start start, OneAtATime.Ticket ticket) {
+      Trigger now = this.live.set().find(start.trigger().name());
+      if (now == null || !start.player().isActive()) {
+         ticket.giveBack();
+         return;
+      }
+
+      try {
+         Decision refused = this.limits(now, start.player());
+         if (refused != null) {
+            ticket.giveBack();
+            this.record(now.name(), start.player(), start.event(), RunHistory.Outcome.SKIPPED, refused.detail());
+            return;
+         }
+      } catch (Exception e) {
+         ticket.giveBack();
+         this.failed(start, e);
+         return;
+      }
+
+      this.run(new Start(now, start.player(), start.context(), start.conditions(), start.event(), start.note()), ticket);
    }
 
    /** M17i: an event of the proxy itself (start, reload, shutdown): runs its proxy-wide triggers. */
@@ -673,7 +735,7 @@ public final class TriggerManager {
       try {
          for (Trigger trigger : this.live.set().get(type)) {
             try {
-               this.runProxyWide(trigger, type, Math.max(0, onlinePlayers), values == null ? Map.of() : values);
+               this.proxyWide(trigger, type, Math.max(0, onlinePlayers), values == null ? Map.of() : values);
             } catch (Exception e) {
                this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
             }
@@ -698,8 +760,7 @@ public final class TriggerManager {
     * returned, and the caller stops the move. The first server of a visit is not a move and runs nothing.
     */
    public List<String> serverConnecting(Player player, String target, String previous) {
-      Live current = this.live;
-      List<Trigger> listening = current.set().get(TriggerType.SERVER_CONNECT);
+      List<Trigger> listening = this.live.set().get(TriggerType.SERVER_CONNECT);
       if (listening.isEmpty() || player == null || previous == null || target == null) {
          return List.of();
       }
@@ -712,32 +773,10 @@ public final class TriggerManager {
       List<String> cancelling = new ArrayList<>();
       String event = TriggerType.SERVER_CONNECT.id;
       for (Trigger trigger : listening) {
-         ChainRun run = null;
-         try {
-            if (!trigger.matchesServers(previous, target)) {
-               this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, serversSkipped(previous, target));
-               continue;
-            }
-
-            if (!this.admitted(trigger, player, conditionContext, event)) {
-               continue;
-            }
-
-            if (trigger.cancel()) {
-               cancelling.add(trigger.name());
-            }
-
-            run = new ChainRun(current.chain(), trigger, conditionContext);
-            run.takeRun();
-            this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
-            this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
-         } catch (StackOverflowError overflow) {
-            if (run != null) {
-               this.outOfStack(run, trigger);
-            }
-         } catch (Exception e) {
-            this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
-            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         if (!trigger.matchesServers(previous, target)) {
+            this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, serversSkipped(previous, target));
+         } else if (this.begin(new Start(trigger, player, context, conditionContext, event, null), false) && trigger.cancel()) {
+            cancelling.add(trigger.name());
          }
       }
 
@@ -753,8 +792,7 @@ public final class TriggerManager {
     */
    private void fire(TriggerType type, Player player, String previousServer, boolean firstJoin, String authMethod, Map<String, String> extra,
                      java.util.function.Function<Trigger, Text> unwanted) {
-      Live current = this.live;
-      List<Trigger> listening = current.set().get(type);
+      List<Trigger> listening = this.live.set().get(type);
       if (listening.isEmpty()) {
          return;
       }
@@ -772,35 +810,13 @@ public final class TriggerManager {
       );
 
       for (Trigger trigger : listening) {
-         ChainRun run = null;
-         try {
-            if (type == TriggerType.SERVER_SWITCH && !trigger.matchesServers(previousServer, currentServer)) {
-               this.record(trigger.name(), player, type.id, RunHistory.Outcome.SKIPPED, serversSkipped(previousServer, currentServer));
-               continue;
-            }
-
-            Text notForIt = unwanted.apply(trigger);
-            if (notForIt != null) {
-               this.record(trigger.name(), player, type.id, RunHistory.Outcome.SKIPPED, notForIt);
-               continue;
-            }
-
-            if (!this.admitted(trigger, player, conditionContext, type.id)) {
-               continue;
-            }
-
+         Text notForIt = type == TriggerType.SERVER_SWITCH && !trigger.matchesServers(previousServer, currentServer)
+            ? serversSkipped(previousServer, currentServer) : unwanted.apply(trigger);
+         if (notForIt != null) {
+            this.record(trigger.name(), player, type.id, RunHistory.Outcome.SKIPPED, notForIt);
+         } else {
             // each trigger an event starts is the root of its own chain, with its own run budget and stop flag
-            run = new ChainRun(current.chain(), trigger, conditionContext);
-            run.takeRun();
-            this.record(trigger.name(), player, type.id, RunHistory.Outcome.RAN, null);
-            this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
-         } catch (StackOverflowError overflow) {
-            if (run != null) {
-               this.outOfStack(run, trigger);
-            }
-         } catch (Exception e) {
-            this.record(trigger.name(), player, type.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
-            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+            this.begin(new Start(trigger, player, context, conditionContext, type.id, null), false);
          }
       }
    }
@@ -818,9 +834,16 @@ public final class TriggerManager {
     * @return the names of the triggers that ran with {@code cancel: true}; the caller stops the command when it may
     */
    public List<String> command(Player player, String line) {
-      Live current = this.live;
-      List<Trigger> listening = current.set().get(TriggerType.COMMAND);
-      if (listening.isEmpty() || player == null) {
+      TriggerSet set = this.live.set();
+      if (set.get(TriggerType.COMMAND).isEmpty() || player == null) {
+         return List.of();
+      }
+
+      // M43b: of a thousand watched commands only those are looked at that begin with this word.
+      // M20: a command no trigger watches is not recorded: that would be every command every player types
+      String typed = Trigger.typed(line);
+      List<Trigger> listening = set.typed(Trigger.firstWord(typed)).stream().filter(trigger -> trigger.matchesTyped(typed)).toList();
+      if (listening.isEmpty()) {
          return List.of();
       }
 
@@ -841,28 +864,8 @@ public final class TriggerManager {
       List<String> cancelling = new ArrayList<>();
       String event = TriggerType.COMMAND.id;
       for (Trigger trigger : listening) {
-         ChainRun run = null;
-         try {
-            // M20: a command the trigger does not watch is not recorded: that would be every command every player types
-            if (!trigger.matchesCommand(text) || !this.admitted(trigger, player, conditionContext, event)) {
-               continue;
-            }
-
-            if (trigger.cancel()) {
-               cancelling.add(trigger.name());
-            }
-
-            run = new ChainRun(current.chain(), trigger, conditionContext);
-            run.takeRun();
-            this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
-            this.runActions(trigger, (trigger.arguments() ? withArguments : context).withChain(new ChainContext(run, this, List.of(trigger.name()))));
-         } catch (StackOverflowError overflow) {
-            if (run != null) {
-               this.outOfStack(run, trigger);
-            }
-         } catch (Exception e) {
-            this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
-            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
+         if (this.begin(new Start(trigger, player, trigger.arguments() ? withArguments : context, conditionContext, event, null), false) && trigger.cancel()) {
+            cancelling.add(trigger.name());
          }
       }
 
@@ -888,18 +891,53 @@ public final class TriggerManager {
     * through {@link Condition#failure}, so the reason the history gives is the decision itself (a {@code chance} roll
     * is not rolled again to explain it).
     *
-    * @return null when it may start
+    * @return null when they hold
     */
-   private Decision evaluate(Trigger trigger, Player player, ConditionContext conditions) {
+   private Decision conditions(Trigger trigger, ConditionContext conditions) {
       String failed = trigger.condition().failure(conditions);
-      if (failed != null) {
-         return new Decision(Refusal.CONDITIONS, Text.of("runtime.history.skipped.conditions", "condition", failed));
-      }
-
-      return this.limits(trigger, player);
+      return failed == null ? null : new Decision(Refusal.CONDITIONS, Text.of("runtime.history.skipped.conditions", "condition", failed));
    }
 
-   /** The second half of {@link #evaluate}: claims a run under the trigger's limits. @return null when it may start */
+   /**
+    * M43b: after the conditions: whether the run before is over ({@code while-running}), and whether the limits allow one
+    * more, which is counted here.
+    *
+    * @param later runs it when its turn has come; the limits are asked then
+    */
+   private Gate gate(Trigger trigger, Player player, java.util.function.Consumer<OneAtATime.Ticket> later) {
+      if (trigger.whileRunning() == OneAtATime.Mode.SKIP || trigger.whileRunning() == OneAtATime.Mode.QUEUE) {
+         // what does not start now must not use up a run
+         Gate gate = this.whileRunning(trigger, player, later);
+         Decision refused = gate.isOpen() ? this.limits(trigger, player) : null;
+         if (refused == null) {
+            return gate;
+         }
+
+         gate.ticket().giveBack();
+         return Gate.closed(refused);
+      }
+
+      // and the run before is only ended for one that may start
+      Decision refused = this.limits(trigger, player);
+      return refused == null ? this.whileRunning(trigger, player, later) : Gate.closed(refused);
+   }
+
+   /** M43b: {@code while-running} alone. */
+   private Gate whileRunning(Trigger trigger, Player player, java.util.function.Consumer<OneAtATime.Ticket> later) {
+      if (trigger.whileRunning() == OneAtATime.Mode.TOGETHER) {
+         return Gate.OPEN;
+      }
+
+      OneAtATime.Turn turn = OneAtATime.all().ask(trigger.whileRunning(), "trigger " + trigger.stateKey(), player, this.scheduler, later);
+      return switch (turn.answer()) {
+         case START -> new Gate(null, false, turn.ticket());
+         case LATER -> Gate.LATER;
+         case NO -> Gate.closed(new Decision(Refusal.RUNNING, Text.of("runtime.history.skipped.running")));
+         case FULL -> Gate.closed(new Decision(Refusal.RUNNING, Text.of("runtime.history.skipped.queueFull", "count", WaitingRuns.all().size())));
+      };
+   }
+
+   /** Claims a run under the trigger's limits. @return null when it may start */
    private Decision limits(Trigger trigger, Player player) {
       if (trigger.limited() && !this.store.tryClaim(player.getUniqueId(), trigger.stateKey(), trigger.cooldownMillis(), trigger.maxTimes())) {
          if (!this.store.available()) {
@@ -917,28 +955,19 @@ public final class TriggerManager {
       return null;
    }
 
-   /**
-    * M20: the conditions and limits for an event, recorded when they refuse. @return true when the trigger may start
-    */
-   private boolean admitted(Trigger trigger, Player player, ConditionContext conditions, String event) {
-      Decision decision = this.evaluate(trigger, player, conditions);
-      if (decision == null) {
-         return true;
-      }
-
-      this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, decision.detail());
-      return false;
-   }
-
-   private void runActions(Trigger trigger, ExecutionContext context) {
+   /** @param ticket what the run holds until it is over ({@link #whileRunning}), or null */
+   private void runActions(Trigger trigger, ExecutionContext context, OneAtATime.Ticket ticket) {
+      LoadBook.Entry book = LoadBook.all().of(LoadBook.Kind.TRIGGER, trigger.name());
+      book.ran();
       int[] nesting = NESTING.get();
       nesting[0]++;
       AtomicBoolean failed = new AtomicBoolean();
       try {
          trigger.actions().runWithHandlers(
-            context,
+            context.withOrigin(com.bachcter.velocityconduit.actions.LiveDefinitions.trigger(trigger.name())),
             (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onFailure(), failed),
-            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onError(), failed)
+            (issue, issueContext) -> this.handleIssue(trigger, issueContext, issue, trigger.onError(), failed),
+            book, ticket
          );
       } finally {
          nesting[0]--;
@@ -954,14 +983,8 @@ public final class TriggerManager {
          return false;
       }
 
-      Map<String, String> values = Map.of(
-         "failed_action", com.bachcter.velocityconduit.actions.ActionNames.typeOf(issue.action()),
-         "failed_command", issue.action() instanceof CommandAction command ? command.command() : "",
-         "failure_reason", failureReason(context, issue.outcome()),
-         "error", formatError(context, issue.outcome().error())
-      );
       try {
-         handler.run(context.withValues(values));
+         handler.run(context.withValues(com.bachcter.velocityconduit.actions.IssueValues.of(context, issue)));
       } catch (Exception e) {
          this.onError.accept(
             Messages.server("log.trigger.handlerFailed", "trigger", trigger.name(), "file", trigger.file()),
@@ -990,389 +1013,61 @@ public final class TriggerManager {
       }
    }
 
-   /** The failure reason in the language of the player the handler runs for (the server's language without one). */
-   private static String failureReason(ExecutionContext context, com.bachcter.velocityconduit.actions.ActionOutcome outcome) {
-      if (outcome.text() == null) {
-         return outcome.message() == null ? "" : outcome.message();
-      }
+   // ---------------------------------------------------------------- the look at everybody
 
-      Player player = context == null ? null : context.player();
-      return player == null ? com.bachcter.velocityconduit.i18n.Messages.server(outcome.text())
-         : com.bachcter.velocityconduit.i18n.Messages.render(player, outcome.text());
+   /** M43b: one look on a real proxy, about once a second, spread over the time until the next one. Never throws. */
+   public void look(Collection<? extends Player> players) {
+      this.looks.spread(players, this.clock.getAsLong());
    }
 
-   private static String formatError(ExecutionContext context, Throwable error) {
-      if (error == null) {
-         return "";
-      }
-      // A translatable runtime error is named by the standard exception it extends (IllegalStateException...).
-      String type = error instanceof com.bachcter.velocityconduit.i18n.Text.Localized
-         ? error.getClass().getSuperclass().getSimpleName() : error.getClass().getSimpleName();
-      String message = error.getMessage();
-      if (message != null && !message.isBlank() && error instanceof com.bachcter.velocityconduit.i18n.Text.Localized) {
-         Player player = context == null ? null : context.player();
-         com.bachcter.velocityconduit.i18n.Text text = com.bachcter.velocityconduit.i18n.Text.of(error);
-         message = player == null ? com.bachcter.velocityconduit.i18n.Messages.server(text) : com.bachcter.velocityconduit.i18n.Messages.render(player, text);
-      }
-      return message == null || message.isBlank() ? type : type + ": " + message;
-   }
-
-   // ---------------------------------------------------------------- interval
-
-   /** The player joined the proxy: starts their timers (one 'every' from now, or at once with 'start: join'). */
-   private void startIntervals(Player player) {
-      List<Trigger> list = this.live.set().playerIntervals();
-      if (list.isEmpty()) {
-         return;
-      }
-
-      long now = this.clock.getAsLong();
-      Map<String, long[]> timers = new ConcurrentHashMap<>();
-      for (Trigger trigger : list) {
-         timers.put(trigger.stateKey(), new long[]{trigger.startOnJoin() ? now : now + trigger.everyMillis(), trigger.everyMillis()});
-      }
-
-      this.intervals.put(player.getUniqueId(), timers);
-   }
-
-   /** One tick of the interval clock, with the system clock. Call about once a second. */
+   /** One look that is done when it returns, with the system clock. */
    public void tick(Collection<? extends Player> players) {
       this.tick(players, this.clock.getAsLong());
    }
 
    /**
-    * One tick of the interval clock: runs every schedule, every conditions_met trigger whose conditions became true, and
-    * every interval trigger that is due for a player who is online and on a server. A player or trigger the timers do not know yet (a reload added the trigger) starts counting from now.
-    * Does nothing while an earlier tick is still under way; what is due then is still due at the next one. Never throws.
+    * One look that is done when it returns: runs every schedule, every conditions_met trigger whose conditions became true,
+    * and every interval trigger that is due for a player who is online and on a server. Does nothing while an earlier one is
+    * still under way; what is due then is still due at the next one. Never throws.
     */
    public void tick(Collection<? extends Player> players, long now) {
-      Look mine = new Look();
-      Look busy = this.look.compareAndExchange(null, mine);
-      if (busy != null && !this.goOnWithout(busy, mine, now)) {
-         return;
-      }
-
-      try {
-         Live current = this.live;
-         List<Player> online = new ArrayList<>(players);
-         this.tickProxyWide(mine, current, now, online.size());
-         this.tickConditions(mine, current, online);
-         this.tickIntervals(mine, current, online, now);
-      } finally {
-         if (!this.look.compareAndSet(mine, null)) {
-            // it was given up, and what held it up has come back after all: that trigger may run again
-            this.stuck.remove(mine.trigger);
-         }
-      }
+      this.looks.atOnce(players, now);
    }
 
-   /** Whether this tick takes the place of the one under way, because that one is stuck in a trigger. */
-   private boolean goOnWithout(Look busy, Look mine, long now) {
-      if (!busy.isStuck(now)) {
-         return false;
-      }
-
-      Trigger trigger = busy.trigger;
-      this.stuck.add(trigger);
-      if (!this.look.compareAndSet(busy, mine)) {
-         this.stuck.remove(trigger);
-         return false;
-      }
-
-      Throwable where = new Throwable(trigger.name());
-      where.setStackTrace(busy.thread.getStackTrace());
-      this.onError.accept(Messages.server("log.trigger.stuck", "trigger", trigger.name(), "file", trigger.file(),
-         "player", busy.player == null ? Text.of("log.debug.proxy") : busy.player, "seconds", STUCK_AFTER_MILLIS / 1000L), where);
-      return true;
+   void say(String message, Throwable error) {
+      this.onError.accept(message, error);
    }
 
-   /** Whether the tick may take its next step: false once another has taken its place. */
-   private boolean goesOn(Look mine, Trigger trigger, Player player) {
-      if (this.look.get() != mine) {
-         return false;
-      }
-
-      mine.on(trigger, player);
-      return true;
+   /** Whether this visit is the first the proxy has ever seen of the player. */
+   boolean isFirstVisit(Player player) {
+      return this.firstJoinConnections.contains(player.getUniqueId());
    }
 
-   private List<Trigger> notStuck(List<Trigger> list) {
-      return this.stuck.isEmpty() ? list : list.stream().filter(trigger -> !this.stuck.contains(trigger)).toList();
+   /** M43c: what the conditions of a command look at. */
+   public ConditionContext standing(Player player) {
+      return onlineContext(player, player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null), this.isFirstVisit(player));
    }
-
-   private void tickIntervals(Look mine, Live current, List<Player> online, long now) {
-      try {
-         List<Trigger> list = current.set().playerIntervals();
-         if (list.isEmpty()) {
-            this.intervals.clear();
-            return;
-         }
-
-         Set<UUID> ids = new java.util.HashSet<>();
-         Set<String> keys = new java.util.HashSet<>();
-         for (Trigger trigger : list) {
-            keys.add(trigger.stateKey());
-         }
-
-         List<Trigger> running = this.notStuck(list);
-         for (Player player : online) {
-            ids.add(player.getUniqueId());
-            try {
-               this.tickPlayer(mine, current, running, keys, player, now);
-            } catch (Exception e) {
-               this.onError.accept(Messages.server("log.trigger.intervalFailed", "username", player.getUsername()), e);
-            }
-         }
-
-         this.intervals.keySet().removeIf(id -> !ids.contains(id));
-      } catch (Exception e) {
-         this.onError.accept(Messages.server("log.trigger.intervalClockFailed"), e);
-      }
-   }
-
-   /**
-    * When an interval that was due at {@code due} runs again. It goes on from when it was due, not from when the clock came
-    * by, or an interval of a second would now and then miss one; only one that is far behind starts anew.
-    */
-   static long next(long due, long every, long now) {
-      return now - due < Math.max(every, 1500L) ? due + every : now + every;
-   }
-
-   private void tickPlayer(Look mine, Live current, List<Trigger> list, Set<String> keys, Player player, long now) {
-      if (!player.isActive()) {
-         return;
-      }
-
-      String server = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
-      if (server == null) {
-         return;
-      }
-
-      Map<String, long[]> timers = this.intervals.computeIfAbsent(player.getUniqueId(), id -> new ConcurrentHashMap<>());
-      timers.keySet().removeIf(key -> !keys.contains(key));
-
-      for (Trigger trigger : list) {
-         long[] timer = timers.get(trigger.stateKey());
-         if (timer == null || timer[1] != trigger.everyMillis()) {
-            timers.put(trigger.stateKey(), new long[]{now + trigger.everyMillis(), trigger.everyMillis()});
-            continue;
-         }
-
-         if (now < timer[0]) {
-            continue;
-         }
-
-         if (!this.goesOn(mine, trigger, player)) {
-            return;
-         }
-
-         // replaced only while it is still the same timer, so a tick that took over cannot run it a second time
-         if (timers.replace(trigger.stateKey(), timer, new long[]{next(timer[0], trigger.everyMillis(), now), trigger.everyMillis()})) {
-            this.runInterval(current, trigger, player, server);
-         }
-      }
-   }
-
-   private void runInterval(Live current, Trigger trigger, Player player, String server) {
-      ChainRun run = null;
-      try {
-         Map<String, String> variables = Map.of("trigger", TriggerType.INTERVAL.id, "first_join", "false", "previous_server", "", "auth_method", "");
-         ExecutionContext context = new ExecutionContext(player, variables::get);
-         ConditionContext conditions = this.onlineContext(player, server, false);
-         if (!this.admitted(trigger, player, conditions, TriggerType.INTERVAL.id)) {
-            return;
-         }
-
-         run = new ChainRun(current.chain(), trigger, conditions);
-         run.takeRun();
-         this.record(trigger.name(), player, TriggerType.INTERVAL.id, RunHistory.Outcome.RAN, null);
-         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
-      } catch (StackOverflowError overflow) {
-         if (run != null) {
-            this.outOfStack(run, trigger);
-         }
-      } catch (Exception e) {
-         this.record(trigger.name(), player, TriggerType.INTERVAL.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
-         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
-      }
-   }
-
-   // ---------------------------------------------------------------- triggers without a player
 
    /** What a player's conditions can look at between two events. */
-   private ConditionContext onlineContext(Player player, String server, boolean firstJoin) {
+   static ConditionContext onlineContext(Player player, String server, boolean firstJoin) {
       return new ConditionContext(player.getUsername(), lower(server), null, firstJoin, player::hasPermission, "", player.getUniqueId(), protocol(player), locale(player), brand(player));
    }
 
-   // ---------------------------------------------------------------- conditions_met
-
-   /** Looks at the conditions of every conditions_met trigger for every player who has joined. Never throws. */
-   private void tickConditions(Look mine, Live current, List<Player> online) {
-      try {
-         List<Trigger> list = current.set().get(TriggerType.CONDITIONS_MET);
-         Set<String> keys = new java.util.HashSet<>();
-         for (Trigger trigger : list) {
-            keys.add(trigger.stateKey());
-         }
-
-         // a trigger that is gone, disabled or no longer waits for its conditions is forgotten, so it starts anew later
-         this.conditionsBroken.retainAll(keys);
-         this.conditionsHeld.values().forEach(held -> held.keySet().retainAll(keys));
-         List<Trigger> running = this.notStuck(list);
-         if (running.isEmpty()) {
-            return;
-         }
-
-         for (Player player : online) {
-            Map<String, Boolean> held = this.conditionsHeld.get(player.getUniqueId());
-            String server = held == null || !player.isActive() ? null
-               : player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
-            if (server == null) {
-               continue;
-            }
-
-            for (Trigger trigger : running) {
-               if (!this.goesOn(mine, trigger, player)) {
-                  return;
-               }
-
-               this.lookAtConditions(current, trigger, player, server, held);
-            }
-         }
-      } catch (Exception e) {
-         this.onError.accept(Messages.server("log.trigger.conditionsClockFailed"), e);
-      }
+   /** An interval trigger is due for a player. */
+   void interval(Trigger trigger, Player player, ConditionContext conditions) {
+      Map<String, String> variables = Map.of("trigger", TriggerType.INTERVAL.id, "first_join", "false", "previous_server", "", "auth_method", "");
+      this.begin(new Start(trigger, player, new ExecutionContext(player, variables::get), conditions, TriggerType.INTERVAL.id, null), false);
    }
 
-   private void lookAtConditions(Live current, Trigger trigger, Player player, String server, Map<String, Boolean> held) {
-      boolean first = this.firstJoinConnections.contains(player.getUniqueId());
-      ConditionContext conditions = this.onlineContext(player, server, first);
-      boolean met;
-      try {
-         met = trigger.condition().test(conditions);
-         this.conditionsBroken.remove(trigger.stateKey());
-      } catch (Exception e) {
-         if (this.conditionsBroken.add(trigger.stateKey())) {
-            this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
-         }
-         return;
-      }
-
-      Boolean before = held.put(trigger.stateKey(), met);
-      if (met && !Boolean.TRUE.equals(before)) {
-         this.runConditionsMet(current, trigger, player, conditions, first);
-      }
-   }
-
-   private void runConditionsMet(Live current, Trigger trigger, Player player, ConditionContext conditions, boolean first) {
+   /** The conditions of a conditions_met trigger have become true. They were just asked (a chance would be drawn again), so only the rest is left to ask. */
+   void conditionsMet(Trigger trigger, Player player, ConditionContext conditions, boolean first) {
       String event = TriggerType.CONDITIONS_MET.id;
-      ChainRun run = null;
-      try {
-         // the conditions were just looked at (a chance would be drawn again), so only the limits are left to ask
-         Decision refused = this.limits(trigger, player);
-         if (refused != null) {
-            this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED, refused.detail());
-            return;
-         }
-
-         Map<String, String> variables = Map.of("trigger", event, "first_join", String.valueOf(first), "previous_server", "", "auth_method", "");
-         ExecutionContext context = new ExecutionContext(player, variables::get);
-         run = new ChainRun(current.chain(), trigger, conditions);
-         run.takeRun();
-         this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, null);
-         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
-      } catch (StackOverflowError overflow) {
-         if (run != null) {
-            this.outOfStack(run, trigger);
-         }
-      } catch (Exception e) {
-         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
-         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
-      }
+      Map<String, String> variables = Map.of("trigger", event, "first_join", String.valueOf(first), "previous_server", "", "auth_method", "");
+      this.begin(new Start(trigger, player, new ExecutionContext(player, variables::get), conditions, event, null), true);
    }
 
-   /** Runs the schedule triggers and the proxy-wide interval triggers that are due. Never throws. */
-   private void tickProxyWide(Look mine, Live current, long now, int onlinePlayers) {
-      try {
-         List<Trigger> list = current.set().proxyWide();
-         Set<String> scheduleKeys = new java.util.HashSet<>();
-         Set<String> intervalKeys = new java.util.HashSet<>();
-         for (Trigger trigger : list) {
-            if (trigger.schedule() != null) {
-               scheduleKeys.add(trigger.stateKey());
-            } else if (trigger.listensToInterval()) {
-               intervalKeys.add(trigger.stateKey());
-            }
-         }
-
-         // a trigger that was removed, or changed to the other kind, starts from scratch if it comes back
-         this.scheduleMinutes.keySet().removeIf(key -> !scheduleKeys.contains(key));
-         this.scheduleFired.keySet().removeIf(key -> !scheduleKeys.contains(key));
-         this.proxyTimers.keySet().removeIf(key -> !intervalKeys.contains(key));
-
-         long minute = Math.floorDiv(now, 60_000L);
-         for (Trigger trigger : this.notStuck(list)) {
-            if (!this.goesOn(mine, trigger, null)) {
-               return;
-            }
-
-            try {
-               if (trigger.schedule() != null) {
-                  this.tickSchedule(trigger, minute, onlinePlayers);
-               } else if (trigger.listensToInterval()) {
-                  // M17F.2: proxy-wide event triggers (server_registered …) have no clock; their event runs them
-                  this.tickProxyInterval(trigger, now, onlinePlayers);
-               }
-            } catch (Exception e) {
-               this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
-            }
-         }
-      } catch (Exception e) {
-         this.onError.accept(Messages.server("log.trigger.proxyClockFailed"), e);
-      }
-   }
-
-   private void tickSchedule(Trigger trigger, long minute, int onlinePlayers) {
-      Long last = this.scheduleMinutes.put(trigger.stateKey(), minute);
-      // the first look only notes the minute: a trigger loaded during 21:30 does not run for that minute
-      if (last == null || last == minute) {
-         return;
-      }
-
-      // usually only this minute; when the ticks before were busy for longer, also the ones nobody looked at (M40f)
-      long first = last < minute ? Math.max(last + 1L, minute - LATE_MINUTES) : minute;
-      for (long at = minute; at >= first; at--) {
-         ZonedDateTime moment = Instant.ofEpochMilli(at * 60_000L).atZone(trigger.schedule().zone());
-         if (!trigger.schedule().matches(moment)) {
-            continue;
-         }
-
-         // a system clock that is set back brings the same minute again; it does not run twice
-         LocalDateTime local = moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES);
-         if (!local.equals(this.scheduleFired.put(trigger.stateKey(), local))) {
-            this.runProxyWide(trigger, TriggerType.SCHEDULE, onlinePlayers);
-         }
-         return;
-      }
-   }
-
-   private void tickProxyInterval(Trigger trigger, long now, int onlinePlayers) {
-      long[] timer = this.proxyTimers.get(trigger.stateKey());
-      if (timer == null || timer[1] != trigger.everyMillis()) {
-         this.proxyTimers.put(trigger.stateKey(), new long[]{now + trigger.everyMillis(), trigger.everyMillis()});
-         return;
-      }
-
-      if (now >= timer[0] && this.proxyTimers.replace(trigger.stateKey(), timer, new long[]{next(timer[0], trigger.everyMillis(), now), trigger.everyMillis()})) {
-         this.runProxyWide(trigger, TriggerType.INTERVAL, onlinePlayers);
-      }
-   }
-
-   private void runProxyWide(Trigger trigger, TriggerType type, int onlinePlayers) {
-      this.runProxyWide(trigger, type, onlinePlayers, Map.of());
-   }
-
-   private void runProxyWide(Trigger trigger, TriggerType type, int onlinePlayers, Map<String, String> extra) {
+   /** A trigger that runs for the proxy is due: by its clock, or by an event of the proxy. */
+   void proxyWide(Trigger trigger, TriggerType type, int onlinePlayers, Map<String, String> extra) {
       if (!trigger.proxyCondition().test(new ProxyConditionContext(onlinePlayers))) {
          this.record(trigger.name(), null, type.id, RunHistory.Outcome.SKIPPED, Text.of("runtime.history.skipped.proxyConditions", "players", onlinePlayers));
          return;
@@ -1380,14 +1075,32 @@ public final class TriggerManager {
 
       Map<String, String> variables = new java.util.HashMap<>(extra);
       variables.put("trigger", type.id);
+      Gate gate = this.whileRunning(trigger, null, ticket -> this.runProxyWide(trigger, type, variables, ticket));
+      if (gate.refusal() != null) {
+         this.record(trigger.name(), null, type.id, RunHistory.Outcome.SKIPPED, gate.refusal().detail());
+      } else if (gate.isOpen()) {
+         this.runProxyWide(trigger, type, variables, gate.ticket());
+      }
+   }
+
+   /** M43d: what a command needs so that its actions can start triggers. @param typed as players type it, with its '/' */
+   public com.bachcter.velocityconduit.actions.ChainLink chainOf(String typed) {
+      return new ChainContext(new ChainRun(this.live.chain(), typed, null, null), this, typed);
+   }
+
+   private void runProxyWide(Trigger trigger, TriggerType type, Map<String, String> variables, OneAtATime.Ticket ticket) {
       this.record(trigger.name(), null, type.id, RunHistory.Outcome.RAN, null);
       try {
-         this.runActions(trigger, ExecutionContext.forProxy(variables::get));
+         // M43d: with for_each it can start triggers for players
+         ChainContext chain = new ChainContext(new ChainRun(this.live.chain(), trigger.name(), trigger.file(), null), this, trigger.name());
+         this.runActions(trigger, ExecutionContext.forProxy(variables::get).withChain(chain), ticket);
       } catch (RuntimeException e) {
+         giveBack(ticket);
          this.record(trigger.name(), null, type.id, RunHistory.Outcome.FAILED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
          throw e;
       }
    }
+
    // ---------------------------------------------------------------- M32b: started by another plugin
 
    /** How a run another plugin asked for ended. */
@@ -1425,8 +1138,7 @@ public final class TriggerManager {
    }
 
    private ExternalRun startExternal(String name, Player player, String plugin) {
-      Live current = this.live;
-      Trigger trigger = current.set().find(name);
+      Trigger trigger = this.live.set().find(name);
       if (trigger == null) {
          // not recorded: a plugin could fill the history with names that do not exist
          return new ExternalRun(ExternalStatus.REFUSED, Text.of("runtime.api.unknownTrigger", "trigger", name));
@@ -1444,39 +1156,30 @@ public final class TriggerManager {
          return new ExternalRun(ExternalStatus.REFUSED, Text.of("runtime.api.playerOffline", "player", player.getUsername()));
       }
 
-      ChainRun run = null;
-      boolean started = false;
+      String server = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
+      Map<String, String> variables = Map.of("trigger", event, "first_join", "false", "previous_server", "", "auth_method", "");
+      Start start = new Start(trigger, player, new ExecutionContext(player, variables::get), onlineContext(player, server, false), event,
+         Text.of("runtime.history.ran.external", "plugin", plugin));
+      Gate gate;
       try {
-         String server = player.getCurrentServer().map(connection -> connection.getServerInfo().getName()).orElse(null);
-         Map<String, String> variables = Map.of("trigger", event, "first_join", "false", "previous_server", "", "auth_method", "");
-         ExecutionContext context = new ExecutionContext(player, variables::get);
-         ConditionContext conditions = new ConditionContext(player.getUsername(), lower(server), null, false, player::hasPermission, "",
-            player.getUniqueId(), protocol(player), locale(player), brand(player));
-         Decision decision = this.evaluate(trigger, player, conditions);
-         if (decision != null) {
-            this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED,
-               Text.of("runtime.history.skipped.external", "reason", decision.detail(), "plugin", plugin));
-            return new ExternalRun(ExternalStatus.SKIPPED, decision.detail());
-         }
-
-         run = new ChainRun(current.chain(), trigger, conditions);
-         run.takeRun();
-         this.record(trigger.name(), player, event, RunHistory.Outcome.RAN, Text.of("runtime.history.ran.external", "plugin", plugin));
-         started = true;
-         this.runActions(trigger, context.withChain(new ChainContext(run, this, List.of(trigger.name()))));
-         return new ExternalRun(ExternalStatus.RAN, null);
-      } catch (StackOverflowError overflow) {
-         if (run != null) {
-            this.outOfStack(run, trigger);
-         }
-
-         return new ExternalRun(started ? ExternalStatus.RAN : ExternalStatus.REFUSED, Text.of("runtime.history.stopped.outOfStack"));
+         Decision failed = this.conditions(trigger, start.conditions());
+         gate = failed != null ? Gate.closed(failed) : this.gate(trigger, player, ticket -> this.itsTurn(start, ticket));
       } catch (Exception e) {
-         Text reason = Text.of("runtime.history.failed.exception", "error", errorText(e));
-         this.record(trigger.name(), player, event, RunHistory.Outcome.FAILED, reason);
-         this.onError.accept(Messages.server("log.trigger.failed", "trigger", trigger.name(), "file", trigger.file()), e);
-         return new ExternalRun(started ? ExternalStatus.RAN : ExternalStatus.REFUSED, reason);
+         this.failed(start, e);
+         return new ExternalRun(ExternalStatus.REFUSED, Text.of("runtime.history.failed.exception", "error", errorText(e)));
       }
+
+      if (gate.refusal() != null) {
+         this.record(trigger.name(), player, event, RunHistory.Outcome.SKIPPED,
+            Text.of("runtime.history.skipped.external", "reason", gate.refusal().detail(), "plugin", plugin));
+         return new ExternalRun(ExternalStatus.SKIPPED, gate.refusal().detail());
+      }
+
+      if (gate.isOpen()) {
+         this.run(start, gate.ticket());
+      }
+
+      return new ExternalRun(ExternalStatus.RAN, null);
    }
 
    /**
@@ -1516,7 +1219,7 @@ public final class TriggerManager {
    /** A 'run_trigger' step or a 'then' entry of the trigger whose link is given. */
    void call(ChainContext from, String targetName, ExecutionContext context) {
       try {
-         this.attempt(from, targetName, context, 0);
+         this.attempt(from, targetName, context, 0, false);
       } catch (Exception e) {
          this.onError.accept(Messages.server("log.trigger.chainCallFailed", "targetName", targetName), e);
       }
@@ -1525,16 +1228,17 @@ public final class TriggerManager {
    /**
     * One try to start the called trigger.
     *
-    * @param tried 0 for the call itself, then 1, 2, ... for each retry; only the call counts against chain.max-runs
+    * @param tried   0 for the call itself, then 1, 2, ... for each retry
+    * @param counted whether the call was counted against chain.max-runs before it had to wait
     */
-   private void attempt(ChainContext from, String targetName, ExecutionContext context, int tried) {
+   private void attempt(ChainContext from, String targetName, ExecutionContext context, int tried, boolean counted) {
       ChainRun run = from.run();
       if (run.aborted()) {
          return;
       }
 
       // waiting for a retry is like a delay: when the player left meanwhile, the rest is dropped
-      if (tried > 0 && !context.player().isActive()) {
+      if (counted && !context.player().isActive()) {
          return;
       }
 
@@ -1555,66 +1259,165 @@ public final class TriggerManager {
          return;
       }
 
-      if (tried == 0 && !run.takeRun()) {
-         this.record(target.name(), context.player(), chain, RunHistory.Outcome.STOPPED,
-            Text.of("runtime.history.stopped.limit", "limit", Text.of("log.trigger.limitRuns", "count", run.settings().maxRuns()), "caller", caller));
-         this.limit(run, Messages.server("log.trigger.limitRuns", "count", run.settings().maxRuns()));
-         return;
+      if (!counted) {
+         ChainSettings limits = run.settings().isEndless() ? this.live.chain() : run.settings();
+         if (!run.takeRun(limits)) {
+            this.record(target.name(), context.player(), chain, RunHistory.Outcome.STOPPED,
+               Text.of("runtime.history.stopped.limit", "limit", Text.of("log.trigger.limitRuns", "count", limits.maxRuns()), "caller", caller));
+            this.limit(run, "log.trigger.chainLimitRuns", limits.maxRuns());
+            return;
+         }
+
+         if (from.isOutOfBreath()) {
+            LoadBook.all().of(LoadBook.Kind.TRIGGER, target.name()).slowed();
+            this.sayOfLoop(Messages.server("log.trigger.chainSlowed", "target", target.name(), "file", target.file(), "pause", DurationParser.write(ChainContext.BREATH_MILLIS)));
+            this.later(run, target, context, ChainContext.BREATH_MILLIS, "log.trigger.chainCallFailed", () -> this.attempt(from, targetName, context, 0, true));
+            return;
+         }
       }
 
       List<String> path = extend(from.path(), target.name());
       if (set.graph().depthOf(path) > run.settings().maxDepth()) {
          this.record(target.name(), context.player(), chain, RunHistory.Outcome.STOPPED,
             Text.of("runtime.history.stopped.limit", "limit", Text.of("log.trigger.limitDepth", "count", run.settings().maxDepth()), "caller", caller));
-         this.limit(run, Messages.server("log.trigger.limitDepth", "count", run.settings().maxDepth()));
+         this.limit(run, "log.trigger.chainLimitDepth", run.settings().maxDepth());
          return;
       }
 
-      Decision decision = this.evaluate(target, context.player(), run.conditions());
-      if (decision == null) {
-         this.record(target.name(), context.player(), chain, RunHistory.Outcome.RAN, Text.of("runtime.history.ran.chain", "caller", caller));
-         this.start(run, target, path, context);
+      Decision failed = this.conditions(target, run.conditions(context.player()));
+      Gate gate = failed != null ? Gate.closed(failed)
+         : this.gate(target, context.player(), ticket -> this.itsTurn(from, targetName, path, context, tried, ticket));
+      if (gate.refusal() != null) {
+         this.notNow(from, target, targetName, context, tried, gate.refusal());
+      } else if (gate.isOpen()) {
+         this.start(from, target, path, context, gate.ticket());
+      }
+   }
+
+   /** The called trigger does not start: it is asked again, or that was it. */
+   private void notNow(ChainContext from, Trigger target, String targetName, ExecutionContext context, int tried, Decision decision) {
+      ChainRun run = from.run();
+      String caller = from.path().get(from.path().size() - 1);
+      if (decision.refusal() == Refusal.RUNNING) {
+         // it is what the called trigger wants, not a fault: the chain goes on without it
+         this.record(target.name(), context.player(), TriggerType.CHAIN.id, RunHistory.Outcome.SKIPPED, decision.detail());
       } else if (decision.refusal().mayChange && tried < run.settings().retries()) {
-         this.record(target.name(), context.player(), chain, RunHistory.Outcome.SKIPPED,
+         this.record(target.name(), context.player(), TriggerType.CHAIN.id, RunHistory.Outcome.SKIPPED,
             Text.of("runtime.history.skipped.retry", "reason", decision.detail(), "delay", DurationParser.write(run.settings().retryDelayMillis()), "caller", caller));
-         boolean waits = WaitingRuns.all().start(target, context.player(), run.settings().retryDelayMillis(), this.scheduler, () -> {
-            try {
-               this.attempt(from, targetName, context, tried + 1);
-            } catch (StackOverflowError overflow) {
-               this.outOfStack(run, target);
-            } catch (Exception e) {
-               this.onError.accept(Messages.server("log.trigger.chainRetryFailed", "targetName", targetName), e);
-            }
-         });
-         if (!waits && WaitingRuns.all().say(System.currentTimeMillis())) {
-            this.onError.accept(Messages.server("log.trigger.noRoomToRetry", "target", target.name(), "file", target.file(), "count", WaitingRuns.all().size()), null);
-         }
+         long delay = run.settings().retryDelayMillis();
+         this.later(run, target, context, delay, "log.trigger.chainRetryFailed", () -> this.attempt(from.after(delay), targetName, context, tried + 1, true));
       } else {
          this.refused(from, target, context, decision);
       }
    }
 
-   private void start(ChainRun run, Trigger target, List<String> path, ExecutionContext context) {
-      ExecutionContext inner = context.withChain(new ChainContext(run, this, path));
-      if (NESTING.get()[0] >= MAX_NESTING) {
-         // many triggers started inside one another without a pause: go on with a fresh stack instead of a deeper one
-         this.scheduler.schedule(0L, () -> {
-            try {
-               this.runActions(target, inner);
-            } catch (StackOverflowError overflow) {
-               this.outOfStack(run, target);
-            } catch (Exception e) {
-               this.chainFailed(target, context, e);
-            }
-         });
+   /**
+    * A call that is made after a while, unless the player has left by then.
+    *
+    * @param failed what the console says when it throws
+    */
+   private void later(ChainRun run, Trigger target, ExecutionContext context, long millis, String failed, Runnable call) {
+      Player player = context.player();
+      if (!player.isActive()) {
+         return;
+      }
+
+      WaitingRuns.Kept kept = WaitingRuns.all().keep(target, player, () -> {
+         run.goesOn();
+         try {
+            call.run();
+         } catch (StackOverflowError overflow) {
+            this.outOfStack(run, target);
+         } catch (Exception e) {
+            this.onError.accept(Messages.server(failed, "targetName", target.name()), e);
+         }
+      }, run::goesOn);
+      if (kept == null) {
+         if (WaitingRuns.all().say(System.currentTimeMillis())) {
+            this.onError.accept(Messages.server("log.trigger.noRoomToRetry", "target", target.name(), "file", target.file(), "count", WaitingRuns.all().size()), null);
+         }
+      } else if (this.waits(run, target.name())) {
+         kept.after(millis, this.scheduler);
+      } else {
+         kept.drop();
+      }
+   }
+
+   /**
+    * M43b: one more list or call of the chain waits.
+    *
+    * @param trigger whose list it is, or who is called
+    * @return false when it must not: the chain is stopped, for it grows without end
+    */
+   boolean waits(ChainRun run, String trigger) {
+      if (run.waits()) {
+         return true;
+      }
+
+      if (run.abort()) {
+         ConditionContext who = run.conditions();
+         this.history.record(trigger, who == null ? null : who.playerId(), who == null ? null : who.username(), TriggerType.CHAIN.id,
+            RunHistory.Outcome.STOPPED, Text.of("log.trigger.chainGrows", "count", ChainRun.MOST_WAITING));
+         this.sayOfLoop(Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(),
+            "reason", Messages.server("log.trigger.chainGrows", "count", ChainRun.MOST_WAITING)));
+      }
+
+      return false;
+   }
+
+   /** {@code while-running: queue} of a called trigger: the run before is over. The trigger as it is now runs, if it is still there. */
+   private void itsTurn(ChainContext from, String targetName, List<String> path, ExecutionContext context, int tried, OneAtATime.Ticket ticket) {
+      Trigger now = this.live.set().find(targetName);
+      if (now == null || !now.listensToChain() || from.run().aborted() || !context.player().isActive()) {
+         ticket.giveBack();
          return;
       }
 
       try {
-         this.runActions(target, inner);
+         Decision refused = this.limits(now, context.player());
+         if (refused != null) {
+            ticket.giveBack();
+            this.notNow(from, now, targetName, context, tried, refused);
+            return;
+         }
+      } catch (Exception e) {
+         ticket.giveBack();
+         this.onError.accept(Messages.server("log.trigger.chainCallFailed", "targetName", targetName), e);
+         return;
+      }
+
+      this.start(from, now, path, context, ticket);
+   }
+
+   /** The called trigger runs. @param ticket what it holds until it is over ({@link #whileRunning}), or null */
+   private void start(ChainContext from, Trigger target, List<String> path, ExecutionContext context, OneAtATime.Ticket ticket) {
+      ChainRun run = from.run();
+      this.record(target.name(), context.player(), TriggerType.CHAIN.id, RunHistory.Outcome.RAN,
+         Text.of("runtime.history.ran.chain", "caller", from.path().get(from.path().size() - 1)));
+      ExecutionContext inner = context.withChain(from.next(path));
+      if (NESTING.get()[0] >= MAX_NESTING) {
+         // many triggers started inside one another without a pause: go on with a fresh stack instead of a deeper one
+         if (this.waits(run, target.name())) {
+            this.scheduler.schedule(0L, () -> {
+               run.goesOn();
+               this.runCalled(run, target, context, inner, ticket);
+            });
+         } else {
+            giveBack(ticket);
+         }
+      } else {
+         this.runCalled(run, target, context, inner, ticket);
+      }
+   }
+
+   private void runCalled(ChainRun run, Trigger target, ExecutionContext context, ExecutionContext inner, OneAtATime.Ticket ticket) {
+      try {
+         this.runActions(target, inner, ticket);
       } catch (StackOverflowError overflow) {
+         giveBack(ticket);
          this.outOfStack(run, target);
       } catch (Exception e) {
+         giveBack(ticket);
          this.chainFailed(target, context, e);
       }
    }
@@ -1649,7 +1452,7 @@ public final class TriggerManager {
          this.abort(run, Messages.server("log.trigger.chainRefused", "target", target.name(), "caller", caller, "reason", Messages.server(refusal.reason)));
       } else if (!ChainGraph.key(head).equals(ChainGraph.key(target.name()))) {
          // a later trigger of the loop was refused: start over at the first one (a new call, so it counts and is checked)
-         this.attempt(from, head, context, 0);
+         this.attempt(from, head, context, 0, false);
       }
       // else: the first trigger of the loop does not want to start again, which is how a loop ends
    }
@@ -1657,7 +1460,22 @@ public final class TriggerManager {
    /** Stops the whole chain, once, with the reason in the log. */
    private void abort(ChainRun run, String reason) {
       if (run.abort()) {
-         this.onError.accept(Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(), "reason", reason), null);
+         this.tell(run, Messages.server("log.trigger.chainStopped", "rootLabel", run.rootLabel(), "reason", reason));
+      }
+   }
+
+   /** Something about a chain. Loops without a limit all end at once when their trigger is switched off: one line is enough for that. */
+   private void tell(ChainRun run, String message) {
+      if (run.settings().isEndless()) {
+         this.sayOfLoop(message);
+      } else {
+         this.onError.accept(message, null);
+      }
+   }
+
+   private void sayOfLoop(String message) {
+      if (this.saidOfLoops.add(message)) {
+         this.onError.accept(message, null);
       }
    }
 
@@ -1681,10 +1499,10 @@ public final class TriggerManager {
       }
    }
 
-   /** A limit was reached; that branch ends and the log says so once per event. */
-   private void limit(ChainRun run, String limit) {
+   /** A limit was reached; that branch ends and the log says so once per event, and how to raise it. */
+   private void limit(ChainRun run, String message, int limit) {
       if (run.firstLimitReport()) {
-         this.onError.accept(Messages.server("log.trigger.chainLimit", "rootLabel", run.rootLabel(), "limit", limit), null);
+         this.tell(run, Messages.server(message, "rootLabel", run.rootLabel(), "count", limit));
       }
    }
 

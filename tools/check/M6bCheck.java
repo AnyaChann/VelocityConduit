@@ -390,7 +390,7 @@ public class M6bCheck {
          };
          Problems problems = new Problems();
          Trigger t = load(problems, trigger("    on: schedule\n    at: \"21:30\"\n    actions:\n      - type: " + type + "\n" + fields)).find("a");
-         check(t == null && has(problems, Problems.Level.ERROR, "type " + type + " needs a player"), type + " needs a player, so it is an error here " + describe(problems));
+         check(t == null && has(problems, Problems.Level.ERROR, type.equals("run_trigger") ? "type run_trigger needs a player" : "type '" + type + "' needs 'to'"), type + " needs a player or 'to', so it is an error here " + describe(problems));
       }
 
       Problems delayOnly = new Problems();

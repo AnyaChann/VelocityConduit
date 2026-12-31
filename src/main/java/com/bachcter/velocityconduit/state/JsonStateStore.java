@@ -147,6 +147,12 @@ public final class JsonStateStore extends AbstractStateStore {
    }
 
    @Override
+   public List<String> namesFrom(String start, int most) {
+      return this.players.values().stream().map(PlayerState::name).filter(name -> name != null && name.regionMatches(true, 0, start, 0, start.length()))
+         .sorted(String.CASE_INSENSITIVE_ORDER).limit(most).toList();
+   }
+
+   @Override
    public List<UUID> findByName(String name) {
       if (name == null || name.isBlank()) {
          return List.of();

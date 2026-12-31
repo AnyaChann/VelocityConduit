@@ -52,6 +52,11 @@ public interface LiveFacts {
       }).toList();
    }
 
+   /** M43d: whether the proxy itself has a command of that name, so that it does not go on to the player's server. */
+   default boolean knowsCommand(String name) {
+      return false;
+   }
+
    LiveFacts NONE = new LiveFacts() {
       @Override
       public List<String> servers() {

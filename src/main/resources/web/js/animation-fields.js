@@ -109,7 +109,7 @@ function animationFields(m) {
     var area = el("textarea", { id: id, class: "field-textarea", rows: "3", spellcheck: "false", "aria-label": label });
     area.value = value;
     area.addEventListener("input", function () { change(area.value); });
-    return el("div", { class: "field-control" }, [textTools(area, function () { return textPlaceHere(currentActionSlot()); }), area]);
+    return el("div", { class: "field-control" }, [textTools(area, function () { return textPlaceHere(tree.sendTo); }), area]);
   }
   function oneLine(id, value, change) { var input = el("input", { type: "text", id: id, value: value, autocomplete: "off", spellcheck: "false" }); input.addEventListener("input", function () { change(input.value); }); return input; }
   function soundRow(key, label, see_) {

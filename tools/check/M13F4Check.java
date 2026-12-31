@@ -56,10 +56,10 @@ public class M13F4Check {
 
    private static void builtIn() {
       CommandTypeRegistry registry = CommandTypeRegistry.builtIn();
-      check(registry.ids().equals(List.of("broadcast", "message_self", "message_other_player", "sequence", "console_command", "server", "alias")),
-         "the form order is broadcast, message_self, message_other_player, sequence, console_command, then M17F's server and alias");
-      check(registry.validTypesText().equals("message_self, message_other_player, broadcast, console_command, sequence, server, alias"),
-         "the 'valid types' text keeps its historical order byte for byte; M17F's server and alias follow");
+      check(registry.ids().equals(List.of("broadcast", "message_self", "message_other_player", "sequence", "console_command", "server", "alias", "list", "find", "reply", "toggle", "block")),
+         "the form order is broadcast, message_self, message_other_player, sequence, console_command, then M17F's server and alias and M43c's five");
+      check(registry.validTypesText().equals("message_self, message_other_player, broadcast, console_command, sequence, server, alias, list, find, reply, toggle, block"),
+         "the 'valid types' text keeps its historical order byte for byte; M17F's and M43c's follow");
       check(Arrays.stream(CommandType.values()).allMatch(t -> registry.ids().stream().anyMatch(id -> registry.find(id).runtime() == t)),
          "every CommandType runtime tag is registered exactly through a Type");
       check(registry.ids().size() == CommandType.values().length, "no registered Type lacks a runtime tag");
@@ -80,7 +80,7 @@ public class M13F4Check {
       check(!CommandSchema.typeSpecificKeys(registry, "message_self").contains("view_permission"), "view_permission is still broadcast-only");
 
       Problems bad = create(set, "alpha:\n  type: nope\n  command: /alpha\n");
-      check(bad.entries().stream().anyMatch(e -> e.message().contains("invalid type 'nope' (valid command types: message_self, message_other_player, broadcast, console_command, sequence, server, alias)")),
+      check(bad.entries().stream().anyMatch(e -> e.message().contains("invalid type 'nope' (valid command types: message_self, message_other_player, broadcast, console_command, sequence, server, alias, list, find, reply, toggle, block)")),
          "the invalid-type message is unchanged, with M17F's server and alias at the end");
 
       Problems disabled = create(set, "alpha:\n  enabled: false\n  type: nope\n");
@@ -105,7 +105,7 @@ public class M13F4Check {
       RegistrySet mineSet = RegistrySet.builtIns().command(syntheticType()).build();
       CommandTypeRegistry mine = mineSet.commands();
       check(mine.isKnown("echo") && mine.ids().get(mine.ids().size() - 1).equals("echo"), "the set that registered the Type knows it, last");
-      check(mine.ids().size() == 8, "the registered Type joins the registry (seven built-ins with M17F's server and alias)");
+      check(mine.ids().size() == 13, "the registered Type joins the registry (twelve built-ins with M17F's and M43c's)");
       check(!create(mineSet, "alpha:\n  type: echo\n  command: /alpha\n  message: x\n").hasErrors(), "the factory builds the synthetic Type");
       check(create(RegistrySet.builtIns().build(), "alpha:\n  type: echo\n  command: /alpha\n  message: x\n").hasErrors(),
          "the built-in registry does not know it");
@@ -122,7 +122,7 @@ public class M13F4Check {
       check(msg(() -> CommandTypeRegistry.builtInBuilder().messageOrder(List.of("ghost")).build()).contains("message order"),
          "a message order naming an unregistered Type fails the build");
       check(RegistrySet.builtIns().command(syntheticType()).build().commands().validTypesText()
-            .equals("message_self, message_other_player, broadcast, console_command, sequence, server, alias, echo"),
+            .equals("message_self, message_other_player, broadcast, console_command, sequence, server, alias, list, find, reply, toggle, block, echo"),
          "a later Type follows the historical order in the error text");
       check(Arrays.stream(CommandTypeRegistry.class.getMethods()).noneMatch(m -> List.of("register", "unregister", "reset").contains(m.getName())),
          "the registry has no register, unregister or reset");

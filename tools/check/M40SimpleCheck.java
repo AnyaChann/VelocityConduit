@@ -423,7 +423,7 @@ public final class M40SimpleCheck {
       for (String[] scene : new String[][] {{"join", null}, {"schedule", "proxy"}}) {
          Set<String> groups = new LinkedHashSet<>();
          for (TriggerSchema.FieldView view : schema.fieldViews(Set.of(scene[0]), scene[1])) {
-            if (!schema.rule(TriggerSchema.Field.valueOf(view.key().toUpperCase(Locale.ROOT)), Set.of(scene[0]), scene[1]).shown()) continue;
+            if (!schema.rule(TriggerSchema.Field.of(view.key()), Set.of(scene[0]), scene[1]).shown()) continue;
             if ((view.advanced() || view.group().equals(TriggerSchema.GROUP_AFTER_ACTIONS)) && groups.add(view.group())) parts.add(view.key());
          }
       }
@@ -434,8 +434,20 @@ public final class M40SimpleCheck {
          var why = words.getSection("ui.optionWhy");
          Set<String> have = new TreeSet<>(why.getRoutesAsStrings(false)), want = new TreeSet<>();
          parts.forEach(part -> want.add(part.replace('-', '_')));
+         want.add("block_message"); // the words of one type alone
          check(have.equals(want), language + ": each has its line, and no line is left over " + have + " " + want);
          check(have.stream().allMatch(key -> why.getString(key).length() <= 100 && !why.getString(key).endsWith(".")), language + ": a line is short");
+      }
+
+      // M43c: the search for an action knows every kind of the plugin itself; "From other plugins" is for those of add-ons
+      String pick = Files.readString(Path.of("src/main/resources/web/js/pick.js"));
+      YamlDocument english = DraftDocuments.load(Files.readString(Path.of("src/main/resources/lang/en.yml"))), vietnamese = DraftDocuments.load(Files.readString(Path.of("src/main/resources/lang/vi.yml")));
+      String grouped = pick.substring(pick.indexOf("var ACT_GROUPS"), pick.indexOf("function actTypeIcon"));
+      Set<String> kinds = new TreeSet<>();
+      for (var scope : com.bachcter.velocityconduit.actions.ActionTypeRegistry.Scope.values()) kinds.addAll(REGISTRIES.actions().types(scope));
+      for (String type : kinds) {
+         check(java.util.regex.Pattern.compile("[{ ]" + type + ": \"").matcher(grouped).find(), "the search shows " + type + " in a group, with an icon");
+         check(english.contains("ui.pick.find." + type) && vietnamese.contains("ui.pick.find." + type), "and has words to look for " + type + " in both languages");
       }
    }
 

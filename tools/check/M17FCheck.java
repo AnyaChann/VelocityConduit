@@ -486,8 +486,8 @@ public final class M17FCheck {
       check(kicked.kind() == ActionOutcome.Kind.SUCCESS && calls.contains("disconnect(Bye Alex)"), "kick disconnects the player with the message");
       new KickAction(null, List.of()).runWithOutcome(alex);
       check(calls.stream().anyMatch(call -> call.startsWith("disconnect(") && !call.equals("disconnect(Bye Alex)")), "without a message the client shows its own kick text");
-      check(DraftInspector.privilegeOf("kick") == DraftInspector.Privilege.ALWAYS && DraftInspector.privilegeOf("connect") == DraftInspector.Privilege.NEVER
-            && DraftInspector.privilegeOf("tablist") == DraftInspector.Privilege.NEVER, "kick is privileged; connect and tablist are not (decision 3)");
+      check(DraftInspector.privilegeOf("kick") == DraftInspector.Privilege.ALWAYS && DraftInspector.privilegeOf("connect") == DraftInspector.Privilege.FOR_OTHERS
+            && DraftInspector.privilegeOf("tablist") == DraftInspector.Privilege.NEVER, "kick is privileged; connect only for others, tablist never (decision 3)");
       check(actionProblems("  - type: kick\n").entries().isEmpty(), "kick needs no field");
       Problems proxyKick = new Problems();
       ActionParser.parse("t", List.of(Map.of("type", "kick")), List.of(), "t", proxyKick, true, List.of(), true);

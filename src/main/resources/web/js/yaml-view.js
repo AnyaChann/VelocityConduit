@@ -271,3 +271,52 @@ function drawYamlEditor(panel) {
 
 // The person chose to lose what was typed.
 function forgetYamlTyping() { yamlTyping = null; }
+
+// ---- A short form as a list of actions -------------------------------------------------------------------------------------
+// The server writes the command anew and says which lines change; it goes into the draft as if it had been typed.
+
+var FULL_NEAR = 2; // that many unchanged lines are shown before and after what changes
+function turnedLines(lines) {
+  var box = el("pre", { class: "diff mono full-form", tabindex: "0", role: "region", "aria-label": t("ui.detailTabs.yaml") }), far = false;
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  lines.forEach(function (line, at) {
+    var sign = line.charAt(0), near = sign !== " ";
+    for (var by = 1; by <= FULL_NEAR && !near; by++) near = (lines[at - by] || " ").charAt(0) !== " " || (lines[at + by] || " ").charAt(0) !== " ";
+    if (near) box.appendChild(el("span", { class: "diff-line" + (sign === "+" ? " diff-add" : sign === "-" ? " diff-del" : ""), text: line }));
+    else if (!far) box.appendChild(el("span", { class: "diff-line diff-fold", text: " \u22ef" }));
+    far = !near;
+  });
+  return box;
+}
+
+function fullFormLink(part) {
+  return withIcon(el("button", { type: "button", class: "link btn-sm page-tool full-form-link", title: t("ui.fullForm.why"), text: t("ui.fullForm.offer"), onclick: function () { offerFullForm(part || ""); } }), "steps");
+}
+
+function offerFullForm(part) {
+  var name = state.detail.name, kind = state.kind, path = "/api/commands/" + encodeURIComponent(name);
+  api(path + "/full?part=" + encodeURIComponent(part)).then(function (got) {
+    if (state.kind !== kind || !state.detail || state.detail.name !== name) return;
+    var notes = (got.noteTexts || []).map(function (text, at) { return diagText(text, got.notes[at]); });
+    showConfirmDialog({
+      title: t("ui.fullForm.title", { name: "/" + (part ? name + " " + part.split("/").join(" ") : name) }), message: t("ui.fullForm.message"), className: "full-form-dialog",
+      content: el("div", {}, [turnedLines(got.lines), notes.length ? el("p", { class: "full-form-different", text: t("ui.fullForm.different") }) : null,
+        notes.length ? el("ul", { class: "confirm-points" }, notes.map(function (note) { return el("li", { text: note }); })) : null]),
+      confirmLabel: t("ui.fullForm.confirm"), keepOpen: true,
+      onConfirm: function (close, busy) {
+        busy(true);
+        api(path + "/yaml", { method: "POST", body: { yaml: got.yaml, stamp: got.stamp } }).then(function (resp) {
+          close();
+          state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
+          renderDraftPanel();
+          hideReview();
+          if (state.kind !== kind || !state.detail || state.detail.name !== name) return null;
+          return loadDetail({ name: name }).then(function () {
+            showValidation(resp.validation, { definition: name });
+            if (resp.validation && resp.validation.ok) toast(t("ui.fullForm.done"), "success");
+          });
+        }).catch(function (error) { busy(false); close(); fail(error); });
+      }
+    });
+  }).catch(fail);
+}

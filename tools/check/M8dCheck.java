@@ -475,10 +475,13 @@ public class M8dCheck {
          """);
       EditorBrowser browser2 = browser(dir2, service(dir2));
       EditorBrowser.ActionList proxyHandler = (EditorBrowser.ActionList)browser2.actionList(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error");
-      check(proxyHandler.types().equals(List.of("broadcast", "animation", "console_command", "delay")), "a proxy-wide trigger's handler offers only the player-less actions");
-      check(refusal(() -> browser2.addAction(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error", "message", Map.of("message", "x"))).contains("not a valid action type here"),
-         "a player-only action is refused in a proxy-wide handler");
+      check(proxyHandler.types().containsAll(List.of("broadcast", "animation", "console_command", "delay", "message", "for_each")) && !proxyHandler.types().contains("run_trigger"),
+         "a proxy-wide trigger's handler offers what needs no player, and M43d what can say for whom it is " + proxyHandler.types());
       check(browser2.addAction(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error", "console_command", Map.of("command", "say failed")).validation().ok(), "a player-less action is accepted");
+      check(browser2.addAction(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error", "message", Map.of("message", "x", "to", "everyone")).validation().ok(), "so is a message that says for whom it is");
+      browser2.addAction(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error", "message", Map.of("message", "x"));
+      check("everyone".equals(((EditorBrowser.ActionList)browser2.actionList(editor, DraftTarget.Kind.TRIGGER, "tick", "on_error")).entries().get(2).fields().get("to")),
+         "one that does not say so is for everyone, because the run is for nobody in particular");
    }
 
    private static void unsupportedConditions() throws Exception {

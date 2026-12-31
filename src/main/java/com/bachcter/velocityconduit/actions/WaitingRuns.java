@@ -1,8 +1,10 @@
 package com.bachcter.velocityconduit.actions;
 
 import com.velocitypowered.api.proxy.Player;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,7 +24,7 @@ public final class WaitingRuns {
 
    private final int most;
    /** By the connection, not by the name: someone who joins again is another player. The runs without a player are under null. */
-   private final Map<Player, Set<Waiting>> byPlayer = new IdentityHashMap<>();
+   private final Map<Player, Set<Kept>> byPlayer = new IdentityHashMap<>();
    private int size;
    private long said;
 
@@ -35,15 +37,28 @@ public final class WaitingRuns {
       return ALL;
    }
 
-   private final class Waiting implements Runnable {
+   /** One that waits, for a time ({@link #after}) or for somebody to say that it is its turn ({@link #run}). */
+   public final class Kept implements Runnable {
       private final Object list;
       private final Player player;
       private Runnable task;
+      private Runnable dropped;
 
-      Waiting(Object list, Player player, Runnable task) {
+      Kept(Object list, Player player, Runnable task, Runnable dropped) {
          this.list = list;
          this.player = player;
          this.task = task;
+         this.dropped = dropped;
+      }
+
+      /** Its time comes after the delay. */
+      public void after(long delayMillis, ActionSequence.Scheduler scheduler) {
+         try {
+            scheduler.schedule(delayMillis, this);
+         } catch (RuntimeException e) {
+            this.drop();
+            throw e;
+         }
       }
 
       /** Its time has come. The scheduler may keep this object long after the player left; by then it holds nothing. */
@@ -54,6 +69,40 @@ public final class WaitingRuns {
             next.run();
          }
       }
+
+      /** It is not wanted any more: its task will not run. */
+      public void drop() {
+         Runnable told = WaitingRuns.this.letGo(this);
+         if (told != null) {
+            told.run();
+         }
+      }
+   }
+
+   /**
+    * Keeps something that waits.
+    *
+    * @param list    what waits; it is compared to tell how often the same one waits for a player
+    * @param player  null for a run without a player
+    * @param task    what to do when its time has come
+    * @param dropped told when that will not happen, because the player has left for instance; may be null
+    * @return null when there is no room for it
+    */
+   public synchronized Kept keep(Object list, Player player, Runnable task, Runnable dropped) {
+      Set<Kept> own = this.byPlayer.get(player);
+      if (this.size >= this.most || this.size >= this.most / 2 && own != null && own.stream().filter(one -> one.list == list).limit(SAME).count() == SAME) {
+         return null;
+      }
+
+      if (own == null) {
+         own = new HashSet<>(4);
+         this.byPlayer.put(player, own);
+      }
+
+      Kept kept = new Kept(list, player, task, dropped);
+      own.add(kept);
+      this.size++;
+      return kept;
    }
 
    /**
@@ -68,53 +117,58 @@ public final class WaitingRuns {
          return true;
       }
 
-      Waiting waiting = new Waiting(list, player, task);
-      synchronized (this) {
-         Set<Waiting> own = this.byPlayer.get(player);
-         if (this.size >= this.most || this.size >= this.most / 2 && own != null && own.stream().filter(one -> one.list == list).limit(SAME).count() == SAME) {
-            return false;
-         }
-
-         if (own == null) {
-            own = new HashSet<>(4);
-            this.byPlayer.put(player, own);
-         }
-
-         own.add(waiting);
-         this.size++;
+      Kept kept = this.keep(list, player, task, null);
+      if (kept == null) {
+         return false;
       }
 
-      try {
-         scheduler.schedule(delayMillis, waiting);
-      } catch (RuntimeException e) {
-         this.take(waiting);
-         throw e;
-      }
-
+      kept.after(delayMillis, scheduler);
       return true;
    }
 
-   private synchronized Runnable take(Waiting waiting) {
-      Runnable task = waiting.task;
-      waiting.task = null;
-      Set<Waiting> own = this.byPlayer.get(waiting.player);
-      if (own != null && own.remove(waiting)) {
-         this.size--;
-         if (own.isEmpty()) {
-            this.byPlayer.remove(waiting.player);
-         }
-      }
-
+   private synchronized Runnable take(Kept kept) {
+      Runnable task = kept.task;
+      this.forget(kept);
       return task;
    }
 
-   /** The player has left the proxy: nothing waits for them any more. */
-   public synchronized void left(Player player) {
-      Set<Waiting> own = this.byPlayer.remove(player);
-      if (own != null) {
-         own.forEach(waiting -> waiting.task = null);
-         this.size -= own.size();
+   private synchronized Runnable letGo(Kept kept) {
+      Runnable dropped = kept.task == null ? null : kept.dropped;
+      this.forget(kept);
+      return dropped;
+   }
+
+   private void forget(Kept kept) {
+      kept.task = null;
+      kept.dropped = null;
+      Set<Kept> own = this.byPlayer.get(kept.player);
+      if (own != null && own.remove(kept)) {
+         this.size--;
+         if (own.isEmpty()) {
+            this.byPlayer.remove(kept.player);
+         }
       }
+   }
+
+   /** The player has left the proxy: nothing waits for them any more. */
+   public void left(Player player) {
+      List<Runnable> told = new ArrayList<>();
+      synchronized (this) {
+         Set<Kept> own = this.byPlayer.remove(player);
+         if (own != null) {
+            this.size -= own.size();
+            for (Kept kept : own) {
+               if (kept.dropped != null) {
+                  told.add(kept.dropped);
+               }
+
+               kept.task = null;
+               kept.dropped = null;
+            }
+         }
+      }
+
+      told.forEach(Runnable::run);
    }
 
    /** How many wait now. */

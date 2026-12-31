@@ -381,7 +381,7 @@ public final class PresetFile {
       return out;
    }
 
-   /** A subcommand written with its parent's old word ("/rules general") keeps only its own ("/general"). */
+   /** A subcommand written with the old words before it ("/rules general", "/island home set [name:word]") keeps only its own ("/general"). */
    @SuppressWarnings("unchecked") // the values were built by put(), which makes String-keyed maps
    private static void withoutParent(Map<String, Object> body, String word) {
       if (!(body.get("subcommands") instanceof Map<?, ?> children)) return;
@@ -390,7 +390,8 @@ public final class PresetFile {
          Map<String, Object> own = (Map<String, Object>) child;
          if (own.get("command") instanceof String typed && typed.toLowerCase(Locale.ROOT).startsWith(word.toLowerCase(Locale.ROOT) + " ")) {
             String rest = typed.substring(word.length()).strip();
-            if (!rest.isEmpty() && "[<".indexOf(rest.charAt(0)) < 0) own.put("command", "/" + rest);
+            String words = rest.replaceFirst("(?s)\\s*[\\[<].*", "");
+            if (!words.isEmpty()) own.put("command", "/" + words.substring(words.lastIndexOf(' ') + 1) + rest.substring(words.length()));
          }
          withoutParent(own, word);
       }

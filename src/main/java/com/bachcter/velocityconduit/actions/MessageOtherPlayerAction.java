@@ -12,10 +12,17 @@ import net.kyori.adventure.text.format.NamedTextColor;
 /** Sends a message to the player named by the "otherPlayer" argument. */
 public final class MessageOtherPlayerAction implements VisibleAction {
    private final String message;
+   /** M43c: what the one who writes reads, or null for nothing. */
+   private final String sent;
    private final List<CommandParameter> parameters;
 
    public MessageOtherPlayerAction(String message, List<CommandParameter> parameters) {
+      this(message, null, parameters);
+   }
+
+   public MessageOtherPlayerAction(String message, String sent, List<CommandParameter> parameters) {
       this.message = message;
+      this.sent = sent;
       this.parameters = parameters;
    }
 
@@ -28,13 +35,16 @@ public final class MessageOtherPlayerAction implements VisibleAction {
          return;
       }
 
-      Usefuls.chat(target, context.format(this.message, this.parameters));
+      ReplyAction.deliver(context, target, this.message, this.sent, this.parameters);
    }
 
    /** The viewer reads what the other player would get. */
    @Override
    public Runnable show(ExecutionContext context) {
       Usefuls.chat(context.player(), context.format(this.message, this.parameters));
+      if (this.sent != null) {
+         Usefuls.chat(context.player(), context.format(this.sent, this.parameters));
+      }
       return null;
    }
 }

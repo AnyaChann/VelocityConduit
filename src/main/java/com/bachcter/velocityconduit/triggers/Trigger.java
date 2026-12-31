@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.triggers;
 
 import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import java.util.Locale;
 import java.util.List;
 import java.util.Set;
@@ -26,6 +27,7 @@ import java.util.Set;
  * @param proxyCondition conditions for a trigger that runs for the proxy; always-pass for player triggers
  * @param onFailure      optional handler for a normal action failure
  * @param onError        optional handler for an action exception
+ * @param whileRunning   what happens when it starts again for the same player before it is over
  */
 public record Trigger(
    String name,
@@ -48,8 +50,20 @@ public record Trigger(
    boolean cancel,
    boolean arguments,
    List<String> packStatuses,
-   boolean external
+   boolean external,
+   OneAtATime.Mode whileRunning
 ) {
+   /** Every field but M43b's {@code whileRunning} (what happens when it starts again before it is over). */
+   public Trigger(
+      String name, String file, Set<TriggerType> on, Set<String> from, Set<String> to, Condition condition, long cooldownMillis,
+      int maxTimes, ActionSequence actions, long everyMillis, boolean startOnJoin, boolean proxyWide, TriggerSchedule schedule,
+      ProxyCondition proxyCondition, ActionSequence onFailure, ActionSequence onError, List<String> commands, boolean cancel,
+      boolean arguments, List<String> packStatuses, boolean external
+   ) {
+      this(name, file, on, from, to, condition, cooldownMillis, maxTimes, actions, everyMillis, startOnJoin, proxyWide, schedule,
+         proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, external, OneAtATime.Mode.TOGETHER);
+   }
+
    /** Every field but M32b's {@code external} (another plugin may start this chain target through the API). */
    public Trigger(
       String name, String file, Set<TriggerType> on, Set<String> from, Set<String> to, Condition condition, long cooldownMillis,
@@ -90,6 +104,7 @@ public record Trigger(
    public Trigger {
       commands = commands == null ? List.of() : List.copyOf(commands);
       packStatuses = packStatuses == null ? List.of() : List.copyOf(packStatuses);
+      whileRunning = whileRunning == null ? OneAtATime.Mode.TOGETHER : whileRunning;
    }
 
    /** M17F.2: whether a {@code resource_pack} trigger reacts to this answer (loaded, declined, failed, discarded). */
@@ -102,12 +117,42 @@ public record Trigger(
     * command, whatever its arguments; a pattern with a space is matched against the whole line. '*' matches anything.
     */
    public boolean matchesCommand(String line) {
+      return this.commands.isEmpty() || this.matchesTyped(typed(line));
+   }
+
+   /** M43b: a line as {@link #matchesTyped} wants it: without its '/', with single spaces, in lower case. */
+   static String typed(String line) {
+      return line == null ? "" : line.trim().replaceFirst("^/+", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+   }
+
+   /** The first word of a line from {@link #typed}. */
+   static String firstWord(String typed) {
+      int end = typed.indexOf(' ');
+      return end < 0 ? typed : typed.substring(0, end);
+   }
+
+   /** M43b: the first words this trigger waits for, or null when it waits for any, or for one written with a '*'. */
+   Set<String> typedNames() {
+      Set<String> names = new java.util.HashSet<>();
+      for (String pattern : this.commands) {
+         String name = firstWord(pattern);
+         if (name.indexOf('*') >= 0) {
+            return null;
+         }
+
+         names.add(name);
+      }
+
+      return names.isEmpty() ? null : names;
+   }
+
+   /** As {@link #matchesCommand}, for a line that went through {@link #typed}. */
+   boolean matchesTyped(String text) {
       if (this.commands.isEmpty()) {
          return true;
       }
 
-      String text = line == null ? "" : line.trim().replaceFirst("^/+", "").replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
-      String name = text.contains(" ") ? text.substring(0, text.indexOf(' ')) : text;
+      String name = firstWord(text);
       for (String pattern : this.commands) {
          String subject = pattern.contains(" ") ? text : name;
          if (fits(pattern, subject)) {

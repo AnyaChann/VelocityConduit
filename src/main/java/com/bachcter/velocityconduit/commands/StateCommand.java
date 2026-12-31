@@ -9,18 +9,21 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.state.StateStore;
 import com.bachcter.velocityconduit.triggers.Trigger;
+import com.bachcter.velocityconduit.types.BaseCommand;
 import com.bachcter.velocityconduit.util.Suggest;
 import com.bachcter.velocityconduit.util.Usefuls;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
- * {@code /velocityconduit state reset|forget}: lets an admin clear trigger counters, or make a player count as new,
+ * {@code /velocityconduit state reset|forget}: lets an admin clear the counters of a trigger or a command, or make a player count as new,
  * without editing the plugin's own files by hand (which a running proxy would overwrite anyway).
  *
  * <p>The player can be given as a UUID, as the name of an online player, or as the last known name of a player the
@@ -31,15 +34,22 @@ public final class StateCommand {
    private static final String RESET_USAGE = "chat.state.usage.reset";
    private static final String FORGET_USAGE = "chat.state.usage.forget";
    private static final java.util.Map<String, String> USAGE_SYNTAX = java.util.Map.of(
-      RESET_USAGE, "/velocityconduit state reset <player|uuid> [trigger]",
+      RESET_USAGE, "/velocityconduit state reset <player|uuid> [trigger|/command]",
       FORGET_USAGE, "/velocityconduit state forget <player|uuid>"
    );
 
    private final ProxyServer proxy;
    private final StateStore store;
    private final Supplier<List<Trigger>> triggers;
+   private final Supplier<List<BaseCommand>> commands;
 
    public StateCommand(ProxyServer proxy, StateStore store, Supplier<List<Trigger>> triggers) {
+      this(proxy, store, triggers, List::of);
+   }
+
+   /** @param commands the loaded commands; those with {@code once} or {@code max_times} have a counter as well (M43c) */
+   public StateCommand(ProxyServer proxy, StateStore store, Supplier<List<Trigger>> triggers, Supplier<List<BaseCommand>> commands) {
+      this.commands = commands;
       this.proxy = proxy;
       this.store = store;
       this.triggers = triggers;
@@ -57,12 +67,12 @@ public final class StateCommand {
                      .suggests((context, builder) -> Suggest.players(builder, this.proxy))
                      .executes(context -> this.reset(context.getSource(), StringArgumentType.getString(context, "player"), null))
                      .then(
-                        RequiredArgumentBuilder.<CommandSource, String>argument("trigger", StringArgumentType.word())
-                           .suggests((context, builder) -> Suggest.names(builder, this.triggers.get().stream().map(Trigger::name)))
+                        RequiredArgumentBuilder.<CommandSource, String>argument("trigger", StringArgumentType.greedyString())
+                           .suggests((context, builder) -> Suggest.names(builder,
+                              java.util.stream.Stream.concat(this.triggers.get().stream().map(Trigger::name), this.counted().stream().map(command -> "/" + command.path()))))
                            .executes(
                               context -> this.reset(context.getSource(), StringArgumentType.getString(context, "player"), StringArgumentType.getString(context, "trigger"))
                            )
-                           .then(this.extra("extra", RESET_USAGE))
                      )
                )
          )
@@ -150,19 +160,57 @@ public final class StateCommand {
       return 1;
    }
 
-   private int reset(CommandSource source, String player, String trigger) {
+   /** The commands and subcommands that count how often a player has used them, or one of the ways to type them. */
+   private List<BaseCommand> counted() {
+      return this.commands.get().stream().flatMap(StateCommand::withThoseBelow)
+         .filter(command -> command.rules().maxTimes() > 0 || command.usages().stream().anyMatch(way -> way.rules().maxTimes() > 0)).toList();
+   }
+
+   private static java.util.stream.Stream<BaseCommand> withThoseBelow(BaseCommand command) {
+      return java.util.stream.Stream.concat(java.util.stream.Stream.of(command), command.children().stream().flatMap(StateCommand::withThoseBelow));
+   }
+
+   /** What the counters of "/island home" are kept under: the command's own and those of the ways to type it. */
+   private Set<String> keys(String path) {
+      Set<String> keys = new LinkedHashSet<>();
+      this.commands.get().stream().flatMap(StateCommand::withThoseBelow).filter(command -> command.path().equalsIgnoreCase(path)).forEach(command -> {
+         keys.add(command.stateKey());
+         command.usages().forEach(way -> keys.add(way.stateKey()));
+      });
+      if (keys.isEmpty()) {
+         keys.add(BaseCommand.stateKey(path)); // one that is not there any more
+      }
+
+      return keys;
+   }
+
+   private int reset(CommandSource source, String player, String typed) {
+      String trigger = typed == null ? null : typed.trim().replaceAll("\\s+", " ");
+      boolean command = trigger != null && trigger.length() > 1 && trigger.startsWith("/");
+      if (trigger != null && !command && trigger.contains(" ")) {
+         return this.rejected(source, Messages.tr(source, "chat.state.tooMany"), RESET_USAGE);
+      }
+
       Target target = this.resolve(source, player);
       if (target == null) {
          return 1;
       }
 
-      String key = trigger == null ? null : trigger.toLowerCase(Locale.ROOT);
-      boolean changed = this.store.resetTriggers(target.id(), key);
+      boolean changed = false;
+      if (command) {
+         for (String key : this.keys(trigger.substring(1))) {
+            changed |= this.store.resetTriggers(target.id(), key);
+         }
+      } else {
+         changed = this.store.resetTriggers(target.id(), trigger == null ? null : trigger.toLowerCase(Locale.ROOT));
+      }
+
       if (!changed && !this.store.available()) {
          return this.unavailable(source);
       }
 
-      String what = key == null ? Messages.tr(source, "chat.state.anyTrigger") : Messages.tr(source, "chat.state.oneTrigger", "trigger", key);
+      String what = trigger == null ? Messages.tr(source, "chat.state.anyTrigger")
+         : command ? Messages.tr(source, "chat.state.oneCommand", "command", trigger) : Messages.tr(source, "chat.state.oneTrigger", "trigger", trigger.toLowerCase(Locale.ROOT));
       source.sendMessage(
          Usefuls.PREFIX.append(
             Component.text(

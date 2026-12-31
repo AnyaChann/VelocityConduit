@@ -58,7 +58,9 @@ final class FlowRoutes {
       List<FlowMap.Stage> stages = flow.stages();
       for (int i = 0; i < stages.size(); i++) {
          FlowMap.Stage stage = stages.get(i);
-         if (!first) {
+         if (!first && stage.kind() == FlowMap.StageKind.PLAYER) {
+            source.sendMessage(Component.empty()); // M43c: another way to type the command, not what comes next
+         } else if (!first) {
             source.sendMessage(Component.text(down, NamedTextColor.DARK_GRAY));
          }
 

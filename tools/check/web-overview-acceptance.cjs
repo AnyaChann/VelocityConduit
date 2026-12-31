@@ -100,7 +100,10 @@ async function run(id, port) {
         tiles: tiles,
         servers: all(".ov-server", function (row) { return [text(row.querySelector(".ov-server-name")), text(row.querySelector(".ov-num")), Math.round(row.querySelector(".ov-bar").getBoundingClientRect().width / row.querySelector(".ov-track").getBoundingClientRect().width * 1000) / 10]; }),
         rest: text(document.querySelector(".ov-rest")), next: all(".ov-next li", function (row) { return [text(row.querySelector(".ov-name")), text(row.querySelector(".ov-when")), row.querySelector(".ov-when").title, row.querySelector(".ov-clock").className.replace("ov-clock is-", "")]; }),
-        ran: all(".ov-table tbody tr", function (row) { var cells = row.querySelectorAll("td"), badge = row.querySelector(".badge"); return [text(row.querySelector(".ov-name")), text(cells[1]), text(cells[2]), badge.offsetWidth ? text(badge) : ""]; }),
+        ran: all("#ov-ran tbody tr", function (row) { var cells = row.querySelectorAll("td"), badge = row.querySelector(".badge"); return [text(row.querySelector(".ov-name")), text(cells[1]), text(cells[2]), badge.offsetWidth ? text(badge) : ""]; }),
+        load: { title: text(document.querySelector("#ov-load h3")), says: text(document.querySelector("#ov-load .ov-none")), held: (function (e) { return e && e.offsetWidth ? text(e) : ""; })(document.querySelector("#ov-load .ov-held")),
+          rows: all("#ov-load tbody tr", function (row) { var kind = row.querySelector(".ov-kind"), marks = Array.from(row.querySelectorAll(".badge")).filter(function (e) { return e.offsetWidth; }).map(text);
+            return [kind ? kind.className.replace("ov-kind is-", "") : "", text(row.querySelector(".ov-name, .ov-gone")), row.querySelector(".ov-name") ? "opens" : ""].concat(Array.from(row.querySelectorAll("td.ov-num")).map(text), marks); }) },
         more: all(".ov-more", function (button) { return button.id.slice(8) + ": " + text(button); })
       };
     });
@@ -188,13 +191,20 @@ async function run(id, port) {
     say(JSON.stringify(seen.servers) === JSON.stringify(wants.servers), "the servers, the fullest first, with bars in proportion", [seen.servers, wants.servers]);
     say(JSON.stringify(seen.ran.map(function (row) { return row.slice(0, 3); })) === JSON.stringify(wants.ran), "what ran, the last one first", [seen.ran, wants.ran]);
     say(seen.facts.indexOf(facts.version) > 0 && /Velocity 3\.4\.0[, ]/.test(seen.facts) && !/SNAPSHOT/.test(seen.facts), "the version, the proxy and since when", seen.facts);
-    // a new server has the examples of the default files: five commands are on, the one that everybody sees and all triggers are off
-    var off = fresh ? "1 is off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
-    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "9 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
+    // a new server has the examples of the default files: eight commands are on, the two that reach others and all triggers are off
+    var off = fresh ? "2 are off" : facts.commands.off + (vi ? " cái đang tắt" : " are off");
+    say(seen.tiles.commands.side === off && (!fresh || seen.tiles.triggers.side === "10 are off") && seen.add, "how many are off, and the way to add something", [seen.tiles.commands, seen.tiles.triggers]);
+
+    // M43b: what kept the plugin busy
+    if (fresh) say(seen.load.title === null, "nothing ran, so there is no word about load");
+    else if (busy) say(seen.load.rows.map(function (row) { return row.join(" "); }).join() === (vi ? "triggers lobby-hello opens 3.861 14 ms 1,9 s 212 đang chờ,commands /welcome opens 5.210 6,1 ms 803 ms,triggers news opens 9.920 0,9 ms 512 ms,triggers rank-up opens 1.210 0,6 ms 208 ms 1 đang chờ bị làm chậm,triggers vote-reward opens 412 8,8 ms 96 ms 36 đang chờ, Xem mọi người chơi   3,9 ms 402 ms"
+      : "triggers lobby-hello opens 3,861 14 ms 1.9 s 212 waiting,commands /welcome opens 5,210 6.1 ms 803 ms,triggers news opens 9,920 0.9 ms 512 ms,triggers rank-up opens 1,210 0.6 ms 208 ms 1 waiting slowed down,triggers vote-reward opens 412 8.8 ms 96 ms 36 waiting, Look at all players   3.9 ms 402 ms")
+      && seen.load.says === (vi ? "Đã làm việc 4 s trong 58 phút vừa qua, tức 0,11 % sức của một nhân CPU. 249 lần chạy đang chờ." : "At work for 4 s in the last 58 minutes, that is 0.11 % of one processor core. 249 runs wait at a pause.") && !seen.load.held, "what kept the plugin busy, the most first", seen.load);
+    else say(seen.load.rows.length === 5 && seen.load.rows[3].slice(0, 3).join(" ").trim() === "triggers deleted-since" && !seen.load.held, "what was deleted since is named, and leads nowhere", seen.load);
 
     if (fresh) {
       // ---- a new server ----
-      say(seen.mark === "pass" && seen.heading === "Nothing needs attention" && seen.looked === "5 commands and 0 triggers checked" && !seen.needs.length, "a new server has nothing to report", [seen.mark, seen.heading, seen.looked]);
+      say(seen.mark === "pass" && seen.heading === "Nothing needs attention" && seen.looked === "8 commands and 0 triggers checked" && !seen.needs.length, "a new server has nothing to report", [seen.mark, seen.heading, seen.looked]);
       say(seen.tiles.runs.value === "0" && !seen.tiles.runs.way && !seen.ran.length && !seen.next.length && await page.locator(".ov-none").count() === 1, "nothing has run and nothing is planned", seen.tiles.runs);
       // the first run ever, while somebody looks
       await happens("overview/run/welcome");
@@ -204,17 +214,18 @@ async function run(id, port) {
     } else if (busy) {
       // ---- 1,240 players, 40 servers, a hundred triggers ----
       say(seen.tiles.players.value === (vi ? "1.240" : "1,240") && facts.servers.length === 40 && facts.triggers.on + facts.triggers.off === 100, "1,240 players on 40 servers, a hundred triggers");
-      say(seen.servers.length === 5 && seen.ran.length === 8 && seen.next.length === 5 && seen.more.join() === (vi ? "servers: Xem cả 40,next: Xem cả 7,ran: Xem cả 12" : "servers: Show all 40,next: Show all 7,ran: Show all 12"), "the first of each list, and a way to the rest", seen.more);
+      say(seen.servers.length === 5 && seen.ran.length === 8 && seen.next.length === 5 && seen.more.join() === (vi ? "servers: Xem cả 40,next: Xem cả 7,ran: Xem cả 12,load: Xem cả 7" : "servers: Show all 40,next: Show all 7,ran: Show all 12,load: Show all 7"), "the first of each list, and a way to the rest", seen.more);
       var left = facts.servers.slice(5).reduce(function (sum, one) { return sum + one.players; }, 0);
       say(seen.rest.indexOf(vi ? "35 server khác" : "35 more servers") >= 0 && seen.rest.replace(/[.,]/g, "").endsWith(String(left)), "the others are added up", [seen.rest, left]);
       say(seen.next.map(function (row) { return row[3]; }).join() === "time,time,time,time,repeat" && seen.next[4][1] === (vi ? "mỗi 45 giây" : "every 45 seconds"), "schedules by their time, then intervals", seen.next);
       var york = seen.next.filter(function (row) { return row[0] === "new-york-morning"; })[0], here = await page.evaluate(function () { return Intl.DateTimeFormat().resolvedOptions().timeZone; });
       say(!york || (here === "America/New_York" ? york[2] === "" : / America\/New_York$/.test(york[2])), "a time of another time zone says so", york);
-      for (var list of ["servers", "next", "ran"]) await press("#ov-more-" + list);
+      for (var list of ["servers", "next", "load", "ran"]) await press("#ov-more-" + list);
       var everything = await shown();
       bad = await faults(true);
       await picture("all");
       say(everything.servers.length === 40 && everything.next.length === 7 && everything.ran.length === 12 && !bad.length, "all of them on request, in their place", bad);
+      say(everything.load.rows.length === 9 && everything.load.rows[7][1] === (vi ? "31 mục khác" : "31 others"), "what was little work is one row", everything.load.rows[7]);
       say(await page.evaluate(function () { return document.activeElement.id; }) === "ov-more-ran", "the focus stays on the button");
       var scroll = await page.evaluate(function () { var list = document.querySelector(".ov-servers"); list.scrollTop = 200; return [list.scrollHeight > list.clientHeight + 100, list.tabIndex, list.scrollTop]; });
       say(scroll[0] && scroll[1] === 0 && scroll[2] === 200, "forty servers have their own scroll bar, also for the keyboard", scroll);
@@ -223,10 +234,10 @@ async function run(id, port) {
       await pass();
       var later = await shown();
       say(later.tiles.players.value === (vi ? "1.242" : "1,242") && later.ran[0][1] === (vi ? "3.862" : "3,862") && await places() === where && await page.evaluate(function () { return document.querySelector(".ov-servers").scrollTop; }) === 200, "new numbers move nothing, not even the list somebody scrolls", later.tiles.players);
-      for (list of ["ran", "next", "servers"]) await press("#ov-more-" + list);
+      for (list of ["ran", "load", "next", "servers"]) await press("#ov-more-" + list);
       say((await shown()).more.join() === seen.more.join() && await columnsEven(), "and back to the short lists");
       // a page with everything on it is drawn at once
-      var took = await page.evaluate(function () { overview.all = { servers: true, next: true, ran: true }; var times = []; for (var i = 0; i < 9; i++) { var before = performance.now(); renderOverview(); document.body.offsetHeight; times.push(performance.now() - before); } overview.all = {}; renderOverview(); return times.sort(function (a, b) { return a - b; })[4]; });
+      var took = await page.evaluate(function () { overview.all = { servers: true, next: true, ran: true, load: true }; var times = []; for (var i = 0; i < 9; i++) { var before = performance.now(); renderOverview(); document.body.offsetHeight; times.push(performance.now() - before); } overview.all = {}; renderOverview(); return times.sort(function (a, b) { return a - b; })[4]; });
       say(took < 600, "with everything on it, it is drawn in " + Math.round(took) + " ms");
     } else {
       // ---- what needs attention ----
@@ -255,11 +266,19 @@ async function run(id, port) {
       // ---- the numbers while the page is open ----
       await page.evaluate(function () { window.nodes = Array.from(document.querySelectorAll("#overview-host *")); });
       where = await places();
-      await happens("overview/join/lobby"); await happens("overview/run/on-command");
+      await happens("overview/join/lobby"); await happens("overview/run/on-command"); await happens("overview/work/welcome");
       await page.waitForFunction(function () { return document.querySelector("#ov-tile-players .ov-tile-value").textContent === "3"; }, null, { timeout: 9000 });
       later = await shown();
       say(later.servers.map(function (row) { return row.join(" "); }).join() === "lobby 2 100,survival 1 50,minigames 0 0" && later.tiles.runs.value === "297" && later.ran[3][1] === "32", "they come by themselves, a few seconds later", [later.servers, later.ran]);
       say(await places() === where && await page.evaluate(function () { return window.nodes.every(function (node) { return node.isConnected; }); }), "in their place: nothing moves and nothing is drawn again");
+      say(later.load.rows[1].slice(3).join() === (vi ? "213,5 ms,23 ms" : "213,5 ms,23 ms"), "the work of a command too", later.load.rows);
+      await happens("overview/work/on-command"); await happens("overview/slow/14");
+      await pass();
+      later = await shown();
+      bad = await faults();
+      say(later.load.rows.length === 6 && later.load.rows[4][1] === "on-command" && later.load.held.indexOf(vi ? "14 việc đang xếp hàng sau 9 việc chậm" : "14 tasks stand in line behind 9 slow ones") === 0 && !bad.length, "a new one comes after the others, and what is held up is said", [later.load, bad]);
+      await happens("overview/slow/0"); await pass();
+      say(!(await shown()).load.held, "and no more once it is over");
       await happens("overview/fail/after-welcome");
       await pass();
       later = await shown();
@@ -288,7 +307,7 @@ async function run(id, port) {
       say(!asked.length, "a page nobody sees asks for nothing", asked);
       await happens("overview/run/on-command");
       await page.evaluate(function () { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
-      await page.waitForFunction(function () { return document.querySelector(".ov-table tbody .ov-name").textContent === "on-command"; });
+      await page.waitForFunction(function () { return document.querySelector("#ov-ran tbody .ov-name").textContent === "on-command"; });
       say(asked[0] === "page", "seen again, it is up to date and in order", asked);
 
       // ---- the ways out, and back ----
@@ -298,7 +317,7 @@ async function run(id, port) {
       await page.goBack();
       await drawn();
       say(await page.evaluate(function () { return state.overviewOpen && location.hash === ""; }), "and Back returns to the Overview");
-      await press(".ov-table tbody tr:nth-child(1) .ov-name");
+      await press("#ov-ran tbody tr:nth-child(1) .ov-name");
       await page.waitForSelector('#detail h2:has-text("on-command")');
       await page.waitForSelector("#detail-panel-runs:not([hidden])");
       say(true, "a trigger that ran opens at its recent runs");

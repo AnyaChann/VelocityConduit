@@ -18,22 +18,61 @@ import java.util.function.Function;
  */
 public final class ExecutionContext {
    private final Player player;
+   /** M43d: who gets what the action sends ({@code to}). What is written in it stays about {@link #player}. */
+   private final Player receiver;
    private final Function<String, String> arguments;
+   /** What {@link #withValues} laid over the arguments. One map, however often: a loop may do it in every turn, for days. */
+   private final Map<String, String> over;
    private final ChainLink chain;
+   /** M43d: the command or trigger this belongs to, or null. */
+   private final LiveDefinitions.Origin origin;
+   /** M43d: texts that are the same for many receivers, by what is written; null when there is one receiver. */
+   private final Map<String, Component> texts;
 
    public ExecutionContext(Player player, Function<String, String> arguments) {
-      this(player, arguments, null);
+      this(player, player, arguments, Map.of(), null, null, null);
    }
 
-   private ExecutionContext(Player player, Function<String, String> arguments, ChainLink chain) {
+   private ExecutionContext(
+      Player player, Player receiver, Function<String, String> arguments, Map<String, String> over, ChainLink chain, LiveDefinitions.Origin origin, Map<String, Component> texts
+   ) {
       this.player = player;
+      this.receiver = receiver;
       this.arguments = arguments;
+      this.over = over;
       this.chain = chain;
+      this.origin = origin;
+      this.texts = texts;
    }
 
    /** The same context, belonging to the given trigger chain (see {@link ChainLink}). */
    public ExecutionContext withChain(ChainLink link) {
-      return new ExecutionContext(this.player, this.arguments, link);
+      return new ExecutionContext(this.player, this.receiver, this.arguments, this.over, link, this.origin, null);
+   }
+
+   /** M43d: the same context, belonging to a command or trigger; null when it is not one of the files. */
+   public ExecutionContext withOrigin(LiveDefinitions.Origin origin) {
+      return new ExecutionContext(this.player, this.receiver, this.arguments, this.over, this.chain, origin, null);
+   }
+
+   /** M43d: false once the command or trigger it belongs to was switched off, taken away or written anew. */
+   boolean isInForce() {
+      return this.origin == null || this.origin.isInForce();
+   }
+
+   /** M43d: the same for others to get: what is written stays about the player. */
+   ExecutionContext withReceiver(Player other) {
+      return new ExecutionContext(this.player, other, this.arguments, this.over, this.chain, this.origin, this.texts);
+   }
+
+   /** M43d: for {@link #withReceiver} many times over: each text is worked out once. */
+   ExecutionContext forMany() {
+      return new ExecutionContext(this.player, this.receiver, this.arguments, this.over, this.chain, this.origin, new java.util.concurrent.ConcurrentHashMap<>());
+   }
+
+   /** M43c: the same for another player: the values are theirs, the arguments stay. */
+   ExecutionContext withPlayer(Player other) {
+      return new ExecutionContext(other, other, this.arguments, this.over, this.chain, this.origin, null);
    }
 
    /** The chain this context belongs to, or null for a typed command and for a trigger that nothing called. */
@@ -46,6 +85,11 @@ public final class ExecutionContext {
       return this.chain != null && this.chain.aborted();
    }
 
+   /** M43c: context for a typed command: what was typed for each argument, by name. */
+   public static ExecutionContext typed(Player player, Map<String, String> values) {
+      return new ExecutionContext(player, values::get);
+   }
+
    /** Context without command arguments (used by triggers). */
    public static ExecutionContext of(Player player) {
       return new ExecutionContext(player, name -> "");
@@ -56,7 +100,7 @@ public final class ExecutionContext {
     * {@link #player()} is null, and of the built-in placeholders only %proxy_total_players% is filled.
     */
    public static ExecutionContext forProxy(Function<String, String> arguments) {
-      return new ExecutionContext(null, arguments, null);
+      return new ExecutionContext(null, arguments);
    }
 
    /** Context for a typed command. Throws ClassCastException if the source is not a player, as before. */
@@ -70,9 +114,14 @@ public final class ExecutionContext {
       return this.player;
    }
 
+   /** M43d: the player who gets what is sent: the one it runs for, unless the action says {@code to}. */
+   public Player receiver() {
+      return this.receiver;
+   }
+
    /** Value of the named argument, or "" when it is missing. */
    public String argument(String name) {
-      String value = this.arguments.apply(name);
+      String value = this.over.containsKey(name) ? this.over.get(name) : this.arguments.apply(name);
       return value == null ? "" : value;
    }
 
@@ -82,7 +131,9 @@ public final class ExecutionContext {
          return this;
       }
 
-      return new ExecutionContext(this.player, name -> values.containsKey(name) ? values.get(name) : this.argument(name), this.chain);
+      Map<String, String> all = new java.util.HashMap<>(this.over);
+      all.putAll(values);
+      return new ExecutionContext(this.player, this.receiver, this.arguments, all, this.chain, this.origin, null);
    }
 
    /**
@@ -90,7 +141,15 @@ public final class ExecutionContext {
     * arguments and names can therefore never activate Legacy/MiniMessage formatting in the value being substituted.
     */
    public Component format(String template, List<CommandParameter> parameters) {
-      return this.format(template, this.valuesIn(template, parameters));
+      Component known = this.texts == null || template == null ? null : this.texts.get(template);
+      if (known == null) {
+         known = this.format(template, this.valuesIn(template, parameters));
+         if (this.texts != null && template != null) {
+            this.texts.put(template, known);
+         }
+      }
+
+      return known;
    }
 
    /** The arguments and placeholders in the template, each token as it is written there with the value it has now. */
@@ -118,7 +177,7 @@ public final class ExecutionContext {
 
    /** As {@link #format}, for a place that shows one text (a title, the action bar): no more of it than the player's client reads. */
    public Component shown(String template, List<CommandParameter> parameters) {
-      return com.bachcter.velocityconduit.util.SafeText.fit(this.format(template, parameters), this.player);
+      return com.bachcter.velocityconduit.util.SafeText.fit(this.format(template, parameters), this.receiver);
    }
 
    /**

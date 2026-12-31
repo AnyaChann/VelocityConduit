@@ -339,7 +339,7 @@ function openAnimation(stored, how) {
   }).catch(function () { /* then there is only the simulation */ });
   // What only a real run knows stands there by its name, as in the game while it is made.
   function runValues() {
-    var place = textPlaceHere(currentActionSlot()), values = ((wiki.reference || {}).values || []).filter(function (one) { return place.run && one.group === "trigger"; });
+    var place = textPlaceHere(tree.sendTo), values = ((wiki.reference || {}).values || []).filter(function (one) { return place.run && one.group === "trigger"; });
     ANIM_RUN = {};
     place.own.concat(values).map(function (one) { return one.id; }).concat(place.some || []).forEach(function (id) { ANIM_RUN[id] = "<" + id + ">"; });
   }

@@ -77,13 +77,13 @@ public final class ConnectAction implements OutcomeAction {
 
    /** The name of the one of its servers that the player is on, or null. */
    String here(ExecutionContext context) {
-      String current = context.player() == null ? null : context.player().getCurrentServer().map(on -> on.getServerInfo().getName()).orElse(null);
+      String current = context.receiver() == null ? null : context.receiver().getCurrentServer().map(on -> on.getServerInfo().getName()).orElse(null);
       return current != null && this.names(context).stream().anyMatch(current::equalsIgnoreCase) ? current : null;
    }
 
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
-      Player player = context.player();
+      Player player = context.receiver();
       if (player == null || !player.isActive()) {
          return done(ActionOutcome.failure(Text.of("runtime.connect.noPlayer")));
       }
@@ -104,6 +104,11 @@ public final class ConnectAction implements OutcomeAction {
       }
 
       return order.size() == 1 ? attempt(player, order.get(0)).thenApply(Attempt::outcome) : this.next(player, order, 0);
+   }
+
+   @Override
+   public boolean isHeavy() {
+      return true;
    }
 
    /** One after another until one takes the player. */

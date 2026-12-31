@@ -39,6 +39,11 @@ public interface StateStore {
     */
    List<UUID> findByName(String name);
 
+   /** M43c: the names of stored players that begin like this (ignoring case), in alphabetical order, at most so many. */
+   default List<String> namesFrom(String start, int most) {
+      return List.of();
+   }
+
    /** When the player was last active (epoch millis), or -1 if the player is unknown. */
    long lastSeen(UUID id);
 

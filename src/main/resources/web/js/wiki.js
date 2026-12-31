@@ -753,12 +753,18 @@ function referenceEntries(kind, reference) {
       ], text: words(type.id, tx(type.label), tx(type.description), refList(type.fields).map(function (f) { return f.key + " " + tx(f.help); }).join(" ")) });
     });
   } else if (kind === "actionTypes") {
+    var shared = refList(reference.commonActionFields);
+    if (shared.length) {
+      out.push({ id: "common-fields", title: t("wiki.ref.commonActionFields"), code: null, body: [el("p", { text: t("wiki.ref.commonActionLead") }), referenceFieldTable(shared)],
+        text: words(t("wiki.ref.commonActionFields"), shared.map(function (f) { return f.key + " " + tx(f.help); }).join(" ")) });
+    }
     refList(reference.actionTypes).forEach(function (type) {
       var where = refList(type.scopes).map(function (scope) { return refT("scope", scope); });
       out.push({ id: type.id, title: tx(type.label) || type.id, code: "type: " + type.id, body: [
         el("p", { text: tx(type.description) }),
         referenceNote(t("wiki.ref.usedIn", { where: where.join(", ") })),
         referenceFieldTable(type.fields),
+        refList(type.common).length ? referenceNote(t("wiki.ref.alsoTakes", { fields: type.common.map(function (key) { return "'" + key + "'"; }).join(", ") })) : null,
         referencePrivilege(type.privileged),
         referenceExample(type)
       ], text: words(type.id, tx(type.label), tx(type.description), refList(type.fields).map(function (f) { return f.key + " " + tx(f.help); }).join(" ")) });
@@ -839,6 +845,7 @@ function referenceEntries(kind, reference) {
 function referencePrivilege(level) {
   if (level === "always") return el("div", { class: "wiki-note", role: "note" }, [el("p", { text: t("wiki.ref.privileged.always") })]);
   if (level === "on_backend") return el("div", { class: "wiki-note", role: "note" }, [el("p", { text: t("wiki.ref.privileged.onBackend") })]);
+  if (level === "for_others") return el("div", { class: "wiki-note", role: "note" }, [el("p", { text: t("wiki.ref.privileged.forOthers") })]);
   if (level === "when_required") return el("div", { class: "wiki-note", role: "note" }, [el("p", { text: t("wiki.ref.privileged.whenRequired") })]);
   return null;
 }

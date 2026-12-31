@@ -6,9 +6,11 @@
 // drawn the way they appear (supported formats only, approximately); a command or a trigger is only described, never run.
 // "Rendered / Raw" switches every text between the drawn form and the exact configured text.
 var PREVIEW_FIRST = 100;
-function actionPreviewFromList(alist) {
+function actionPreviewFromList(alist, place) {
+  place = place || { part: "", slot: "actions" };
   var items = ((alist && alist.items) || []).map(function (item, i) {
     return {
+      from: item,
       index: typeof item.index === "number" ? item.index : i,
       type: item.type || "delay",
       words: actionTypeWords(item.type, alist && alist.typeInfo && alist.typeInfo[item.type]),
@@ -29,8 +31,10 @@ function actionPreviewFromList(alist) {
   }
   var groups = animGroups(items, animAlone());
 
-  var described = items.filter(function (item) { return item.result !== "STATIC"; }).length;
-  var anyRendered = items.some(function (item) { return item.previewMode === "rendered" && item.result === "STATIC"; });
+  // what stands above the steps speaks of all of them, also of those inside an action
+  var leaves = actLeaves(items.map(function (item) { return item.from; }));
+  var described = leaves.filter(function (item) { return item.result !== "STATIC"; }).length;
+  var anyRendered = leaves.some(function (item) { return item.previewMode === "rendered" && item.result === "STATIC"; });
   var summary = described
     ? tn("ui.preview.described", described)
     : t("ui.preview.approximate");
@@ -79,7 +83,8 @@ function actionPreviewFromList(alist) {
     if (item.type === "animation") {
       content.appendChild(animStep(item.fields, text));
     } else if (!isStatic) {
-      content.appendChild(el("span", { class: "sim-note" }, [el("span", { text: item.words }), item.line ? el("span", { class: "mono", text: item.line }) : null]));
+      var says = rowSays(item.from, place);
+      content.appendChild(el("span", { class: "sim-note" }, [el("span", { text: item.words }), says ? el("span", { class: "muted", text: says }) : item.line ? el("span", { class: "mono", text: item.line }) : null]));
     } else if (effect === "delay") {
       content.appendChild(el("span", { class: "sim-note", text: t("ui.actionPreviewFromList.wait", { delay: (fields.delay || "?") }) }));
     } else if (effect === "sound") {
@@ -107,6 +112,13 @@ function actionPreviewFromList(alist) {
         mixed ? el("span", { class: "badge warn", title: mixed, text: t("ui.actionPreviewFromList.mixedFormats") }) : null
       ]));
     }
+    var about = actChips(item.from, place);
+    if (about) content.appendChild(about);
+    toldParts(item.from).forEach(function (one) { // what it does then, in lists of their own
+      var inner = one.items.length ? actionPreviewFromList({ items: one.items, typeInfo: alist.typeInfo }, innerPlace(place, item.index, one.path)) : null;
+      content.appendChild(el("div", { class: "sim-way" }, [el("p", { class: "sim-way-words" }, branchTold(item.from, one, place))]
+        .concat(inner ? Array.prototype.slice.call(inner.querySelectorAll(":scope > .preview-sim-steps, :scope > .preview-sim-all")) : el("p", { class: "muted small", text: t("ui.way.nothing") }))));
+    });
     step.appendChild(content);
     steps.appendChild(step);
   }
@@ -139,25 +151,35 @@ function mixedFormatNote(formats) {
 // The actions of a definition that cannot be edited here: the same lines as in the editor, without its buttons, and the
 // same preview under them.
 function actionTimeline(actions) {
-  var items = Array.isArray(actions) ? actions : [], lines = animListed(items);
-  var wrap = el("section", { class: "timeline" }, [el("h3", { text: t("ui.actions.heading", { label: t("ui.actions.title"), count: items.length }) })]);
-  wrap.appendChild(numberColumn(el("ol", { class: "blocks" }, items.map(function (item, i) {
+  var items = Array.isArray(actions) ? actions : [];
+  return el("section", { class: "timeline" }, [
+    el("h3", { text: t("ui.actions.heading", { label: t("ui.actions.title"), count: items.length }) }), actionRowsStill(items),
+    el("details", { class: "preview-fold" }, [el("summary", { text: t("ui.preview.titleSteps", { steps: tn("ui.count.step", items.length) }) }), actionPreviewFromList({ items: items })])
+  ]);
+}
+// The rows of a list where nothing can be changed
+function actionRowsStill(items, place) {
+  place = place || { part: "", slot: "actions" };
+  var lines = animListed(items);
+  return numberColumn(el("ol", { class: "blocks" }, items.map(function (item, i) {
+    var says = rowSays(item, place);
     return el("li", { class: "block card effect-" + cls(item.effect || "other"), "data-action-type": item.type }, [
       el("div", { class: "card-head" }, [
         stepBadge((typeof item.index === "number" ? item.index : i) + 1, {}),
         el("div", { class: "block-open is-static", title: actionHover(item, lines[i]) }, [
-          el("span", { class: "block-icon", "aria-hidden": "true" }),
+          typeIcon(item.type),
           el("span", { class: "block-type", text: actionTypeWords(item.type) }),
-          el("span", { class: "preview mono", text: lines[i] })
+          rowWhere(item),
+          el("span", { class: "preview " + (!says && rowIsCode(item.type) ? "mono" : "is-words"), text: says || rowWords(item.type, lines[i]) })
         ]),
+        actChips(item, place),
         otherKeysFlag(item.foreignFields)
       ])
-    ]);
-  })), items.length));
-  wrap.appendChild(el("details", { class: "preview-fold" }, [
-    el("summary", { text: t("ui.preview.titleSteps", { steps: tn("ui.count.step", items.length) }) }), actionPreviewFromList({ items: items })
-  ]));
-  return wrap;
+    ].concat(toldParts(item).map(function (one) {
+      return el("div", { class: "read-way" }, [el("p", { class: "read-way-words" }, branchTold(item, one, place)),
+        one.items.length ? actionRowsStill(one.items, innerPlace(place, i, one.path)) : el("p", { class: "muted small", text: t("ui.way.nothing") })]);
+    })));
+  })), items.length);
 }
 
 function referenceNameList(value) {

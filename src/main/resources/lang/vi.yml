@@ -157,9 +157,9 @@ help:
     workflow24: "Thêm, sửa, sao chép, sắp xếp hoặc xoá hành động trong danh sách đang chọn; các danh sách khác không bị động tới."
     workflow25: "Vấn đề trong một danh sách được báo kèm tên danh sách đó, và trường liên quan được đánh dấu trên trang."
     workflow26: "Dựng lệnh console với các bước và lệnh con"
-    workflow27: "Lệnh loại **Các bước console** chạy một hoặc nhiều lệnh theo thứ tự. Mọi lệnh cũng có thể có một cấp lệnh con."
+    workflow27: "Lệnh loại **Các bước console** chạy một hoặc nhiều lệnh theo thứ tự. Mọi lệnh cũng có thể có lệnh con, sâu tới tám cấp."
     workflow28: "Chọn loại **Các bước console**, rồi nhấn **Thêm bước** ở phần **Hành động**. Mỗi bước giữ khoá của nó trong file: các mũi tên chuyển bước, và **Sao chép** cho bản sao một khoá riêng."
-    workflow29: "Mở phần **Lệnh con** để thêm, ví dụ `rules` cho `/info rules`. Mỗi lệnh con có loại, quyền, tin nhắn và các hành động hoặc bước riêng. Lệnh con không chứa thêm lệnh con được, và bí danh của nó bị bỏ qua."
+    workflow29: "Mở phần **Lệnh con** để thêm, ví dụ `rules` cho `/info rules`. Mỗi lệnh con có loại, quyền, tin nhắn và các hành động hoặc bước riêng. Lệnh con có thể có bí danh và lệnh con của riêng nó."
     workflow30: "Đổi tên lệnh con ngay trong biểu mẫu của nó; các trường khác được giữ nguyên. Trường mà loại đã chọn không dùng vẫn nằm trong file, được liệt kê dưới biểu mẫu, và được dùng lại khi bạn đổi loại về như cũ."
     workflow31: "Lệnh có bước console luôn được lưu từ console: khi đó nút ghi **Lấy mã console** thay cho **Lưu**."
     workflow32: "Sửa, đổi tên hoặc xoá một định nghĩa"
@@ -239,6 +239,7 @@ wiki:
       always: "Đặc quyền: lưu cần quyền đặc quyền, và áp dụng cần xác nhận một lần trong console hoặc chat."
       onBackend: "Đặc quyền khi runs-on là backend: khi đó lưu cần quyền đặc quyền và xác nhận một lần trong console hoặc chat."
       whenRequired: "Đặc quyền khi required là true: khi đó lưu cần quyền đặc quyền và xác nhận một lần trong console hoặc chat."
+      forOthers: "Khi làm cho người khác chứ không phải chính người chơi, muốn lưu phải có quyền sửa phần đặc quyền và xác nhận lại."
     usedIn: "Dùng trong: {where}"
     scope:
       command: "chuỗi hành động của lệnh"
@@ -271,12 +272,15 @@ wiki:
       trigger: "Giá trị của mọi lần trigger chạy"
       event: "Giá trị chỉ một số sự kiện điền"
       failure: "Giá trị trong on_failure và on_error"
-      parameters: "Tham số lệnh"
+      parameters: "Đối số lệnh"
       whereTrigger: "Trong actions, on_failure và on_error của trigger chạy cho một người chơi."
       whereEvent: "Chỉ với các sự kiện điền nó; ở chỗ khác nó rỗng và khi tải sẽ có cảnh báo."
       whereFailure: "Chỉ trong danh sách on_failure và on_error của trigger."
       filledBy: "Được điền bởi {events}; trong trigger không có sự kiện nào trong số này thì nó rỗng (khi tải có cảnh báo). Chain mang nó theo."
-      parametersText: "Mỗi [name:type] trong dòng command của một lệnh là một giá trị riêng: %name% là nội dung người chơi nhập tại vị trí đó. Có thể dùng giá trị này trong các nội dung của chính lệnh đó (message, actions, steps); tham số tuỳ chọn không được nhập sẽ có giá trị rỗng."
+      parametersText: "Mỗi [name:type] trong dòng command của một lệnh là một giá trị riêng: %name% là nội dung người chơi nhập tại vị trí đó. Có thể dùng giá trị này trong các nội dung của chính lệnh đó (message, actions, steps); đối số tuỳ chọn không được nhập sẽ có giá trị rỗng."
+    commonActionFields: "Hành động nào cũng dùng được"
+    commonActionLead: "Chúng có cùng ý nghĩa ở mọi nơi. 'if' dùng được với mọi hành động; hành động nào nhận 'to' hoặc 'wait' thì ghi ở mục của nó."
+    alsoTakes: "Dùng được cả {fields}."
   searchLabel: "Tìm trong Wiki"
   searchPlaceholder: "Tìm trong Wiki…"
   allPages: "Tất cả các trang"
@@ -371,6 +375,12 @@ wiki:
     animations:
       title: "Hoạt ảnh"
       summary: "Chữ chuyển động: làm trên màn hình game, nhiều dòng cùng lúc, đếm ngược, và ai thấy."
+    commands:
+      title: "Lệnh: đi sâu hơn"
+      summary: "Đối số, nhiều cách gõ cho một lệnh, lệnh con, hỏi lại trước khi chạy."
+    actions:
+      title: "Hành động: đi sâu hơn"
+      summary: "Ai nhận một hành động, điều kiện, rẽ nhánh, lặp lại, lệnh trên một server."
 
 configs:
   field:
@@ -383,7 +393,8 @@ configs:
     maxDepth: "Độ sâu chuỗi tối đa"
     maxDepthHelp: "Độ sâu lồng nhau tối đa của chuỗi trigger (1–1.000)."
     maxRuns: "Số lần chạy tối đa mỗi chuỗi"
-    maxRunsHelp: "Dừng chuỗi hoặc vòng lặp sau số lần chạy trigger này (1–100.000)."
+    maxRunsHelp: "Dừng chuỗi hoặc vòng lặp sau số lần chạy trigger này (1–100.000). 0 = không giới hạn: vòng lặp chạy tới khi có gì đó dừng nó."
+    maxRunsNone: "không giới hạn"
     retries: "Số lần thử lại của chuỗi"
     retriesHelp: "Số lần thử lại khi trigger được gọi tạm thời bị từ chối (0–100)."
     retryDelay: "Độ trễ thử lại"
@@ -563,6 +574,10 @@ chat:
   action:
     consoleProxyOnly: "Lệnh console chỉ chạy được trên proxy. Hãy đặt tuỳ chọn cấu hình thành \"velocity\""
     playerNotFound: "Không tìm thấy người chơi!"
+    nobodyToAnswer: "Chưa có ai để trả lời."
+    notHere: "{player} không online."
+    listEmpty: "Không có ai online ở đây."
+    listPage: "trang {page}/{pages}"
   backups:
     pin:
       mark: "đã ghim"
@@ -686,12 +701,28 @@ chat:
   command:
     noPermission: "Bạn không có quyền dùng lệnh này."
     cooldown: "Hãy đợi {time} rồi mới dùng lại {command}."
+    stillRunning: "Hãy đợi {command} chạy xong rồi mới dùng lại."
     wait:
       days: "{count} ngày"
       hours: "{count} giờ"
       minutes: "{count} phút"
       seconds: "{count} giây"
     playersOnly: "Chỉ người chơi mới dùng được lệnh này."
+    refused: "Lúc này bạn không dùng được lệnh này."
+    spentOnce: "Bạn đã dùng {command} rồi; lệnh này chỉ dùng được một lần."
+    spent: "Bạn đã dùng {command} đủ {count} lần, không dùng thêm được nữa."
+    stateUnavailable: "Lệnh này đang không dùng được. Hãy báo cho ban quản trị."
+    warmup: "{command} sẽ chạy sau {time}. Hãy ở lại server này."
+    warmupLeft: "Bạn đã sang server khác nên lệnh không chạy."
+    confirm: "Bạn chắc chắn muốn dùng {line} chứ?"
+    confirmButton: "Có, làm đi"
+    confirmHint: "Bấm vào đây hoặc gõ lại {line}. Bạn có {time}."
+    usage: "Cách gõ:"
+    wrong: "“{typed}” không dùng được ở đây."
+    wrongServer: "Không có server nào tên “{typed}”."
+    wrongPlayer: "Chưa có ai tên “{typed}” từng vào đây."
+    wrongDuration: "“{typed}” không phải một khoảng thời gian. Hãy viết 30s, 10m hoặc 2h."
+    wrongChoice: "“{typed}” không nằm trong: {words}."
   debug:
     statusOff: "Debug đang tắt. {command} cho xem trực tiếp VelocityConduit quyết định gì, trong {minutes} phút."
     statusOn: "Debug đang bật cho {what}, còn {minutes} phút; các dòng được gửi tới console và tới {who}. {command} để tắt."
@@ -880,10 +911,12 @@ chat:
       heading: "Biểu mẫu lệnh: {name}"
       inactive: "không dùng cho loại này, được giữ; xoá bằng {command}"
       noTypeYet: "chưa chọn loại"
-      parameters: "tham số (đọc từ văn bản lệnh): {parameters}"
+      parameters: "đối số (đọc từ văn bản lệnh): {parameters}"
       showHover: "Chi tiết: đổi tên, sao chép, xoá"
       steps: "các bước to-run: {command}"
       stepsHover: "Sửa các bước console đánh số của lệnh này"
+      ways: "Các cách gõ khác và lệnh con (sửa trong Weditor):"
+      structuredHover: "Mục này sửa trong Weditor hoặc trong file"
     hint:
       chat: "Xác nhận/Huỷ: dùng các nút của thao tác"
       console: "Xác nhận/Huỷ: gõ đầy đủ lệnh kèm mã được in trong lời nhắc thao tác"
@@ -974,6 +1007,7 @@ chat:
       updateProxyConditions: "Cập nhật điều kiện proxy của '{name}'"
       updateTrigger: "Cập nhật trigger '{name}'"
       writesOnly: "Chỉ ghi vào {file}."
+      changeBranch: "Đã sửa các nhánh của hành động {number} trong '{name}'."
     readOnlyCommand: "Chỉ đọc: phiên này không có quyền sửa lệnh này."
     readOnlyDefinition: "Chỉ đọc: phiên này không có quyền sửa định nghĩa này."
     review:
@@ -1027,6 +1061,25 @@ chat:
     unset: "chưa đặt"
     untyped: "chưa có loại"
     warning: "Cảnh báo: {warning}"
+    branch:
+      usage: "Gõ một trong các lệnh sau vào sau {command}: add, copy N, delete N, up N, down N, weight N 5, if N server: lobby, permission: quyen.nao.do"
+      number: "Nhánh {number}: {what}"
+      weight: "trọng số {weight}"
+      else: "Khi không nhánh nào đúng"
+      otherwise: "Khi chờ quá lâu"
+      each: "Với từng người chơi"
+      turn: "Trong mỗi vòng"
+      count: "{count} hành động"
+      inside: "{count} bên trong"
+      ifHover: "Gõ điều kiện, ví dụ server: lobby, permission: quyen.nao.do"
+      weightHover: "Gõ một số: trọng số gấp đôi thì được chọn nhiều gấp đôi"
+      upHover: "Xét nhánh này sớm hơn"
+      downHover: "Xét nhánh này muộn hơn"
+      deleteHover: "Xoá nhánh này cùng các hành động của nó"
+      add: "nhánh"
+      addHover: "Thêm một nhánh"
+      around: "hành động chứa nó"
+      aroundHover: "Về hành động chứa danh sách này"
   kind:
     command: "lệnh"
     commands: "Lệnh"
@@ -1068,6 +1121,7 @@ chat:
         triggers: "các trigger đã tải"
         history: "các trigger vừa làm gì, và vì sao một trigger không chạy"
         check: "tìm những chỗ không chạy được: server lạ, thiếu plugin, chuỗi trigger bị đứt"
+        load: "việc gì làm plugin bận trong giờ qua, có gì đang chờ, có gì bị làm chậm"
         reload: "tải lại cấu hình, lệnh và trigger từ các file"
         state: "bộ đếm trigger của một người chơi: đặt lại hoặc xoá"
         auth: "báo một lượt đăng nhập do plugin đăng nhập khác xử lý"
@@ -1075,6 +1129,7 @@ chat:
         editor: "chỉnh sửa lệnh và trigger ngay trong chat"
         weditor: "mở trình chỉnh sửa web (Weditor)"
         debug: "in ra console mọi quyết định của trigger trong vài phút"
+        pair: "các server phía sau có nhận lệnh từ đây không, và khoá cho server chưa nhận"
     loadedCommands: "Lệnh đã tải ({count}):"
     loadedTriggers: "Trigger đã tải ({count}):"
     maintainer: "Người duy trì: {name}"
@@ -1086,6 +1141,17 @@ chat:
     hints: "{count} gợi ý"
     open: "Mở {name} trong trình chỉnh sửa trên chat"
     more: "... và {count} mục nữa. Weditor liệt kê đủ ở trang Tổng quan."
+  load:
+    nothing: "Không có lệnh hay trigger nào chạy trong {time} vừa qua."
+    head: "Mức tải trong {time} vừa qua: VelocityConduit đã làm việc {busy}, tức {share} sức của một nhân CPU."
+    nearlyNone: "chưa tới {share}"
+    runs: "{count} lần chạy"
+    busy: "làm việc {busy}, lâu nhất {longest}"
+    waiting: "{count} lần đang chờ"
+    slowed: "Nó tự gọi lại chính mình mà không nghỉ, nên đã phải chờ {count} lần: hãy thêm một khoảng chờ."
+    heldUp: "{count} việc đang xếp hàng sau {slow} việc chậm: thường là một placeholder hoặc plugin đang đợi database của nó."
+    more: "... và {count} mục nữa, ít việc hơn."
+    look: "Lượt xem mọi người chơi mỗi giây, cho điều kiện, chu kỳ và giờ hẹn: làm việc {busy}, lâu nhất {longest}."
   integrations:
     usage: "Cách dùng: {command}"
     header: "{count} tích hợp:"
@@ -1133,7 +1199,7 @@ chat:
     title: "Lịch sử trigger, mới nhất trước ({shown}/{total} từ {since}):"
     titlePlayer: "Lịch sử trigger của {player}, mới nhất trước ({shown}/{total} từ {since}):"
     titleTrigger: "Lịch sử của '{trigger}', mới nhất trước ({shown}/{total} từ {since}):"
-    tooMany: "Quá nhiều tham số."
+    tooMany: "Quá nhiều đối số."
     unknownPlayer: "Không có người chơi nào đang online hoặc từng thấy tên '{name}' (UUID cũng dùng được)."
     usage:
       all: "{command}  - các quyết định mới nhất về mọi trigger"
@@ -1143,7 +1209,7 @@ chat:
       trigger: "{command}  - chỉ những quyết định về một trigger, hoặc vì sao nó chưa có"
   state:
     ambiguous: "Có {count} người chơi đã lưu tên '{name}'; dùng người được thấy gần nhất ({id})."
-    anyTrigger: "bất kỳ trigger nào"
+    anyTrigger: "mọi trigger và lệnh"
     disabled: "đang tắt"
     enabled: "đang bật"
     forgot: "Đã quên {player}: lần vào tiếp theo được tính là lần đầu."
@@ -1153,12 +1219,13 @@ chat:
     nothingToReset: "Không có gì để đặt lại: {player} chưa có lần chạy nào được ghi của {what}."
     oneTrigger: "trigger '{trigger}'"
     reset: "Đã đặt lại {what} cho {player}."
-    tooMany: "Quá nhiều tham số."
+    tooMany: "Quá nhiều đối số."
     unknownPlayer: "Không có người chơi nào đang online hoặc từng thấy tên '{name}' (UUID cũng dùng được; tên được ghi nhận từ lần vào hoặc thoát tiếp theo của người chơi)."
     usage:
       forget: "{command}  - coi như chưa từng thấy người chơi này (first_join chạy lại)"
-      reset: "{command}  - xoá bộ đếm lần chạy của một trigger, hoặc của tất cả"
+      reset: "{command}  - xoá số lần chạy đã đếm của một trigger hoặc lệnh, hoặc của tất cả"
       title: "Cách dùng:"
+    oneCommand: "lệnh {command}"
   trigger:
     test:
       failed: "Không đọc được các điều kiện: {error}"
@@ -1229,7 +1296,7 @@ chat:
     show: "xem một định nghĩa"
     steps: "các bước được đánh số của một console_command"
     subRename: "đổi tên một lệnh con tại chỗ"
-    subcommands: "các lệnh con một cấp"
+    subcommands: "các lệnh con, ở mọi cấp"
     title: "Trình chỉnh sửa cấu hình"
     trigger: "sửa sự kiện, phạm vi, giới hạn, điều kiện, chuỗi và xử lý lỗi của trigger"
     triggers: "liệt kê các định nghĩa trigger"
@@ -1285,8 +1352,13 @@ chat:
     badMethod: "'{method}' không phải tên phương thức (chữ, số, _ và -; tối đa 32)."
     notOnline: "{player} không online."
     done: "Đã báo {player} đăng nhập ({method}); trigger external_auth_success chạy một lần mỗi lượt vào."
+  pair:
+    unknownServer: "Không có server tên '{server}'."
+    consoleOnly: "Hãy gõ khoá trong console: gõ trong chat có thể bị nhìn thấy."
+    notKept: "Không lưu được khoá: {error}"
 
 diag:
+  whileRunning: "while-running không hợp lệ '{raw}' ({hint})"
   hint:
     near: "có phải bạn muốn gõ '{near}'?"
     list: "{label} hợp lệ: {list}"
@@ -1294,6 +1366,7 @@ diag:
     label:
       triggers: "trigger"
       commandTypes: "loại lệnh"
+      values: "giá trị"
       actionTypes: "loại action"
       conditions: "điều kiện"
       proxyConditions: "điều kiện proxy"
@@ -1304,10 +1377,10 @@ diag:
   playerVars:
     badName: "'{name}' không phải tên biến hợp lệ: dùng 1 đến 32 chữ thường, chữ số và _"
     badOp: "'op: {op}' không hợp lệ: dùng set, add hoặc remove"
-    setNeedsValue: "set_var '{name}' cần một giá trị"
-    addNotANumber: "set_var '{name}' chỉ cộng được một con số, không phải '{value}'"
+    setNeedsValue: "'{name}' cần một giá trị"
+    addNotANumber: "chỉ cộng được một con số vào '{name}', không phải '{value}'"
     notANumber: "biến '{name}' đang giữ '{value}', không phải con số, nên không cộng thêm được"
-    removeIgnoresValue: "set_var '{name}' với op: remove sẽ bỏ qua giá trị"
+    removeIgnoresValue: "'{name}' bị xoá ở đây (op: remove), nên giá trị được bỏ qua"
     tooLong: "biến '{name}' sẽ dài quá {max} ký tự"
     tooMany: "mỗi người chơi có tối đa {max} biến; '{name}' chưa được thêm"
     noPlayer: "biến thuộc về một người chơi, mà lần chạy này không có người chơi"
@@ -1465,7 +1538,7 @@ diag:
   baseCommand:
     invalidTypeValidTypes: "loại không hợp lệ '{typeText}' ({hint})"
   commandFactory:
-    typeMessageOtherPlayerNeeds: "loại message_other_player cần một tham số tên 'otherPlayer', ví dụ /{name} [otherPlayer:player] [message:greedy_string]"
+    typeMessageOtherPlayerNeeds: "loại message_other_player cần một đối số tên 'otherPlayer', ví dụ /{name} [otherPlayer:player] [message:greedy_string]"
     missingRequiredFieldActions: "thiếu trường bắt buộc 'actions'"
     fieldActionsListActions: "trường 'actions' phải là một danh sách hành động"
     missingRequiredFieldRun: "thiếu trường bắt buộc 'to-run'"
@@ -1474,9 +1547,15 @@ diag:
     invalidSubcommandNameUseLetters: "tên lệnh con không hợp lệ (dùng chữ cái, chữ số, '_' hoặc '-')"
     subcommandDefinitionExpectedSectionIgnored: "không phải định nghĩa lệnh con (cần một section), đã bỏ qua"
     duplicateSubcommandNameIgnored: "tên lệnh con bị trùng, đã bỏ qua"
-    aliasesSupportedSubcommandsIgnored: "lệnh con không hỗ trợ bí danh; các bí danh đã bị bỏ qua"
     aliasEmpty: "bí danh cần có lệnh đích trong trường 'runs'"
     aliasLoop: "bí danh này sẽ gọi lại chính nó ('{target}'); hãy chỉ định một lệnh khác trong 'runs'"
+    subcommandsTooDeep: "lệnh con sâu nhất là {count} cấp"
+    blockIsNoSubcommand: "'block' dùng cho cả một lệnh; muốn chặn một lệnh con thì đặt permission cho nó"
+    subcommandAliasTaken: "ở đây đã có lệnh con tên '{alias}'"
+    perPage: "'per_page' là số nguyên từ 1 đến {most}, nhận được '{raw}'"
+    findNeedsPlayer: "'{name}' cần biết phải tìm ai; hãy thêm một đối số như [who:player] vào 'command'"
+    yesOrNo: "'{key}' là true hoặc false, nhận được '{raw}'"
+    blockTakesNothing: "chỉ ghi tên lệnh cần chặn, không kèm đối số"
   consoleCommandType:
     tooManySteps: "'to-run' có {count} bước, vượt giới hạn {max}"
     stepSectionExecutesRunsCommand: "mỗi bước phải là một section có 'executes-on', 'runs-on' và 'command'"
@@ -1573,15 +1652,17 @@ diag:
     commandTextStartsButCommand: "văn bản lệnh bắt đầu bằng '/{words}' nhưng lệnh được đăng ký là '/{name}' (tên khoá mới là tên được dùng)"
     extraWordsAfterCommandName: "các từ thừa sau tên lệnh bị bỏ qua: {words}"
     unbalancedCommandText: "'[' và ']' không cân trong văn bản lệnh: {command}"
-    invalidParameterExpectedNameType: "tham số không hợp lệ {specification} (cần dạng [name:type] với type là một trong {types}; thêm '?' sau type cho tham số tuỳ chọn)"
-    invalidParameterNameUseLetters: "tên tham số không hợp lệ '{parameter}' (dùng chữ cái, chữ số hoặc '_')"
-    duplicateParameterName: "tên tham số bị trùng '{parameter}'"
-    parameterGreedyStringLastParameter: "tham số '{parameter}' (greedy_string) phải là tham số cuối cùng"
-    optionalParameterLastParameter: "tham số tuỳ chọn '{parameter}' phải là tham số cuối cùng"
+    invalidParameterExpectedNameType: "đối số không hợp lệ {specification} (cần dạng [name:type] với type là một trong {types}; thêm '?' sau type cho đối số tuỳ chọn)"
+    invalidParameterNameUseLetters: "tên đối số không hợp lệ '{parameter}' (dùng chữ cái, chữ số hoặc '_')"
+    duplicateParameterName: "tên đối số bị trùng '{parameter}'"
+    parameterGreedyStringLastParameter: "đối số '{parameter}' (greedy_string) phải là đối số cuối cùng"
+    optionalParameterLastParameter: "đối số tuỳ chọn '{parameter}' phải nằm ở cuối, sau nó chỉ được có đối số tuỳ chọn"
     placeholderNeedsPlayerTriggerRuns: "placeholder %{placeholder}% trong {field} cần một người chơi, mà trigger chạy cho proxy thì không có (có sẵn: %proxy_total_players%, %trigger%)"
     placeholderNeedsArgument: "%{placeholder}% trong {field} cần một đối số, viết là %{placeholder}:tên%, nên sẽ hiện nguyên văn"
-    consoleValueMaySpace: "{placeholder} trong {field} đến từ người chơi và có thể chứa dấu cách; khi đó lệnh console này không chạy, vì dấu cách sẽ thêm tham số vào lệnh. Muốn nhận văn bản tự do, hãy kết thúc lệnh bằng một tham số greedy_string"
-    unknownPlaceholderParameterBuiltPlaceholder: "placeholder không xác định %{placeholder}% trong {field} (không phải tham số hay placeholder có sẵn, nó sẽ hiện nguyên văn)"
+    consoleValueMaySpace: "{placeholder} trong {field} đến từ người chơi và có thể chứa dấu cách; khi đó lệnh console này không chạy, vì dấu cách sẽ thêm đối số vào lệnh. Muốn nhận văn bản tự do, hãy kết thúc lệnh bằng một đối số greedy_string"
+    unknownPlaceholderParameterBuiltPlaceholder: "placeholder không xác định %{placeholder}% trong {field} (không phải đối số hay placeholder có sẵn, nó sẽ hiện nguyên văn)"
+    durationUnreadable: "không đọc được '{field}': '{raw}' (viết một số kèm đơn vị: {examples})"
+    durationOutside: "'{field}' phải lớn hơn 0 và tối đa 3650d, nhận được '{raw}'"
   commandsManager:
     invalidCommandNameUseLetters: "tên lệnh không hợp lệ (dùng chữ cái, chữ số, '_' hoặc '-')"
     reservedCommandName: "'{name}' được giữ cho lệnh riêng của plugin (/velocityconduit và /vc); hãy dùng tên lệnh khác"
@@ -1636,9 +1717,28 @@ diag:
     randomWeight: "run_random: trọng số '{value}' phải là số nguyên từ 1 đến 1000"
     randomWeightCount: "run_random có {weights} trọng số cho {targets} trigger; hãy ghi mỗi trigger một trọng số, hoặc không ghi"
     randomDuplicate: "run_random ghi cùng một trigger hai lần; hãy cho nó trọng số cao hơn"
+    toInvalid: "trường '{key}' cho biết dành cho ai: player, server, everyone, server:TÊN, permission:QUYỀN, player:TÊN, hoặc một đối số chứa tên người chơi, như %target%; đang là '{raw}'"
+    toNeedsPlayer: "phần này không chạy cho người chơi cụ thể nào, nên '{key}: {raw}' không tới ai cả; hãy ghi everyone, server:TÊN, permission:QUYỀN hoặc player:TÊN"
+    toNeeded: "phần này không chạy cho người chơi cụ thể nào, nên loại '{type}' cần 'to' cho biết dành cho ai, ví dụ 'to: everyone'"
+    listOfActions: "trường '{key}' phải là một danh sách hành động"
+    tooDeep: "ở đây có hơn {max} danh sách lồng trong nhau; hãy đưa phần bên trong vào một trigger riêng rồi khởi chạy nó bằng 'run_trigger'"
+    branches: "trường 'branches' phải là một danh sách, mỗi nhánh một mục và có 'actions' riêng"
+    tooManyBranches: "{count} nhánh, nhiều hơn mức {max} nhánh của một hành động"
+    branchNeedsIf: "mỗi nhánh cần 'if' cho biết điều kiện để chạy; phần chạy khi không nhánh nào hợp thì đặt ở 'else'"
+    weight: "'weight' phải là số nguyên từ 1 đến {max}, đang là '{raw}'"
+    times: "'times' phải là số nguyên lớn hơn 0, hoặc một đối số chứa số, như %amount%; bỏ trống để lặp mãi; đang là '{raw}'"
+    otherwiseWithoutWithin: "'otherwise' sẽ không bao giờ chạy, vì không có 'within' thì không có lúc nào hết giờ"
+    stopWhat: "'what: {raw}' không hợp lệ. {hint}"
+    stopNeedsRepeat: "'what: {what}' chỉ dùng được bên trong các hành động của 'repeat'"
+    badLink: "mỗi liên kết ghi theo dạng: Website | https://example.com, địa chỉ bắt đầu bằng http:// hoặc https://; đang là '{line}'"
+    badCookieKey: "'{key}' không phải tên cookie hợp lệ: ghi hai phần chữ thường cách nhau bằng dấu hai chấm, như mynetwork:origin"
+    badLogFile: "'{file}' không dùng làm tên file nhật ký được: chỉ dùng 1 đến 32 chữ thường, chữ số, - và _"
+    badDataFormat: "không có 'format: {format}': hãy dùng texts hoặc raw"
+    badChannel: "'{channel}' không phải kênh hợp lệ: ghi hai phần chữ thường cách nhau bằng dấu hai chấm, như myplugin:main"
+    badAddress: "'{address}' không phải địa chỉ hợp lệ: ghi host và cổng, như 10.0.0.5:25566"
+    needsServer: "phần này không chạy cho người chơi cụ thể nào, nên '{type}' cần 'server': chạy ở server nào?"
   animation:
     needsText: "hoạt ảnh cần 'text' là chữ sẽ chuyển động, hoặc 'frames' là các khung vẽ tay"
-    nobodyInParticular: "trigger này không chạy cho riêng ai, nên sẽ không ai thấy hoạt ảnh có 'to: {to}'; hãy ghi 'to: everyone' hoặc bỏ 'to'"
     noEffect: "không làm hoạt ảnh này khác đi: {keys}"
     flashes: "'cycle' dưới {least} nháy hơn ba lần mỗi giây, có thể gây hại cho người nhạy cảm với ánh sáng nháy"
     colour: "màu '{value}' trong 'colors' không hợp lệ (ghi #ff7a18, hoặc một tên như gold)"
@@ -1763,7 +1863,7 @@ diag:
     duplicateTriggerNameAlreadyDefined: "tên trigger bị trùng (đã định nghĩa trong {previousFile})"
     chainLevelsDeepMoreThan: "chuỗi của nó sâu {depth} cấp, hơn chain.max-depth ({maxDepth}): {path} (các trigger gọi nhau thành vòng lặp tính là một cấp)"
     callsTriggerWhichChainStops: "gọi trigger '{target}', trigger này {reason}; chuỗi dừng ở đó khi chạy"
-    onlyListensChainButNo: "chỉ nghe 'chain' nhưng không trigger nào gọi nó, nên không bao giờ chạy"
+    onlyListensChainButNo: "chỉ nghe 'chain' nhưng không trigger hay lệnh nào gọi nó, nên không bao giờ chạy"
     eventRenamed: "event '{item}' không còn nữa: mỗi nguồn đăng nhập có event riêng. Hãy dùng {replacements} (có thể liệt kê nhiều event trong 'on')"
     fromOnlyApplyServerSwitch: "'from' và 'to' chỉ áp dụng cho server_switch; chúng bị bỏ qua ở trigger này"
     listingBothRunsActionsTwice: "liệt kê cả '{first}' và '{second}' sẽ chạy hành động hai lần ở lần vào đầu của người chơi"
@@ -1827,6 +1927,7 @@ diag:
     fieldTrueFalse: "trường '{key}' phải là true hoặc false, không phải '{value}'"
     valueFromOtherEvent: "%{value}% chỉ được điền cho trigger on: {event}; không sự kiện nào của trigger này điền nó, nên nó luôn rỗng"
     cancelOnlyCancellable: "'cancel' chỉ áp dụng cho trigger có on: command hoặc on: server_connect; ở đây nó bị bỏ qua"
+    commandCallsNothing: "khởi động trigger '{target}', nhưng trigger này {reason}, nên không có gì xảy ra ở bước đó"
   triggerEditor:
     storedContainConditionShapeBuilder: "'{field}' đã lưu chứa một điều kiện hoặc cấu trúc mà trình dựng không biểu diễn được (điều kiện không xác định, điều kiện thuộc phạm vi khác, hoặc nút bị hỏng), nên được giữ nguyên; hãy sửa trong YAML, hoặc xoá nó trước"
     scopePlayerProxyGot: "'scope' phải là 'player' hoặc 'proxy', nhận được '{requestedScope}'"
@@ -1901,8 +2002,6 @@ diag:
   subcommandForms:
     subcommandNamedAlreadyExistsNames: "đã có lệnh con tên '{existing}' (tên không phân biệt hoa thường)"
     subcommandNeedsCommandLine: "lệnh con cần một dòng 'command'"
-    aliasesSupportedSubcommandsParserIgnores: "lệnh con không hỗ trợ bí danh; bộ phân tích cú pháp sẽ bỏ qua chúng nên trình chỉnh sửa không lưu các bí danh này"
-    subcommandsCannotNestedOnlyOne: "lệnh con không thể lồng nhau; chỉ hỗ trợ một cấp"
     subcommandsMappingSoBuilderWill: "'subcommands' không phải mapping nên trình dựng sẽ không ghi đè nó"
     invalidSubcommandNameUseLetters: "tên lệnh con không hợp lệ '{name}' (dùng chữ cái, chữ số, '_' hoặc '-')"
     subcommandSectionSoCannotEdited: "lệnh con '{key}' không phải section nên không sửa được ở đây"
@@ -1932,6 +2031,8 @@ diag:
     cannotMoveBottom: "không thể chuyển mục đó thêm nữa; nó đã ở cuối"
     typeRequired: "cần một loại hành động"
     noTypeToEdit: "hành động không có loại để sửa"
+    listGone: "Danh sách hành động này không còn nữa; trang đang hiển thị những gì hiện có."
+    lastBranch: "Đây là nhánh cuối cùng; hãy xoá cả hành động."
   commandForms:
     knownCommandTypeValid: "'{type}' không phải loại lệnh đã biết (hợp lệ: {ids})"
     editorFieldExtraFieldsKept: "'{field}' không phải trường của trình chỉnh sửa; các trường thêm được giữ lại và chỉ xoá được khi chủ động xoá"
@@ -2227,6 +2328,35 @@ diag:
     serverOnlineFormat: "server_online phải là tên server, có thể kèm phép so sánh (\"lobby >= 5\"), không phải '{value}'"
     needsTexts: "{name} cần một chuỗi hoặc một danh sách chuỗi, không phải '{value}'"
     lastSeenFormat: "last_seen phải là phép so sánh với một khoảng thời gian, như \"> 7d\" hoặc \"< 1h\" (> >= < <=), không phải '{value}'"
+  argument:
+    choiceEmpty: "hãy ghi các từ để chọn, ví dụ choice(day,night)"
+    takesNothing: "{type} không có gì trong ngoặc"
+    choiceWord: "không gõ '{word}' thành một từ được"
+    choiceTwice: "'{word}' có hai lần"
+    range: "không đọc được khoảng của {type}: '{range}'; hãy viết như 1-60, 1- hoặc ..60"
+    rangeTurned: "khoảng bắt đầu ở {min}, lớn hơn điểm cuối là {max}"
+    rangeWhole: "number chỉ nhận khoảng số nguyên, không phải '{range}'; dùng decimal cho số lẻ"
+    defaultEmpty: "sau dấu '=' của '{name}' không có gì"
+    defaultWrong: "giá trị mặc định của '{name}' là '{value}', không phải {type}"
+    wrong: "đối số '{specification}': {reason}"
+  usages:
+    list: "'usages' là một danh sách: mỗi mục bắt đầu bằng '-' và có đối số, hành động riêng"
+    blocked: "lệnh bị chặn thì không có usages"
+    entry: "mục này chưa có trường nào; hãy ghi 'arguments:' và 'actions:' vào đó"
+    words: "'arguments' chỉ chứa đối số trong [ngoặc vuông]; '{words}' không thuộc về đó. Một từ cố định là lệnh con hoặc choice(…)"
+    alike: "không phân biệt được {one} và {other} khi gõ; hãy cho một bên số đối số khác hoặc kiểu khác"
+    subcommand: "'{word}' vừa là lệnh con vừa là từ để chọn; chỉ dùng một trong hai"
+  commandParts:
+    gone: "Lệnh không còn phần '{part}' nữa. Hãy tải lại trang rồi thử lại."
+  fullForm:
+    notThis: "'{name}' không đổi được thành danh sách hành động ở đây. Loại lệnh này làm được nhiều hơn các hành động, hoặc file của nó được viết theo cách chỉ trình soạn văn bản mới sửa được."
+    sentAnyway: "Người gõ lệnh vẫn đọc được bản sao của mình ngay cả khi người kia không trực tuyến."
+    noReply: "Lệnh trả lời tin nhắn riêng gần nhất sẽ không còn biết tới những tin nhắn này."
+    saidAnyway: "Tin nhắn vẫn hiện ra khi chuyển server không thành công, vì tên server chỉ được biết khi có người gõ lệnh."
+    alreadyThere: "Người đang ở sẵn server đó sẽ không còn được báo điều này."
+    runsOnProxy: "{command} là lệnh của proxy nên nó chạy ở đó. Trước đây điều này được quyết định lại mỗi lần gõ."
+    runsOnServer: "Proxy không có lệnh {command} nên nó chạy trên server mà người chơi đang ở. Trước đây điều này được quyết định lại mỗi lần gõ."
+    oneAfterAnother: "Mỗi lệnh giờ sẽ chờ lệnh trước nó chạy xong."
 
 ui:
   dryRun:
@@ -2324,6 +2454,14 @@ ui:
       loop: "“{name}” đang chạy trong chính chuỗi này: đây là một vòng lặp."
       stopped: "Các hành động phía sau không chạy."
       unknown: "Không biết các hành động phía sau có chạy không."
+      ended: "Kết thúc ở đây: các hành động phía sau không chạy."
+      mayEnd: "Có thể kết thúc ở đây; khi đó phía sau không chạy gì nữa."
+      forGood: "Lặp mãi, nên không bao giờ tới các hành động phía sau."
+      leftOut: "Bỏ qua, vì chỉ chạy khi {conditions}."
+      onlyIf: "Chỉ chạy khi {conditions}; những gì đã giả định chưa đủ để biết."
+      waits: "Chờ ở đây đến khi {conditions}."
+      already: "Đi tiếp ngay: {conditions}."
+    branch: "Nhánh {number}"
   history:
     player:
       open: "Các lần chạy của {player} ở mọi trigger"
@@ -2471,6 +2609,11 @@ ui:
     ajqueue_sent: "Hết hàng đợi"
     vanish_started: "Ẩn mình"
     vanish_ended: "Hiện lại"
+    list: "Danh sách người chơi"
+    find: "Tìm người chơi"
+    reply: "Trả lời tin nhắn"
+    toggle: "Bật/tắt"
+    block: "Chặn lệnh"
   fieldName:
     type: "Loại"
     command: "Lệnh"
@@ -2502,7 +2645,7 @@ ui:
     pitch: "Cao độ"
     name: "Tên"
     value: "Giá trị"
-    op: "Thao tác"
+    op: "Làm gì"
     header: "Phần trên"
     footer: "Phần dưới"
     clear: "Xoá hết"
@@ -2539,11 +2682,47 @@ ui:
     speed: "Mỗi khung kéo dài"
     still: "Giữ dòng chữ đứng yên"
     text: "Chữ"
-    times: "Số lần chạy"
+    times: "Số lần"
     to: "Ai thấy"
     track: "Đường chấm hai bên"
     wait: "Hành động sau chờ"
     while: "Khi đang hiện"
+    while_running: "Khi lần trước chưa xong"
+    line: "Mỗi người chơi"
+    empty: "Khi không có ai"
+    per_page: "Số tên mỗi trang"
+    with_permission: "Chỉ người có quyền"
+    offline: "Khi không trực tuyến"
+    nobody: "Khi không có ai để trả lời"
+    sent: "Người gửi đọc"
+    variable: "Biến"
+    message_on: "Khi bật"
+    message_off: "Khi tắt"
+    starts_on: "Bật sẵn"
+    refused: "Khi bị từ chối"
+    missing: "Khi gõ thiếu"
+    confirm: "Hỏi lại trước"
+    warmup: "Chờ trước khi chạy"
+    usages: "Các cách gõ khác"
+    branches: "Các nhánh"
+    else: "Còn lại"
+    every: "Nghỉ giữa"
+    matching: "Chỉ những ai thoả"
+    otherwise: "Khi hết giờ"
+    players: "Cho ai"
+    until: "Cho tới khi"
+    what: "Dừng gì"
+    within: "Chờ tối đa"
+    lines: "Số dòng"
+    words: "Các từ"
+    links: "Các liên kết"
+    key: "Tên"
+    file: "File"
+    channel: "Kênh"
+    data: "Dữ liệu"
+    format: "Gửi dạng"
+    address: "Địa chỉ"
+    weight: "Trọng số"
   renderDetail:
     hotEnableDisableSaves: "Bật/Tắt: lưu ngay kèm kiểm tra, sao lưu và tải lại. Nếu có hành động console hoặc backend thì cần xác nhận trong console trước."
     enabled: "Bật"
@@ -2626,17 +2805,8 @@ ui:
       backend: "Server backend của người chơi"
   subcommandEditor:
     subcommandsFileNotMapping: "'subcommands' trong file này không có dạng mỗi lệnh con một khối nên không sửa được ở đây. Hãy sửa trong file YAML trước."
-    inactiveKeptParserIgnores: "Không dùng ở đây, giữ nguyên trong file: {inactive}"
-    removeSubcommand: "Xoá lệnh con {name}?"
-    noSubcommands: "Chưa có lệnh con nào."
     keptAsStoredNot: "{key} chỉ sửa được trong file YAML."
-    edit: "Sửa {name}"
-    saveSubcommand: "Lưu lệnh con"
     addSubcommand: "Thêm lệnh con"
-    moveUp: "Chuyển {name} lên"
-    moveDown: "Chuyển {name} xuống"
-    remove: "Xoá {name}"
-    subcommandTools: "Công cụ của lệnh con {name}"
   renderCommandForm:
     invocationFields: "Trường gọi lệnh"
     commandFields: "Trường của lệnh"
@@ -2644,14 +2814,12 @@ ui:
     changingTypeChangesFields: "Đổi loại sẽ đổi các trường bên dưới và lưu vào bản nháp."
     inactiveFieldsKeptFile: "Trường mà loại này không dùng (vẫn giữ trong file)"
     remove: "Xoá '{key}'?"
-    parametersReadFromCommand: "Tham số đọc từ văn bản lệnh"
   actionEditor:
     kept: "Các khoá khác trong file, được giữ nguyên: {foreignFields}"
     keptShort: "+ khoá khác"
     removeAction: "Xoá hành động {i}?"
     count: "Đã dùng {count}/{max} hành động"
     limitReached: "Danh sách này đã có {count} hành động, tối đa cho phép là {max}. Hãy xoá bớt trước khi thêm."
-    noActionsYetAdd: "Chưa có hành động nào. Hãy thêm hành động đầu tiên bên dưới."
     moveActionUp: "Chuyển hành động {i} lên"
     moveActionDown: "Chuyển hành động {i} xuống"
     copyAction: "Sao chép hành động {i}"
@@ -2663,10 +2831,9 @@ ui:
     menuCopy: "Sao chép"
     menuRemove: "Xoá"
   actionForm:
-    serverOfferedNoAction: "Máy chủ không đưa ra loại hành động nào nên không thể thêm hành động ở đây."
     addAction: "Thêm hành động"
-    actionRequiredField: "{type}: hãy điền {field}."
     waitHint: "Dừng một lúc rồi mới chạy hành động tiếp theo."
+    another: "Đổi loại"
   actionPreviewFromList:
     previewDraft: "Xem trước (bản nháp)"
     noActionsPreview: "Không có hành động nào để xem trước."
@@ -2979,7 +3146,6 @@ ui:
   fillForm:
     unknownActionTypeShowing: "Weditor không biết loại hành động \"{type}\". Các trường được hiện đúng như trong file."
     saveAction: "Lưu hành động {index}"
-    editAction: "Sửa hành động {index}"
   showValidationToasts:
     validationFailedOpenReview: "Bản nháp có lỗi. Xem thay đổi liệt kê các lỗi."
   confirmApply:
@@ -3127,9 +3293,26 @@ ui:
     permission: "Chỉ người có quyền này mới dùng được"
     cooldown: "Một người phải chờ bao lâu mới dùng lại được"
     sound: "Âm thanh cho người vừa dùng lệnh"
+    while_running: "Khi nó chạy lâu và có thể bắt đầu lại giữa chừng: bỏ lần mới, chạy lại từ đầu hoặc cho xếp hàng"
     view_permission: "Chỉ người có quyền này mới thấy tin nhắn"
     message: "Hiện cho người chơi khi họ đã vào server"
     subcommands: "/rules chat và /rules building, mỗi lệnh trả lời riêng"
+    refused: "Người chơi đọc gì khi chưa đủ điều kiện"
+    missing: "Hiện cách gõ lệnh khi ai đó gõ thiếu"
+    max_times: "Mỗi người chỉ dùng được chừng ấy lần, ví dụ ba phần quà"
+    confirm: "Hỏi lại trước khi làm một việc không quay lại được"
+    warmup: "Chờ vài giây rồi mới chạy; đổi server thì thôi"
+    usages: "Cách gõ khác: /warp shop và /warp shop Alex, mỗi cách một chuỗi hành động"
+    server: "Chỉ người ở server này, hoặc ở một trong vài server"
+    with_permission: "Chỉ người có quyền này, ví dụ nhân viên"
+    header: "Dòng phía trên các tên, ví dụ có bao nhiêu người đang chơi"
+    empty: "Nói gì khi danh sách không có ai"
+    per_page: "Mỗi trang bao nhiêu tên; bỏ trống là 10"
+    offline: "Nói gì khi người đó không trực tuyến"
+    sent: "Người gửi đọc gì, để thấy mình đã viết gì"
+    nobody: "Nói gì khi không có ai để trả lời"
+    starts_on: "Bật sẵn cho người chưa dùng lần nào"
+    block_message: "Người không được dùng đọc gì; bỏ trống thì lệnh coi như không có"
   yaml:
     saved: "Nội dung lưu trong {file}."
     draft: "Bản nháp của bạn: nội dung {file} sẽ có sau khi lưu."
@@ -3452,11 +3635,12 @@ ui:
     inGame: "Trong game"
     window: "Màn hình mô phỏng theo cửa sổ mặc định của Minecraft. Người chơi đổi cỡ giao diện sẽ thấy chữ to hoặc nhỏ hơn."
     minute: "Khi xem thử, hoạt ảnh dừng sau một phút."
+    branch: "Xem nhánh nào"
+    branchOf: "Hành động {number}, {action}: nhánh muốn xem"
   animation:
     countdown: "Đếm ngược"
     move: "Thêm chuyển động"
     moveTitle: "Mở chữ này trong trình tạo hoạt ảnh"
-    open: "Mở trình tạo hoạt ảnh"
     none: "Không"
     lines: "Chữ đang sửa"
     editLine: "Sửa chữ ở {place}"
@@ -3988,6 +4172,21 @@ ui:
     trigger: "Trigger"
     count: "Lần chạy"
     last: "Lần cuối"
+    load: "Mức tải trong giờ qua"
+    loadBusy: "Đã làm việc {busy} trong {time} vừa qua, tức {share} sức của một nhân CPU."
+    loadLess: "chưa tới {share}"
+    loadWaiting: "{count} lần chạy đang chờ."
+    loadHeldUp: "{count} việc đang xếp hàng sau {slow} việc chậm: thường là một placeholder hoặc plugin đang đợi database của nó."
+    loadName: "Lệnh hoặc trigger"
+    loadLongest: "Lâu nhất"
+    loadWork: "Làm việc"
+    loadLook: "Xem mọi người chơi"
+    loadLookWhy: "Mỗi giây một lượt, cho điều kiện, chu kỳ và giờ hẹn"
+    loadRest: "{count} mục khác"
+    loadIsWaiting: "{count} đang chờ"
+    loadIsWaitingWhy: "Số lần chạy của nó đang ở một khoảng chờ"
+    loadSlowed: "bị làm chậm"
+    loadSlowedWhy: "Nó tự gọi lại chính mình mà không nghỉ, nên đã phải chờ {count} lần. Hãy thêm một khoảng chờ."
     unit:
       days: "{count} ngày"
       hours: "{count} giờ"
@@ -4053,7 +4252,13 @@ ui:
     greedy_string: "phần còn lại của dòng"
     player: "một người chơi đang online"
     word: "một từ"
-    optional: "{type}, không bắt buộc"
+    known_player: "một người chơi từng vào, online hay không"
+    server: "một server của mạng"
+    number: "một số nguyên"
+    decimal: "một số, có thể có phần lẻ"
+    duration: "một khoảng thời gian, như 30s, 10m hoặc 2h"
+    yes_no: "có hoặc không (yes, no)"
+    choice: "một trong các từ bạn ghi"
   privileged:
     badge: "Đặc quyền"
     hint: "Nội dung này chạy lệnh với tư cách console hoặc trên server backend, nên cần quyền chỉnh sửa đặc quyền."
@@ -4063,6 +4268,156 @@ ui:
     step: "bước {name}"
     condition: "điều kiện {name}"
     proxyCondition: "điều kiện proxy {name}"
+  pick:
+    action: "Tìm hành động"
+    close: "Đóng tìm kiếm"
+    often: "Hay dùng"
+    none: "Không có gì tên như vậy. Thử một từ khác."
+    group:
+      show: "Cho thấy"
+      move: "Đưa đi"
+      decide: "Quyết định"
+      remember: "Ghi nhớ"
+      tell: "Chạy việc khác"
+      other: "Của plugin khác"
+    find:
+      message: "chat nhắn tin nói chữ"
+      title: "chữ to giữa màn hình phụ đề"
+      actionbar: "chữ trên thanh đồ"
+      bossbar: "thanh trên cùng tiến độ đếm ngược"
+      sound: "phát nhạc tiếng kêu"
+      animation: "chạy chữ khung hình chuyển động"
+      broadcast: "thông báo mọi người cả mạng"
+      tablist: "đầu cuối danh sách tab"
+      resource_pack: "gói tài nguyên tải texture"
+      clear_title: "xoá ẩn tiêu đề"
+      connect: "chuyển server đưa tới sảnh"
+      kick: "đuổi ngắt kết nối"
+      transfer: "mạng khác địa chỉ"
+      delay: "chờ đợi nghỉ giây sau đó"
+      set_var: "biến đếm số điểm nhớ"
+      console_command: "console chạy lệnh máy chủ"
+      player_command: "gõ thay người chơi"
+      run_trigger: "gọi trigger khác nối chuỗi"
+      run_random: "ngẫu nhiên may rủi xúc xắc"
+      server_links: "discord trang web nội quy menu tạm dừng"
+      suggestions: "gợi ý phím tab từ khi gõ"
+      stop_sound: "tắt nhạc tiếng im lặng"
+      clear_bossbar: "xoá ẩn thanh trên cùng"
+      clear_chat: "xoá sạch dọn tin cũ"
+      add_server: "đăng ký server mới"
+      remove_server: "huỷ đăng ký gỡ server"
+      choose: "nếu thì rẽ nhánh điều kiện vip"
+      random: "ngẫu nhiên may mắn tỉ lệ phần trăm xúc xắc"
+      repeat: "vòng lặp lần đếm ngược mãi vô tận"
+      for_each: "tất cả mọi người từng người vòng lặp"
+      wait_for: "đợi điều kiện tới khi"
+      stop: "kết thúc thoát ngừng"
+      set_global: "biến chung cả mạng mục tiêu"
+      set_cookie: "nhớ ở máy người chơi chuyển mạng"
+      log: "ghi file nhật ký console"
+      server_command: "give eco tp console cho đồ tiền dịch chuyển kim cương"
+      plugin_message: "kênh báo plugin server con"
+  way:
+    fold: "Gập phần này"
+    open: "Mở phần này"
+    nothing: "chưa làm gì"
+    alone: "chỉ gõ tên"
+    addUsage: "Thêm cách gõ"
+    others: "Các cách gõ khác"
+    edit: "Sửa {line}"
+    tools: "Công cụ của {line}"
+    up: "Đưa {line} lên"
+    down: "Đưa {line} xuống"
+    copy: "Chép {line}"
+    remove: "Bỏ {line}"
+    removeTitle: "Bỏ {line} cùng mọi thứ bên trong?"
+    subName: "Tên lệnh con"
+    takes: "Nhận gì"
+    idle: "loại này không dùng tới"
+    more: "{count} mục nữa"
+    done: "Xong"
+    onlySubs: "Chỉ các lệnh con làm việc"
+    count:
+      one: "{count} cách"
+      other: "{count} cách"
+    title:
+      one: "{count} cách gõ"
+      other: "{count} cách gõ"
+    argType: "Gõ gì ở đó"
+    argName: "tên"
+    argValues: "các lựa chọn: shop, arena"
+    argRange: "từ - đến, ví dụ 1-64"
+    argOptional: "có thể bỏ trống"
+    argDefault: "khi đó là…"
+    argRemove: "Bỏ đối số này"
+    argAdd: "Đối số"
+    disabled: "đang tắt"
+    conditions: "có điều kiện"
+  try:
+    takes: "nhận dòng này"
+    denied: "họ không có quyền {permission}"
+    nobody: "Không cách gõ nào nhận dòng này. Người chơi sẽ thấy cách gõ đúng."
+  missing:
+    game: "Lời có sẵn của game"
+    usage: "Cách gõ đúng của lệnh"
+    words: "Lời của bạn"
+  branch:
+    if: "Nếu"
+    else: "Còn lại"
+    each: "Mỗi lần"
+    eachPlayer: "Với từng người"
+    late: "Nếu chờ quá lâu"
+    which: "điều kiện nào?"
+    add: "Thêm nhánh"
+    onlyIf: "Chỉ khi"
+    onlyIfTool: "Chỉ chạy khi…"
+    while: "Chừng nào còn"
+    takeAway: "Bỏ: {field}"
+    weightHint: "Trọng số gấp đôi thì ra thường gấp đôi."
+    conditionMissing: "Một điều kiện còn thiếu giá trị."
+    nameMissing: "Còn thiếu tên."
+    says:
+      choose: "nhánh đầu tiên đúng điều kiện"
+      random: "một trong {count}"
+      times:
+        one: "1 lần"
+        other: "{count} lần"
+      timesOf: "{times} lần"
+      while: "chừng nào {conditions}"
+      forGood: "mãi mãi"
+      every: "cách nhau {every}"
+      apart: "cách nhau {every}"
+      matching: "chỉ ai {conditions}"
+      within: "tối đa {within}"
+  whom:
+    title: "Cho ai"
+    player: "người chơi này"
+    server: "cả server họ đang ở"
+    everyone: "cả mạng"
+    serverNamed: "cả một server"
+    permissionNamed: "những người có quyền"
+    playerNamed: "một người nhất định"
+    onServer: "cả server {name}"
+    withPermission: "ai có {name}"
+    name:
+      server: "tên server"
+      permission: "quyền, ví dụ staff.chat"
+      player: "tên, hoặc đối số như %who%"
+  server:
+    theirs: "server họ đang ở"
+    any: "Chạy ở server mà người chơi đang ở lúc đó."
+    anyNamed: "Là server nào thì lúc chạy mới biết."
+    asking: "Đang hỏi '{server}'…"
+    unknown: "Proxy không có server nào tên '{server}'."
+  fullForm:
+    offer: "Đổi thành hành động"
+    why: "Viết lại lệnh này thành danh sách hành động, để bạn thêm được nhiều thứ khác"
+    title: "Đổi {name} thành danh sách hành động?"
+    message: "Lệnh vẫn làm việc như trước, và bạn thêm được mọi thứ vào nó: âm thanh, khoảng nghỉ, nhánh. Những dòng này sẽ thay đổi:"
+    different: "Điều sẽ khác đi"
+    confirm: "Đổi"
+    done: "Giờ đây là một danh sách hành động. Hãy lưu khi bạn đã sẵn sàng."
 
 registry:
   event:
@@ -4340,6 +4695,15 @@ registry:
     cooldown:
       label: "Thời gian chờ"
       help: "Sau bao lâu mới được chạy lại cho cùng một người chơi, ví dụ 30s, 10m hoặc 2h. Để trống: không phải chờ."
+    while-running:
+      label: "Khi nó bắt đầu lại"
+      help: "Điều gì xảy ra khi nó bắt đầu lại lúc chưa chạy xong. Mỗi người chơi được tính riêng."
+      option:
+        default: "Mặc định: cả hai cùng chạy"
+        together: "Cả hai cùng chạy"
+        skip: "Bỏ lần mới"
+        restart: "Chạy lại từ đầu"
+        queue: "Lần mới chờ tới lượt"
     conditions:
       label: "Điều kiện người chơi"
       help: "Những điều phải đúng về người chơi thì hành động mới chạy."
@@ -4371,6 +4735,9 @@ registry:
     per-player-limits:
       label: "Giới hạn theo người chơi"
       help: "Không để trigger chạy quá thường xuyên cho cùng một người chơi."
+    if-it-is-still-running:
+      label: "Khi lần trước chưa xong"
+      help: "Điều gì xảy ra khi nó bắt đầu lại lúc chưa chạy xong."
     only-when:
       label: "Chỉ khi"
       help: "Các điều kiện phải đúng thì hành động mới chạy. Nếu không, không có gì xảy ra."
@@ -4533,6 +4900,95 @@ registry:
         help: "từ hai tên trigger trở lên; một trong số đó được khởi động"
       weights:
         help: "mỗi trigger một số nguyên: khả năng được chọn (mặc định: như nhau)"
+    choose:
+      branches:
+        help: "mỗi nhánh có if (điều kiện) và actions; nhánh đầu tiên có điều kiện thoả sẽ chạy"
+      else:
+        help: "hành động chạy khi không nhánh nào thoả"
+    random:
+      branches:
+        help: "mỗi nhánh có actions và weight (mặc định 1): một nhánh được chạy, nhánh có trọng số gấp đôi thì trúng nhiều gấp đôi"
+    repeat:
+      times:
+        help: "bao nhiêu lần: một con số, hoặc một đối số chứa số; bỏ trống thì lặp mãi"
+      while:
+        help: "điều kiện: còn thoả thì còn lặp"
+      every:
+        help: "nghỉ giữa hai vòng, ví dụ 1s"
+      actions:
+        help: "những gì chạy trong mỗi vòng; nội dung dùng được %turn% và %turns_left%"
+    for_each:
+      players:
+        help: "cho ai: everyone, server, server:TÊN, permission:QUYỀN, hoặc một đối số chứa tên người chơi"
+      matching:
+        help: "điều kiện: chỉ những người chơi thoả điều kiện"
+      every:
+        help: "nghỉ trước khi tới người tiếp theo, ví dụ 1s (mặc định: tất cả cùng lúc)"
+      actions:
+        help: "những gì chạy cho mỗi người, như thể chính họ bắt đầu; %started_by% là người đã bắt đầu"
+    wait_for:
+      until:
+        help: "điều kiện: hành động tiếp theo chờ tới khi thoả"
+      within:
+        help: "chờ tối đa bao lâu, ví dụ 30s; hết giờ thì danh sách kết thúc (mặc định: chờ bao lâu cũng được)"
+      otherwise:
+        help: "hành động chạy khi hết giờ"
+    stop:
+      what:
+        help: "all (mặc định): mọi thứ phía sau; repeat: chỉ vòng lặp này; turn: chỉ vòng hiện tại"
+    stop_sound:
+      sound:
+        help: "ID âm thanh Minecraft cần dừng; bỏ trống thì dừng mọi âm thanh"
+    clear_chat:
+      lines:
+        help: "bao nhiêu dòng trống (mặc định 100: bằng số dòng game giữ lại)"
+    suggestions:
+      words:
+        help: "những từ khung chat gợi ý khi bấm Tab (dùng được placeholder)"
+      op:
+        help: "set (mặc định), add hoặc remove"
+    server_links:
+      links:
+        help: "mỗi dòng một liên kết: Website | https://example.com. Nhãn như website, support, news hoặc bug_report được hiện theo ngôn ngữ của người chơi"
+    set_cookie:
+      key:
+        help: "tên của cookie, ví dụ mynetwork:origin"
+      value:
+        help: "đoạn chữ cần lưu (dùng được placeholder)"
+    set_global:
+      name:
+        help: "tên biến: chữ thường, chữ số và _"
+      value:
+        help: "giá trị cần lưu, hoặc con số cần cộng thêm (dùng được placeholder)"
+      op:
+        help: "set (mặc định), add hoặc remove"
+    log:
+      message:
+        help: "dòng cần ghi (dùng được placeholder)"
+      file:
+        help: "một file riêng, logs/TÊN.log trong thư mục của plugin; bỏ trống thì ghi ra console"
+    server_command:
+      command:
+        help: "văn bản lệnh console (không có '/' ở đầu)"
+      server:
+        help: "server chạy lệnh (dùng được placeholder); bỏ trống thì là server người chơi đang ở"
+    plugin_message:
+      channel:
+        help: "kênh mà plugin kia đang nghe, ví dụ myplugin:main"
+      data:
+        help: "nội dung gửi đi: mỗi dòng là một đoạn chữ (dùng được placeholder)"
+      server:
+        help: "server nhận tin; phải có người chơi ở đó. Bỏ trống thì là server người chơi đang ở"
+      format:
+        help: "texts (mặc định): mỗi dòng được plugin đọc bằng readUTF; raw: nguyên văn cả đoạn"
+    add_server:
+      name:
+        help: "tên server trên proxy (dùng được placeholder)"
+      address:
+        help: "địa chỉ và cổng, ví dụ 10.0.0.5:25566"
+    remove_server:
+      name:
+        help: "tên server trên proxy (dùng được placeholder)"
   slot:
     command_actions:
       label: "Hành động"
@@ -4544,6 +5000,12 @@ registry:
       label: "Khi thất bại"
       help: "chạy khi một hành động không làm được việc của nó, ví dụ vì server đang tắt; nội dung dùng được các placeholder về lỗi"
     trigger_on_error:
+      label: "Khi có lỗi"
+      help: "chạy khi một hành động bị lỗi giữa chừng; nội dung dùng được các placeholder về lỗi"
+    command_on_failure:
+      label: "Khi thất bại"
+      help: "chạy khi một hành động không làm được việc của nó, ví dụ vì server đang tắt; nội dung dùng được các placeholder về lỗi"
+    command_on_error:
       label: "Khi có lỗi"
       help: "chạy khi một hành động bị lỗi giữa chừng; nội dung dùng được các placeholder về lỗi"
   commandField:
@@ -4559,6 +5021,22 @@ registry:
       help: "âm thanh phát cho người chơi sau khi lệnh chạy"
     enabled:
       help: "lệnh có đang hoạt động không (mặc định: true)"
+    conditions:
+      help: "điều người chơi phải thoả, như ở trigger; nếu không thì không có gì xảy ra và họ được báo"
+    refused:
+      help: "câu báo cho người chơi khi điều kiện không thoả"
+    missing:
+      help: "câu báo khi thiếu đối số; %usage% là cách gõ lệnh. Ghi true thì chỉ báo cách gõ"
+    once:
+      help: "mỗi người chơi chỉ được dùng một lần duy nhất"
+    max_times:
+      help: "mỗi người chơi được dùng tổng cộng bao nhiêu lần"
+    confirm:
+      help: "hỏi lại người chơi, và họ có bao lâu để trả lời, ví dụ 15s"
+    warmup:
+      help: "người chơi phải đợi bao lâu trước khi lệnh chạy, ví dụ 3s; sang server khác thì thôi"
+    usages:
+      help: "những cách gõ khác của lệnh, mỗi cách có đối số, permission và hành động riêng"
   command:
     broadcast:
       message:
@@ -4570,10 +5048,18 @@ registry:
         help: "văn bản gửi tới người chơi"
     message_other_player:
       message:
-        help: "văn bản gửi tới người chơi đích; cần một tham số tên 'otherPlayer'"
+        help: "văn bản gửi tới người chơi đích; cần một đối số tên 'otherPlayer'"
+      sent:
+        help: "câu người gõ lệnh đọc được, để họ thấy mình đã viết gì"
     sequence:
       actions:
         help: "danh sách hành động theo thứ tự (xem trình xây dựng hành động)"
+      while-running:
+        help: "điều gì xảy ra khi cùng một người chơi dùng lại lúc nó chưa chạy xong: together (mặc định), skip, restart hoặc queue"
+      on_failure:
+        help: "điều xảy ra khi một hành động không làm được, ví dụ vì server đang tắt"
+      on_error:
+        help: "điều xảy ra khi một hành động bị lỗi"
     console_command:
       to-run:
         help: "các bước console được đánh số (executes-on/runs-on/command)"
@@ -4587,6 +5073,43 @@ registry:
     alias:
       runs:
         help: "lệnh mà bí danh này đại diện, không có dấu '/'; %tham_số% sẽ chuyển tiếp đối số"
+    list:
+      line:
+        help: "một người chơi trong danh sách; các placeholder trong đó là của người ấy"
+      header:
+        help: "đứng trên danh sách; %list_count%, %list_page% và %list_pages% là số người, trang này và số trang"
+      empty:
+        help: "câu báo khi không có ai trong danh sách"
+      server:
+        help: "chỉ người chơi ở server này, hoặc ở một trong nhiều server; bỏ trống là cả mạng"
+      with_permission:
+        help: "chỉ người chơi có permission này, ví dụ staff.member"
+      per_page:
+        help: "mỗi trang có bao nhiêu tên (mặc định 10)"
+    find:
+      message:
+        help: "câu báo khi người đó đang online; %found_player% và %found_server% là ai và ở đâu"
+      offline:
+        help: "câu báo khi người đó không online"
+    reply:
+      message:
+        help: "nội dung gửi cho người vừa nhắn riêng"
+      sent:
+        help: "câu người gõ lệnh đọc được, để họ thấy mình đã viết gì"
+      nobody:
+        help: "câu báo khi chưa có ai để trả lời"
+    toggle:
+      variable:
+        help: "biến của người chơi mà lệnh bật và tắt; điều kiện và nội dung chữ đọc được biến này"
+      message_on:
+        help: "câu báo khi vừa bật"
+      message_off:
+        help: "câu báo khi vừa tắt"
+      starts_on:
+        help: "với người chưa từng dùng thì có đang bật sẵn không (mặc định: false)"
+    block:
+      message:
+        help: "câu báo cho người không được dùng; bỏ trống thì game tự báo là không có lệnh này"
 
   actionType:
     message:
@@ -4643,6 +5166,60 @@ registry:
     run_random:
       label: "Khởi động một trigger ngẫu nhiên"
       description: "Khởi động một trong vài trigger nghe sự kiện chain, chọn ngẫu nhiên mỗi lần; trọng số làm một số trigger dễ được chọn hơn."
+    choose:
+      label: "Rẽ nhánh"
+      description: "Xét điều kiện và chạy một trong nhiều danh sách hành động: danh sách đầu tiên có điều kiện thoả."
+    random:
+      label: "Ngẫu nhiên"
+      description: "Chạy một trong nhiều danh sách hành động, mỗi lần bốc lại."
+    repeat:
+      label: "Lặp lại"
+      description: "Chạy một danh sách hành động nhiều lần: đủ số lần, trong khi điều kiện còn thoả, hoặc mãi mãi."
+    for_each:
+      label: "Với từng người chơi"
+      description: "Chạy một danh sách hành động một lần cho mỗi người trong nhiều người chơi, theo tên, server và biến của chính họ."
+    wait_for:
+      label: "Chờ tới khi"
+      description: "Chờ tới khi điều kiện thoả rồi mới chạy hành động tiếp theo."
+    stop:
+      label: "Dừng"
+      description: "Kết thúc danh sách hành động tại đây."
+    stop_sound:
+      label: "Dừng âm thanh"
+      description: "Dừng một âm thanh người chơi đang nghe, hoặc tất cả."
+    clear_chat:
+      label: "Xoá khung chat"
+      description: "Đẩy những gì đang có trong khung chat của người chơi ra khỏi tầm nhìn bằng các dòng trống."
+    clear_bossbar:
+      label: "Xoá thanh boss"
+      description: "Gỡ các thanh boss mà VelocityConduit đang hiện cho người chơi, kể cả của hoạt ảnh."
+    suggestions:
+      label: "Từ gợi ý trong chat"
+      description: "Đặt những từ mà khung chat gợi ý khi người chơi bấm Tab, thêm vào hoặc bớt đi (Minecraft 1.19.1 trở lên)."
+    server_links:
+      label: "Liên kết trong menu tạm dừng"
+      description: "Đặt các liên kết trong mục 'Server Links' của menu tạm dừng (Minecraft 1.21 trở lên)."
+    set_cookie:
+      label: "Đặt cookie"
+      description: "Lưu một đoạn chữ ngắn trong game của người chơi cho tới khi họ tắt game. Sau khi chuyển mạng, mạng kia đọc được (Minecraft 1.20.5 trở lên)."
+    set_global:
+      label: "Đặt biến của mạng"
+      description: "Lưu một giá trị chung cho cả mạng dưới một cái tên, cộng vào một con số, hoặc xoá đi. Mọi nội dung đều hiện được bằng %global:name%."
+    log:
+      label: "Ghi nhật ký"
+      description: "Ghi một dòng vào console của proxy, hoặc kèm ngày giờ vào một file riêng."
+    server_command:
+      label: "Lệnh trên server"
+      description: "Chạy một lệnh trong console của một server phía sau proxy. Thư mục plugins của server đó cũng phải có VelocityConduit (Paper, Folia, Spigot và các bản phát triển từ chúng)."
+    plugin_message:
+      label: "Nhắn cho plugin"
+      description: "Gửi một tin nhắn plugin tới server phía sau proxy, cho plugin ở đó đang nghe kênh này."
+    add_server:
+      label: "Thêm server"
+      description: "Cho proxy biết thêm một server cho tới khi khởi động lại. File velocity.toml giữ nguyên."
+    remove_server:
+      label: "Gỡ server"
+      description: "Cho proxy quên một server cho tới khi khởi động lại. Ai đang ở đó vẫn ở lại. File velocity.toml giữ nguyên."
   option:
     pick:
       first: "Server đầu tiên trả lời"
@@ -4693,10 +5270,29 @@ registry:
       player: "Chỉ người chơi này"
       server: "Mọi người trên server của họ"
       everyone: "Mọi người"
+    while-running:
+      together: "Cả hai cùng chạy"
+      skip: "Bỏ lần mới"
+      restart: "Chạy lại từ đầu"
+      queue: "Lần mới chờ tới lượt"
     if-busy:
       replace: "Thay thế"
       wait: "Đợi đến lượt"
       skip: "Bỏ qua"
+    players:
+      everyone: "Mọi người"
+      server: "Mọi người trên server của họ"
+    what:
+      all: "Mọi thứ"
+      repeat: "Vòng lặp này"
+      turn: "Vòng hiện tại"
+    format:
+      texts: "Mỗi dòng là một đoạn chữ"
+      raw: "Nguyên văn"
+    op:
+      set: "Đặt"
+      add: "Cộng thêm"
+      remove: "Bỏ đi"
   commandType:
     broadcast:
       label: "Thông báo chung"
@@ -4706,7 +5302,7 @@ registry:
       description: "Gửi một tin nhắn lại cho người chơi vừa gõ lệnh."
     message_other_player:
       label: "Nhắn cho người chơi khác"
-      description: "Gửi một tin nhắn cho người chơi được nêu trong tham số otherPlayer của lệnh."
+      description: "Gửi một tin nhắn cho người chơi được nêu trong đối số otherPlayer của lệnh."
     sequence:
       label: "Chuỗi hành động"
       description: "Chạy một danh sách hành động theo thứ tự, có thể chờ giữa các bước."
@@ -4719,6 +5315,21 @@ registry:
     alias:
       label: "Bí danh"
       description: "Một tên khác cho một lệnh: nó chạy lệnh bạn ghi với tư cách người chơi, bằng quyền của chính họ, và chuyển tiếp đối số."
+    list:
+      label: "Danh sách người chơi"
+      description: "Hiện ai đang online, chia trang: mọi người, người chơi của một server, hoặc những ai có một permission như ban quản trị. Người chơi đang ẩn không có trong danh sách."
+    find:
+      label: "Tìm người chơi"
+      description: "Cho biết một người chơi đang ở server nào. Người chơi đang ẩn được tính là không online."
+    reply:
+      label: "Trả lời tin nhắn"
+      description: "Gửi tin cho người vừa nhắn riêng, như /r. Dùng chung với 'Nhắn cho người chơi khác'."
+    toggle:
+      label: "Bật và tắt"
+      description: "Mỗi lần gõ thì bật hoặc tắt một biến của người chơi, ví dụ /alerts. Trigger có thể hỏi biến đó trong điều kiện."
+    block:
+      label: "Chặn một lệnh"
+      description: "Giấu một lệnh của mạng, cùng các bí danh của nó: chỉ người có permission mới thấy lệnh trong gợi ý và chạy được."
   placeholder:
     player_name:
       label: "Tên người chơi"
@@ -4849,6 +5460,9 @@ registry:
     proxy_mods:
       label: "Mod của họ (Forge)"
       description: "id các mod mà client Forge báo về, cách nhau bằng dấu phẩy; rỗng với client khác"
+    global:
+      label: "Một biến của mạng"
+      description: "một biến của cả mạng, do set_global đặt, viết là %global:record%"
   value:
     trigger:
       label: "Sự kiện đã khởi động lần chạy"
@@ -4992,7 +5606,7 @@ preset:
       label: "Quyền của nhân viên"
   private-message:
     name: "Tin nhắn riêng"
-    description: "Người chơi nhắn cho nhau, ở bất kỳ server nào."
+    description: "Người chơi nhắn cho nhau, ở bất kỳ server nào, và trả lời bằng /r."
     sound:
       label: "Âm thanh cho người nhận"
   first-join:
@@ -5180,6 +5794,77 @@ preset:
     t1: "<yellow>${event} bắt đầu sau <b><count></b>"
     t2: "<white>Bắt đầu rồi!"
     t3: "<gold>${event} bắt đầu rồi!"
+  find-player:
+    name: "Người chơi đang ở đâu"
+    description: "Nhân viên hỏi một người đang ở server nào, và bấm vào để tới đó."
+    permission:
+      label: "Quyền của nhân viên"
+  hide-command:
+    name: "Ẩn một lệnh"
+    description: "Một lệnh của mạng mà chỉ nhân viên thấy trong gợi ý và dùng được, ví dụ /plugins."
+    command:
+      label: "Lệnh cần ẩn"
+    permission:
+      label: "Ai vẫn được dùng"
+  prize-draw:
+    name: "Rút thưởng"
+    description: "Một lệnh quay một lúc rồi rút ngẫu nhiên một trong ba kết quả."
+    wait:
+      label: "Bao lâu mới được rút lại"
+    nothing:
+      label: "Phần lớn các lần"
+      default: "Lần này chưa trúng"
+    prize:
+      label: "Thỉnh thoảng"
+      default: "Trúng quà nhỏ!"
+    jackpot:
+      label: "Lâu lâu một lần"
+      default: "Trúng giải lớn!"
+    t1: "<gold>%player_name% vừa trúng giải lớn!"
+  call-staff:
+    name: "Gọi nhân viên"
+    description: "Người chơi xin trợ giúp bằng /helpme. Nhân viên đang trực tuyến đọc được, nghe tiếng chuông, và lời nhắn được ghi vào một file."
+    permission:
+      label: "Quyền của nhân viên"
+    wait:
+      label: "Bao lâu một người mới được gọi lại"
+    t1: "<yellow>%player_name% ở %server_name% cần trợ giúp: <white>%reason%"
+    t2: "<green>Đã báo cho nhân viên."
+  big-countdown:
+    name: "Đếm ngược bằng số lớn"
+    description: "Nhân viên gõ /count 10, và mọi người thấy từng giây bằng số lớn."
+    permission:
+      label: "Quyền của nhân viên"
+    end:
+      label: "Nói gì khi về 0"
+      default: "Bắt đầu!"
+  rank-greeting:
+    name: "Chào theo cấp bậc"
+    description: "Nhân viên, VIP và những người còn lại đọc lời chào riêng khi vào."
+    staff:
+      label: "Quyền của nhân viên"
+    vip:
+      label: "Quyền của VIP"
+    others:
+      label: "Những người còn lại đọc gì"
+      default: "<gray>Chào mừng, %player_name%!"
+    t1: "<aqua>Đang có %proxy_total_players% người chơi. Chúc %player_name% một ca trực yên ả."
+    t2: "<gold>Mừng trở lại"
+  server-gift:
+    name: "Quà trên một server"
+    description: "Một lệnh tặng mỗi người chơi một lần, chạy trong console của server bạn nêu."
+    server:
+      label: "Trên server nào?"
+    command:
+      label: "Lệnh để tặng"
+      help: "Chạy trong console của server đó, không có dấu gạch chéo. Thư mục plugins của server đó cũng phải có VelocityConduit."
+    t1: "<green>Quà của bạn đây. Chơi vui nhé!"
+  player-count:
+    name: "Đánh số người chơi mới"
+    description: "Đếm những người vào lần đầu, và báo cho cả mạng biết họ là người thứ mấy."
+    message:
+      label: "Tin nhắn"
+      default: "<yellow>Chào mừng %player_name%, người chơi thứ %global:players_ever%!"
 
 # Các mẫu của trình tạo hoạt ảnh: tên (name), chữ của từng dòng (t1, t2, t3) và chữ hiện khi hết giờ (end). Người chơi
 # nhìn thấy những chữ này, nên chúng là MiniMessage như trong mọi hành động.
@@ -5476,7 +6161,7 @@ preview:
     commandDisabled: "lệnh '{name}' đang tắt hoặc không hợp lệ; hãy bật nó để xem trước luồng"
     commandHeader: "lệnh '{name}'  loại: {type}"
     usage: "cách dùng: /{usage}"
-    arguments: "tham số: {list}"
+    arguments: "đối số: {list}"
     actions: "hành động (theo thứ tự chạy):"
     toRunSteps: "các bước to-run (KHÔNG MÔ PHỎNG):"
     action: "hành động: {name}"
@@ -5504,10 +6189,12 @@ preview:
     notSimulatedBackendStep: "(KHÔNG MÔ PHỎNG: không thấy được kết quả ở backend)"
     consoleStep: "{key}. {executesOn} / {runsOn}: {command} {note}"
     chain: "chuỗi (giới hạn bởi max-depth {maxDepth}, max-runs {maxRuns}):"
+    chainEndless: "chuỗi (giới hạn bởi max-depth {maxDepth}; số lần chạy không giới hạn):"
     warnUnresolved: "run_trigger '{target}' {reason}; khi chạy thật chuỗi dừng ở đó"
     warnDepth: "chuỗi từ '{from}' sâu hơn chain.max-depth ({maxDepth})"
     chainLoop: "-> '{target}' (vòng lặp; khi chạy thật tính là một cấp)"
     limits: "giới hạn: {list}"
+    commandWay: "Gõ {usage}"
   chain:
     missing: "không tồn tại hoặc đang tắt"
     noChainEvent: "không nghe sự kiện 'chain'"
@@ -5566,7 +6253,7 @@ preview:
       line: "dòng lệnh: {line}"
       otherCommand: "{label} không phải {name} hay một tên gọi khác của nó"
       noteOtherCommand: "{label} là một lệnh khác: hãy chạy thử lệnh đó"
-      notRegistered: "proxy không đăng ký lệnh này: một tham số greedy hoặc tuỳ chọn không nằm cuối"
+      notRegistered: "proxy không đăng ký lệnh này: một đối số greedy hoặc tuỳ chọn không nằm cuối"
       syntax: "dòng lệnh không khớp với lệnh: {error}"
       syntaxRuns: "hành động: không tới được (proxy trả lời bằng lỗi cú pháp, không có gì chạy)"
       noteSyntax: "lệnh nhận: {usage}"
@@ -5581,6 +6268,7 @@ preview:
       actionsPermissionMissing: "hành động: không tới được (người chơi được báo là không được dùng lệnh này)"
       permissionHeld: "quyền {permission}: có"
       cooldown: "thời gian chờ: {cooldown} giữa hai lần chạy của cùng một người chơi (không đánh giá: chạy thử không đọc trạng thái)"
+      whileRunning: "while-running: {mode} (không đánh giá: chạy thử không đọc trạng thái)"
       thePlayer: "người chơi"
       messageSelf: "tin nhắn tới {player}: {text}"
       messageOther: "tin nhắn tới {target}: {text}"
@@ -5606,8 +6294,47 @@ preview:
       syntaxSubcommand: "\"{word}\" không phải lệnh con của {name} (có: {list})"
       syntaxInvalid: "\"{word}\" không hợp ở chỗ này: {error}"
       permissionHeldAll: "quyền {permission}: có (giả định có mọi quyền)"
+      argumentDefault: "{name}: bỏ trống nên là {value}"
+      confirm: "hỏi lại người chơi, chờ trong {time}"
+      warmup: "chạy sau {time}, nếu người chơi vẫn ở server đó"
+      maxTimes: "mỗi người chơi được dùng tổng cộng {count} lần (không đánh giá: chạy thử không đọc trạng thái)"
+      refused: "người chơi được báo là lúc này chưa dùng được"
+      refusedSays: "người chơi được báo: {text}"
+      missingSays: "người chơi được báo: {text}"
+      syntaxType: "'{word}' không hợp với {name}, vốn nhận {type}"
+      list: "hiện danh sách người chơi đang online lúc đó"
+      find: "nếu {target} online, {player} được báo: {text}"
+      reply: "người vừa nhắn riêng với {player} nhận được: {text}"
+      toggle: "bật hoặc tắt '{variable}' của {player} rồi báo cho họ"
+      blockOpen: "lệnh chạy như bình thường"
+      blockClosed: "với người chơi này lệnh coi như không có"
     missingFacts: "còn cần giả định: {list}"
     unassumableFacts: "chạy thử không giả định được: {list}"
+    way:
+      other: "cũng khớp, nhưng cách khác đã nhận"
+      missing: "thiếu {name}"
+      wrong: "“{typed}” không hợp với {name} ({type})"
+      extra: "thừa “{extra}”"
+    leftOut: "bỏ qua: điều kiện của nó không đúng ({shape})"
+    maybe: "chỉ khi điều kiện của nó đúng: {shape}"
+    to: "dành cho: {who}"
+    mayEnd: "có thể kết thúc ở đây, khi đó không có gì phía sau được chạy"
+    remainingEnded: "các hành động còn lại: không tới được (đã kết thúc trước đó)"
+    forGood: "nó lặp mãi: không tới được các hành động phía sau"
+    branch:
+      if: "nhánh {number}: {shape}"
+      chance: "nhánh {number}: {percent} % số lần"
+      else: "khi không nhánh nào đúng"
+      otherwise: "khi đã hết {within}"
+      times: "{times} lần"
+      while: "chừng nào điều kiện của nó còn đúng"
+      forGood: "lặp mãi mãi"
+      every: "{what}, mỗi vòng cách nhau {every}"
+      each: "với từng người trong: {who}"
+      waits: "chờ đến khi điều kiện của nó đúng"
+      already: "điều kiện của nó đã đúng: đi tiếp ngay"
+    commandServer: "server_command '{command}' ở {server} (KHÔNG_MÔ_PHỎNG)"
+    theirServer: "server của người chơi"
   fact:
     PLAYER_NAME: "tên người chơi"
     SERVER: "server"
@@ -5643,7 +6370,7 @@ runtime:
   addon:
     inactive: "{name} đang không hoạt động (xem /velocityconduit integrations)"
   commandFailed: "Lệnh '{command}' của một trigger bị lỗi"
-  consoleValueRefused: "{placeholder} có chứa dấu cách nên không được đưa vào lệnh console: giá trị từ người chơi không được thêm tham số vào lệnh đó. Muốn nhận văn bản tự do, hãy dùng tham số greedy_string ở cuối lệnh"
+  consoleValueRefused: "{placeholder} có chứa dấu cách nên không được đưa vào lệnh console: giá trị từ người chơi không được thêm đối số vào lệnh đó. Muốn nhận văn bản tự do, hãy dùng đối số greedy_string ở cuối lệnh"
   nullFuture: "Velocity CommandManager trả về future rỗng"
   runTriggerOutside: "run_trigger chỉ chạy được bên trong một trigger ({where})"
   nullStage: "hành động trả về completion stage rỗng"
@@ -5689,7 +6416,9 @@ runtime:
       notExternal: "plugin {plugin} yêu cầu khởi động, nhưng trigger này không có external: true"
       packStatus: "pack_status không có '{status}'"
       proxyConditions: "proxy_conditions không đạt ({players} người chơi online)"
+      queueFull: "đã có quá nhiều việc đang chờ trên proxy ({count}) nên không xếp thêm được (while-running: queue)"
       retry: "{reason} (được gọi bởi '{caller}'); thử lại sau {delay}"
+      running: "lần chạy trước chưa xong (while-running: skip)"
       servers: "lượt chuyển {from} → {to} không khớp from / to"
     stopped:
       limit: "đã chạm {limit} (được gọi bởi '{caller}'); phần còn lại của nhánh này không chạy"
@@ -5698,6 +6427,41 @@ runtime:
     unknownTrigger: "không có trigger nào tên {trigger} đang được nạp"
     playerOffline: "{player} không online"
     rateLimit: "plugin {plugin} đã khởi động hơn {max} trigger trong một giây"
+  to:
+    notHere: "người chơi '{name}' không trực tuyến"
+    some: "không thực hiện được với {count} trên {all} người chơi; lý do đầu tiên: {reason}"
+  repeat:
+    notANumber: "'{text}' không phải là số lần để lặp"
+  oldClient: "bản Minecraft của người chơi cũ hơn {version}"
+  log:
+    notReady: "plugin chưa khởi động xong"
+  serverLinks:
+    badUrl: "'{url}' không phải địa chỉ bắt đầu bằng http:// hoặc https://"
+  setCookie:
+    tooLong: "một cookie chứa tối đa {max} byte"
+  pluginMessage:
+    tooLong: "một tin nhắn plugin chứa tối đa {max} byte"
+    noServer: "người chơi không ở server nào để nhận tin nhắn"
+    nobodyThere: "không có ai ở '{server}', mà tin nhắn chỉ đi được khi có người chơi ở đó"
+    failed: "không gửi được tin nhắn trên kênh '{channel}'"
+  addServer:
+    badAddress: "không thêm được server '{name}' với địa chỉ '{address}'"
+    taken: "đã có server tên '{name}' với địa chỉ khác"
+  serverCommand:
+    noServer: "người chơi không ở server nào để chạy lệnh"
+    ready: "'{server}' sẵn sàng chạy lệnh"
+    failed: "'{command}' thất bại ở '{server}': {said}"
+    unknown: "'{server}' không có lệnh '{command}'"
+    notAllowed: "'{server}' không cho chạy '{command}' (xem 'allow' trong plugins/VelocityConduit/config.yml ở đó)"
+    error: "'{command}' gặp lỗi ở '{server}': {said}"
+    notThere: "'{server}' chưa có VelocityConduit: đặt đúng file jar này vào thư mục plugins của server đó rồi khởi động lại"
+    otherSecret: "'{server}' không nhận ra proxy này: gõ 'vcserver key' trong console của server đó rồi làm theo hướng dẫn"
+    noSecret: "proxy này và '{server}' chưa có mã bí mật chung: gõ 'vcserver key' trong console của server đó rồi làm theo hướng dẫn"
+    unreachable: "không kết nối được tới '{server}'"
+    unsure: "'{server}' không trả lời kịp, nên không rõ '{command}' đã chạy hay chưa"
+    tooLong: "một lệnh cho server dài tối đa {max} byte"
+    tooMany: "có quá nhiều lệnh đang chờ '{server}'"
+    oldProxy: "server_command cần Velocity 3.4.0 trở lên"
 log:
   show:
     failed: "Không phát được một bước của bản xem thử"
@@ -5843,10 +6607,11 @@ log:
   command:
     soundFailed: "Không phát được âm thanh!"
     soundMissing: "Có thể âm thanh không tồn tại."
+    notBlocked: "/{command} bị chặn với một người chơi, nhưng game đã ký nội dung họ gõ và Velocity sẽ ngắt kết nối họ nếu chặn, nên lệnh vẫn chạy. Từ lần đổi server tiếp theo lệnh sẽ bị chặn. Chỉ báo một lần."
   register:
-    greedyLast: "{parameter} phải là tham số cuối cùng!"
+    greedyLast: "{parameter} phải là đối số cuối cùng!"
     skipped: "{command} sẽ không được đăng ký."
-    optionalLast: "Tham số tuỳ chọn {parameter} phải là tham số cuối cùng!"
+    optionalLast: "Đối số tuỳ chọn {parameter} phải là đối số cuối cùng!"
   trigger:
     handlingFailed: "Xử lý trigger cho {username} bị lỗi"
     failed: "Trigger '{trigger}' ({file}) bị lỗi"
@@ -5861,7 +6626,10 @@ log:
     noRoomToRetry: "Trigger '{target}' ({file}) không được thử lại: đã có {count} lần chạy đang chờ, bộ nhớ của proxy không còn chỗ cho thêm. Có gì đó khởi động các chuỗi nhanh hơn thời gian chờ chain.retry-delay"
     failedTarget: "Trigger '{target}' ({file}) bị lỗi"
     chainStopped: "Chuỗi của trigger {rootLabel} đã dừng: {reason}"
-    chainLimit: "Chuỗi của trigger {rootLabel} chạm {limit}; phần còn lại của nhánh đó không được chạy"
+    chainLimitRuns: "Chuỗi của trigger {rootLabel} chạm chain.max-runs ({count}); phần còn lại của nhánh đó không được chạy. Nếu bạn muốn vòng lặp chạy tiếp, hãy tăng chain.max-runs trong config.yaml, hoặc đặt là 0 để không giới hạn"
+    chainLimitDepth: "Chuỗi của trigger {rootLabel} chạm chain.max-depth ({count}); phần còn lại của nhánh đó không được chạy. Nếu bạn muốn chuỗi sâu như vậy, hãy tăng chain.max-depth trong config.yaml"
+    chainSlowed: "Trigger '{target}' ({file}) cứ chạy lại liên tục mà gần như không nghỉ, nên từ giờ mỗi lần chạy cách lần trước {pause}. Thêm một delay từ {pause} trở lên vào các hành động của nó để tự chọn nhịp. Chỉ báo một lần cho tới lần tải lại sau"
+    chainGrows: "nó sinh sôi không ngừng: {count} danh sách và lần gọi của nó cùng chờ một lúc. Có trigger nào đó trong chuỗi mở hơn một lượt mới ở mỗi lượt"
     refusedConditions: "điều kiện của nó không đạt"
     refusedCooldown: "nó đang trong thời gian chờ"
     refusedMaxTimes: "nó đã chạy đủ số lần mà once / max_times cho phép"
@@ -5879,6 +6647,8 @@ log:
   action:
     callbackFailed: "Chuỗi hành động '{label}': callback failure/error bị lỗi ở hành động {index}"
     noRoomToWait: "Chuỗi hành động '{label}' dừng tại chỗ chờ (hành động {index}): đã có {count} chuỗi đang chờ, bộ nhớ của proxy không còn chỗ cho thêm. Có gì đó khởi động chúng nhanh hơn thời gian chờ: hãy tìm trigger chạy thường xuyên mà có chỗ chờ dài"
+    laterFailed: "Một việc đang chờ tới giờ chạy đã gặp lỗi"
+    allLanesSlow: "{count} lần chạy cùng lúc phải đợi một thứ chậm, và {behind} lần khác đang xếp hàng sau chúng. Có gì đó không trả lời: hãy tìm placeholder của plugin khác, và xem /velocityconduit load để biết cái nào lâu nhất. Chỉ báo mỗi phút một lần"
     handlerFailed: "Chuỗi hành động '{label}': phần xử lý on_error bị lỗi ở hành động {index}"
     failed: "Chuỗi hành động '{label}': hành động {index} ({action}) bị lỗi"
     failedReason: "Chuỗi hành động '{label}': hành động {index} ({action}): {reason}"

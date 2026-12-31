@@ -1,11 +1,13 @@
 package com.bachcter.velocityconduit.triggers;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** All triggers of one load, indexed by event. Immutable, so a reload can swap it in with a single assignment. */
 public final class TriggerSet {
@@ -17,6 +19,11 @@ public final class TriggerSet {
    private final ChainGraph graph;
    private final List<Trigger> proxyWide;
    private final List<Trigger> playerIntervals;
+   private final Places conditionsMet;
+   private final Places intervals;
+   /** The places in {@code get(COMMAND)} of the triggers that wait for a first word, by that word; and of those that wait for any. */
+   private final Map<String, int[]> byTypedName = new HashMap<>();
+   private final int[] typedAnything;
    private final int disabled;
    private final int skipped;
 
@@ -55,6 +62,99 @@ public final class TriggerSet {
 
       this.proxyWide = Collections.unmodifiableList(proxy);
       this.playerIntervals = Collections.unmodifiableList(intervals);
+      this.conditionsMet = new Places(this.get(TriggerType.CONDITIONS_MET));
+      this.intervals = new Places(this.playerIntervals);
+
+      Map<String, List<Integer>> words = new HashMap<>();
+      List<Integer> anything = new ArrayList<>();
+      List<Trigger> commands = this.get(TriggerType.COMMAND);
+      for (int place = 0; place < commands.size(); place++) {
+         Set<String> names = commands.get(place).typedNames();
+         if (names == null) {
+            anything.add(place);
+         } else {
+            for (String name : names) {
+               words.computeIfAbsent(name, word -> new ArrayList<>()).add(place);
+            }
+         }
+      }
+
+      this.typedAnything = numbers(anything);
+      words.forEach((word, places) -> this.byTypedName.put(word, numbers(places)));
+   }
+
+   /**
+    * M43b: a list of triggers in which each one has a number, its place. What the looks at everybody remember of a player is
+    * kept by these numbers: a bit for each condition and a time for each interval, not a map with names.
+    */
+   static final class Places {
+      private static final int[] NONE = {};
+
+      final Trigger[] triggers;
+      private final Map<String, Integer> places = new HashMap<>();
+      /** Which triggers can hold on a server, for each server that a condition cannot do without; the others can hold anywhere. */
+      private final Map<String, int[]> byServer = new HashMap<>();
+      final int[] anywhere;
+
+      Places(List<Trigger> triggers) {
+         this.triggers = triggers.toArray(new Trigger[0]);
+         Map<String, List<Integer>> named = new HashMap<>();
+         List<Integer> free = new ArrayList<>();
+         for (int place = 0; place < this.triggers.length; place++) {
+            this.places.putIfAbsent(this.triggers[place].stateKey(), place);
+            Set<String> servers = this.triggers[place].condition().servers();
+            if (servers == null) {
+               free.add(place);
+            } else {
+               for (String server : servers) {
+                  named.computeIfAbsent(server, name -> new ArrayList<>()).add(place);
+               }
+            }
+         }
+
+         this.anywhere = numbers(free);
+         named.forEach((server, own) -> this.byServer.put(server, numbers(own)));
+      }
+
+      /** Those that can hold for somebody on this server (lower case) and not on every other; in load order, as {@link #anywhere}. */
+      int[] only(String server) {
+         return this.byServer.getOrDefault(server, NONE);
+      }
+
+      /** Whether the trigger at this place can hold for somebody on this server. */
+      boolean canHold(int place, String server) {
+         return Arrays.binarySearch(this.anywhere, place) >= 0 || Arrays.binarySearch(this.only(server), place) >= 0;
+      }
+
+      /** The place of the trigger with this {@link Trigger#stateKey}, or -1. */
+      int of(String stateKey) {
+         return this.places.getOrDefault(stateKey, -1);
+      }
+   }
+
+   private static int[] numbers(List<Integer> list) {
+      return list.stream().mapToInt(Integer::intValue).toArray();
+   }
+
+   /** M43b: the conditions_met triggers by their places. */
+   Places conditionsMet() {
+      return this.conditionsMet;
+   }
+
+   /** M43b: {@link #playerIntervals} by their places. */
+   Places intervals() {
+      return this.intervals;
+   }
+
+   /** M43b: the command triggers that can match a line with this first word (lower case), in load order. */
+   public List<Trigger> typed(String name) {
+      List<Trigger> all = this.get(TriggerType.COMMAND);
+      int[] own = this.byTypedName.get(name);
+      if (own == null) {
+         return this.typedAnything.length == all.size() ? all : Arrays.stream(this.typedAnything).mapToObj(all::get).toList();
+      }
+
+      return java.util.stream.IntStream.concat(Arrays.stream(own), Arrays.stream(this.typedAnything)).sorted().mapToObj(all::get).toList();
    }
 
    /** The trigger with this name (case-insensitive), or null when there is none in this set. */

@@ -429,6 +429,7 @@ public final class M13I18nWikiCheck {
       // M36e: its forms name a field by "ui.fieldName." + its key (dashes as underscores): one for every field of a command,
       // an action and a console step, and for the settings of a trigger that are named away from their own form
       List<String> fieldKeys = new java.util.ArrayList<>(List.of("type", "command", "aliases", "permission", "cooldown", "enabled", "subcommands", "delay",
+         "usages", "refused", "missing", "confirm", "warmup",
          "on", "scope", "on_failure", "on_error"));
       fieldKeys.addAll(com.bachcter.velocityconduit.editor.StepLists.FIELDS);
       var commandTypes = com.bachcter.velocityconduit.types.CommandTypeRegistry.builtIn();
@@ -448,6 +449,8 @@ public final class M13I18nWikiCheck {
       check(parameterTypes.isEmpty(), "every parameter type of a command is said in words" + (parameterTypes.isEmpty() ? "" : " " + parameterTypes));
       // M40d: ... and says when an optional part is wanted by "ui.optionWhy." + its key; M40SimpleCheck knows which parts there are
       en.keySet().stream().filter(key -> key.startsWith("ui.optionWhy.")).forEach(used::add);
+      // M43c: ... and the search for an action by "ui.pick.find." + the type and "ui.pick.group." + the group, and for whom by "ui.whom."; the same check knows them
+      en.keySet().stream().filter(key -> key.startsWith("ui.pick.find.") || key.startsWith("ui.pick.group.") || key.startsWith("ui.whom.")).forEach(used::add);
       // M40c: ... and names a colour by "ui.text.colours." + its tag
       Set<String> colours = net.kyori.adventure.text.format.NamedTextColor.NAMES.keys().stream().map(id -> "ui.text.colours." + id).collect(Collectors.toCollection(TreeSet::new));
       used.addAll(colours);

@@ -16,14 +16,14 @@ public final class ActionBarAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      Animations.all().plainBar(context.player());
-      context.player().sendActionBar(context.shown(this.message, this.parameters));
+      Animations.all().plainBar(context.receiver());
+      context.receiver().sendActionBar(context.shown(this.message, this.parameters));
    }
 
    @Override
    public Runnable show(ExecutionContext context) {
       this.run(context);
-      return () -> context.player().sendActionBar(net.kyori.adventure.text.Component.empty());
+      return () -> context.receiver().sendActionBar(net.kyori.adventure.text.Component.empty());
    }
 
    @Override

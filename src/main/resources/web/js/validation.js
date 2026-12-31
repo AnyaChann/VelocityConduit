@@ -153,16 +153,41 @@ function findTriggerFieldWithin(root, key) {
 // show it (not loaded yet, or the key is not a row).
 function nestedValidationTarget(row) {
   var path = structuredFieldPath(row);
-  var match = path ? /^(to-run|subcommands)\.([^.]+)(?:\.(.+))?$/.exec(path) : null;
-  if (!match) return null;
-  var steps = match[1] === "to-run";
-  var leaf = match[3] ? fieldLeafKey(match[3]) : null;
-  var editing = steps ? nestedState.stepEdit : nestedState.subEdit;
-  if (leaf && editing === match[2]) {
-    var input = document.getElementById((steps ? "step-" : "sub-field-") + leaf);
-    if (input) return input;
+  var match = path ? /^to-run\.([^.]+)(?:\.(.+))?$/.exec(path) : null;
+  if (!match) return state.kind === "commands" ? partValidationTarget(path) : null;
+  var input = match[2] && nestedState.stepEdit === match[1] ? document.getElementById("step-" + fieldLeafKey(match[2])) : null;
+  return input || document.getElementById("step-row-" + match[1]);
+}
+
+// M43d: what a problem in an action is about: the action it names, at any depth ("2.branches.1.actions.3.message"), its field when that
+// is open, or the branch.
+function actionTarget(place, rest) {
+  var match, row, node = null;
+  while ((match = /^(\d+)(?:\.(.+))?$/.exec(rest))) {
+    row = document.getElementById(placeId(place, Number(match[1]) - 1));
+    if (!row) return node;
+    node = row;
+    var index = Number(match[1]) - 1, inside = /^((?:branches\.\d+\.)?[a-z_-]+)\.(\d.*)$/.exec(match[2] || ""), branch = /^branches\.(\d+)(?:\.|$)/.exec(match[2] || "");
+    if (inside && !/^branches$/.test(inside[1])) { place = innerPlace(place, index, inside[1]); rest = inside[2]; continue; }
+    if (branch) return document.getElementById(branchId(place, index, "branches." + branch[1] + ".actions")) || row;
+    var open = formState.select && samePlace(formState.place, place) && formState.editIndex === index;
+    return open && match[2] && actionControl(fieldLeafKey(match[2])) || row;
   }
-  return document.getElementById((steps ? "step-row-" : "sub-row-") + match[2]);
+  return node;
+}
+
+// M43c: the same for what stands below a command ("subcommands.home.usages.2.actions.3.message"): the action it names, the field when
+// the part it is in is open, or that part.
+function partValidationTarget(path) {
+  var part = "", rest = String(path || ""), match;
+  while ((match = /^(subcommands|usages)\.([^.]+)(?:\.(.*))?$/.exec(rest))) { part += match[1] === "usages" ? "#" + match[2] : (part ? "/" : "") + match[2]; rest = match[3] || ""; }
+  match = /^(actions|on_failure|on_error)\.(\d.*)$/.exec(rest);
+  if (!part && !(match && match[1] !== "actions")) return null;
+  if (match) {
+    return actionTarget({ part: part, slot: match[1] }, match[2]) || partNode(part);
+  }
+  var leaf = rest ? fieldLeafKey(rest.split(".")[0]) : "", open = leaf && tree.panel && tree.panel.part === part && tree.panel.node;
+  return open && (document.getElementById("part-field-" + leaf) || document.getElementById("part-" + leaf)) || partNode(part);
 }
 
 // The action list a diagnostic is about: the first segment of its field path when that is one of the trigger's list
@@ -184,7 +209,7 @@ function findValidationTarget(row, context) {
   // A nested problem whose step or child is not showing has no target: it must never fall back to a block or field of
   // the top-level definition.
   var nestedPath = structuredFieldPath(row);
-  if (nestedPath && /^(to-run|subcommands)\./.test(nestedPath)) return null;
+  if (nestedPath && /^(to-run|subcommands|usages)\./.test(nestedPath)) return null;
 
   // 1. A per-action diagnostic targets its action block directly, in the list it belongs to. When another action
   //    list is showing (a trigger's on_failure while the diagnostic is about actions), it targets that list's tab, so
@@ -195,7 +220,8 @@ function findValidationTarget(row, context) {
       var listTab = document.getElementById("action-slot-tab-" + rowList);
       if (listTab) return listTab;
     }
-    var actionBlock = document.getElementById("action-block-" + rowActionIndex);
+    var inList = /^[a-z_]+\.(\d.*)$/.exec(structuredFieldPath(row) || "");
+    var actionBlock = inList && inList[1].indexOf(".") > 0 && /\.\d/.test(inList[1]) ? actionTarget(mainPlace(), inList[1]) : document.getElementById(placeId(mainPlace(), rowActionIndex - 1));
     if (actionBlock) return actionBlock;
   }
 
@@ -230,6 +256,8 @@ function findValidationTarget(row, context) {
     }
   }
 
+  if (context.part) return context.field && document.getElementById("part-field-" + context.field) || partNode(context.part);
+
   // 4. API errors with an explicit target are safe only after parser feedback's field mapping was attempted.
   if (context.targetId) {
     var explicit = document.getElementById(context.targetId);
@@ -238,7 +266,7 @@ function findValidationTarget(row, context) {
 
   // 5. The request's own action index, for a mutation error with no parser row.
   if (context.actionIndex !== undefined && context.actionIndex !== null) {
-    var explicitAction = document.getElementById("action-block-" + context.actionIndex);
+    var explicitAction = document.getElementById(placeId(context.place || mainPlace(), context.actionIndex - 1));
     if (explicitAction) return explicitAction;
   }
   return null;

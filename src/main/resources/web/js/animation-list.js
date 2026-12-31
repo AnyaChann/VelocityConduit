@@ -60,16 +60,17 @@ var ANIM_FROM = {
 };
 
 // Opens the creator for the action at a place of the list, with the animations that play together with it, or for one more
-// after the last (at: null). made: lines to begin with instead of what stands there.
-function animOpen(items, at, made) {
+// after the last (at: null). place: which list it is (ways.js). made: lines to begin with instead of what stands there.
+function animOpen(items, at, made, place) {
   var from = at === null ? items.length : at, count = at === null ? 0 : 1, groups = at === null || made ? [] : animGroups(items, animAlone()), stored = null;
   if (groups[at] >= 0) {
     from = groups[at];
     count = groups.filter(function (first) { return first === from; }).length;
     stored = items.slice(from, from + count).map(function (item, place) { return { fields: item.fields, was: from + place }; });
   } else if (made) stored = made.map(function (fields, place) { return { fields: fields, was: at !== null && !place ? at : undefined }; }); // the first one keeps what else was written there
+  tree.sendTo = place = place || mainPlace();
   openAnimation(stored, {
     editing: at !== null, made: !!made, was: at === null ? undefined : at, at: groups[at] >= 0 ? at - from : 0, tab: !made ? null : made[0].text ? "in" : "text",
-    done: function (list, asker) { mutate({ op: "replace", index: from, count: count, list: list.map(function (one) { return { type: "animation", fields: one.fields, was: one.was }; }) }, asker); }
+    done: function (list, asker) { mutate({ op: "replace", part: place.part, slot: place.slot, index: from, count: count, list: list.map(function (one) { return { type: "animation", fields: one.fields, was: one.was }; }) }, asker); }
   });
 }

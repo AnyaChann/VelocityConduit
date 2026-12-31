@@ -24,6 +24,9 @@ import java.util.Map;
 public final class ActionSlotRegistry {
    /** The ids of the four built-in slots. */
    public static final String COMMAND_ACTIONS = "command_actions";
+   /** M43c: as a trigger has them. */
+   public static final String COMMAND_ON_FAILURE = "command_on_failure";
+   public static final String COMMAND_ON_ERROR = "command_on_error";
    public static final String TRIGGER_ACTIONS = "trigger_actions";
    public static final String TRIGGER_ON_FAILURE = "trigger_on_failure";
    public static final String TRIGGER_ON_ERROR = "trigger_on_error";
@@ -166,6 +169,10 @@ public final class ActionSlotRegistry {
       public Builder addBuiltIns() {
          this.add(new Slot(COMMAND_ACTIONS, Owner.COMMAND, "actions", true, false, false, List.of(), List.of(),
             "Actions", "what the command does"));
+         this.add(new Slot(COMMAND_ON_FAILURE, Owner.COMMAND, "on_failure", false, false, false, FAILURE_VARIABLES, List.of(),
+            "On failure", "optional: runs when an action could not do its work, for example because a server is down; its texts can use the failure placeholders"));
+         this.add(new Slot(COMMAND_ON_ERROR, Owner.COMMAND, "on_error", false, false, false, FAILURE_VARIABLES, List.of(),
+            "On error", "optional: runs when an action breaks with an error; its texts can use the failure placeholders"));
          this.add(new Slot(TRIGGER_ACTIONS, Owner.TRIGGER, "actions", true, true, true, TRIGGER_VARIABLES, PROXY_TRIGGER_VARIABLES,
             "Actions", "what the trigger does"));
          this.add(new Slot(TRIGGER_ON_FAILURE, Owner.TRIGGER, "on_failure", false, true, false, withFailure(TRIGGER_VARIABLES), withFailure(PROXY_TRIGGER_VARIABLES),

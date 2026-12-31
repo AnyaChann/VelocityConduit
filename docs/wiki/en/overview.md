@@ -38,9 +38,12 @@ Commands to try in game. Only the player who types them sees anything:
 | `/train` | A countdown, then a train with the player's name on its cars |
 | `/liftoff` | Big numbers that count down, with pictures drawn by hand below them |
 | `/fortune` | A random number that decodes, and a cooldown |
+| `/chest` | A chest that opens after five turns, with one of three prizes drawn by chance |
 | `/network` | A menu to click, with subcommands and a ping that is measured live |
+| `/note` | A note of your own: several ways to type one command, and `/note clear` asks first |
+| `/online` | Who is online, in pages |
 
-`/celebrate` is switched off: it shows everyone the name of a winner, and needs the permission `velocityconduit.celebrate`.
+Two are switched off because they reach other players: `/callstaff` calls every staff member who is online, and `/celebrate` shows everyone the name of a winner and needs the permission `velocityconduit.celebrate`.
 
 The [triggers](trigger-events) are all switched off. Press **Show me** to see one, change what you like, and switch it on:
 
@@ -48,6 +51,7 @@ The [triggers](trigger-events) are all switched off. Press **Show me** to see on
 |---|---|
 | `welcome-show`, `welcome-tips` | An animated welcome for new players that goes on in a second trigger |
 | `next-stop` | A train with the name of the server a player comes to |
+| `rank-greeting` | A greeting of its own for staff, for VIPs and for everybody else |
 | `server-rescue` | Takes players to the lobby when their server stops |
 | `visit-counter`, `tenth-visit` | Counts the visits of each player and celebrates the tenth |
 | `friday-event` | Counts down for everyone every Friday evening |
@@ -86,6 +90,8 @@ Weditor follows your system's light or dark setting. The button beside your acco
 The reference covers every command type, action, trigger event, condition and placeholder. It is generated from the plugin you are running, so it always matches its version:
 
 - [How do I…?](how-do-i) — everyday jobs, each with the preset that does it.
+- [Commands in depth](commands) — arguments, several ways to type a command, subcommands, confirmations.
+- [Actions in depth](actions) — who gets an action, conditions, branches, repeats, commands on a server.
 - [Command types](command-types) — every command type and its fields.
 - [Action types](action-types) — every action, its fields and what it does.
 - [Trigger events](trigger-events) — every starting event, its scope and the values it fills.

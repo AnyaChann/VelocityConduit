@@ -16,7 +16,7 @@ public final class SoundAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      Usefuls.playSound(context.player(), this.sound, this.volume, this.pitch);
+      Usefuls.playSound(context.receiver(), this.sound, this.volume, this.pitch);
    }
 
    @Override

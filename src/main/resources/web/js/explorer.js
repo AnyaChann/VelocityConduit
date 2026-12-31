@@ -51,6 +51,8 @@ function explorerActionIcon(name) {
     // M23: icons for action buttons that had only text
     refresh: ["M21 12a9 9 0 1 1-2.64-6.36L21 8", "M21 3v5h-5"],
     play: ["M7 4.5v15l12-7.5z"],
+    filter: ["M3 5h18l-7 8v6l-4-2v-4z"],
+    steps: ["M9 6h12", "M9 12h12", "M9 18h12", "M4 6h.01", "M4 12h.01", "M4 18h.01"],
     motion: ["M9 7V5h12v2", "M15 5v14", "M3 12h7", "M5 16h5", "M3 8h2"],
     // M41: the simulated game screen and the animation creator
     pause: ["M8 5v14", "M16 5v14"],

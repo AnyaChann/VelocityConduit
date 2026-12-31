@@ -21,6 +21,7 @@ import java.util.Set;
 public final class AnimationAction implements VisibleAction, LastingAction {
    private final LineSettings line;
    private final Audience to;
+   private final Recipients chosen;
    private final String permission;
    private final Busy busy;
    private final boolean waits;
@@ -34,21 +35,28 @@ public final class AnimationAction implements VisibleAction, LastingAction {
     * @param where the place in the file, for the same animation after a reload
     */
    public AnimationAction(LineSettings line, Audience to, String permission, Busy busy, boolean waits, String where, List<CommandParameter> parameters) {
+      this(line, to, null, permission, busy, waits, where, parameters);
+   }
+
+   /** @param chosen who sees it when {@code to} is {@link Audience#CHOSEN}; null otherwise */
+   AnimationAction(LineSettings line, Audience to, Recipients chosen, String permission, Busy busy, boolean waits, String where, List<CommandParameter> parameters) {
       this.line = line;
       this.to = to;
+      this.chosen = chosen;
       this.permission = permission;
       this.busy = busy;
       this.waits = waits;
       this.where = where;
       this.parameters = parameters;
-      this.animation = new Animation(where, List.of(line), to, permission, busy);
+      this.animation = new Animation(where, List.of(line), to, chosen, permission, busy);
    }
 
    /** Finds the animations in a list that play together. */
    static void join(List<ActionSequence.Step> steps) {
       List<AnimationAction> group = new ArrayList<>();
       for (ActionSequence.Step step : steps) {
-         AnimationAction next = step.action() instanceof AnimationAction one ? one : null;
+         // one with a condition of its own (M43d) may not play at all: it plays alone
+         AnimationAction next = step.action() instanceof AnimationAction one && step.check() == null ? one : null;
          if (!group.isEmpty() && (next == null || !next.follows(group))) {
             together(group);
             group.clear();
@@ -64,7 +72,7 @@ public final class AnimationAction implements VisibleAction, LastingAction {
       AnimationAction before = group.get(group.size() - 1);
       Set<Place> taken = EnumSet.noneOf(Place.class);
       group.forEach(one -> taken.add(one.line.show()));
-      return !before.waits && before.to == this.to && before.busy == this.busy && Objects.equals(before.permission, this.permission) && !taken.contains(this.line.show());
+      return !before.waits && before.to == this.to && Objects.equals(before.chosen == null ? null : before.chosen.text(), this.chosen == null ? null : this.chosen.text()) && before.busy == this.busy && Objects.equals(before.permission, this.permission) && !taken.contains(this.line.show());
    }
 
    private static void together(List<AnimationAction> group) {
@@ -73,7 +81,7 @@ public final class AnimationAction implements VisibleAction, LastingAction {
       }
 
       AnimationAction last = group.get(group.size() - 1);
-      last.animation = new Animation(group.get(0).where, group.stream().map(one -> one.line).toList(), last.to, last.permission, last.busy);
+      last.animation = new Animation(group.get(0).where, group.stream().map(one -> one.line).toList(), last.to, last.chosen, last.permission, last.busy);
       group.subList(0, group.size() - 1).forEach(one -> one.animation = null);
    }
 

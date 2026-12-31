@@ -30,6 +30,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Welcome back](preset:welcome-back) types a line on the action bar each time they join. **Further:** set a **Cooldown** such as `12h` for those who come and go a lot.
 
+### Greet staff, VIPs and others differently
+
+[Greeting by rank](preset:rank-greeting) chooses one of three greetings by permission. **Further:** add branches of your own to **Choose**, with any [condition](conditions); see [One of several](actions#one-of-several).
+
 ### Wait until the player has logged in
 
 [Welcome after login](preset:after-login) is for servers with a login plugin: the message comes after the login, not on the login screen. **Further:** any of your triggers can start the same way; see [Integrations](integrations).
@@ -37,6 +41,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 ### Announce who joins and leaves
 
 [Join and leave messages](preset:join-leave) tells everyone. **Further:** a [permission](conditions#permission) condition keeps it to staff or VIPs.
+
+### Number every new player
+
+[Number every new player](preset:player-count) says "player number 1204" to everyone. **Further:** `%global:players_ever%` shows the number in any other text; see [Values for the whole network](actions#values-for-the-whole-network).
 
 ### Reward players who come back
 
@@ -64,6 +72,10 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Event countdown](preset:countdown) shows everyone a bar that runs out, and then the event in big letters. **Further:** add a [console command](action-types#console-command) at the end that opens it.
 
+### Count down the seconds in big numbers
+
+[Countdown in big numbers](preset:big-countdown) makes `/count 10` for staff. **Further:** put any action inside its **Repeat**; see [Again and again](actions#again-and-again).
+
 ### Warn before a restart
 
 [Restart warning](preset:restart) warns at a set time, counts down on a bar, and says when it happens. **Further:** pick the **Days**, and the **Time zone** if the machine's clock is not yours.
@@ -80,6 +92,16 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Rules with pages](preset:rules) is a short menu with a page for each part. **Further:** each page is a **subcommand**, so you can add as many as you like.
 
+## Giving something
+
+### Give an item on a server
+
+[Gift on a server](preset:server-gift) runs a command such as `give` in the console of one of your servers, once for each player. VelocityConduit has to be in that server's `plugins` folder too; see [Commands on a server](actions#commands-on-a-server). **Further:** a **Cooldown** of `1d` in place of `once` makes it a daily gift.
+
+### Draw a prize
+
+[Prize draw](preset:prize-draw) makes `/draw`: it spins, and then one of three outcomes comes, some more often than others. **Further:** add a [command on a server](action-types#server-command) to a branch to hand out the prize, and change its **weight**.
+
 ## Staff
 
 ### Talk among staff
@@ -94,9 +116,21 @@ Find what you want to do. Each answer names the [preset](editor#presets) that do
 
 [Tell staff about kicks](preset:kick-note) shows who a server kicked and why. [Punishment notice](preset:punishment) needs a supported punishment plugin; see [Integrations](integrations). **Further:** limit it to one server with the condition [server](conditions#server).
 
+### Let players call for help
+
+[Call the staff](preset:call-staff) makes `/helpme`: staff read the reason, hear a bell, and `logs/helpme.log` keeps it. **Further:** add a [link](action-types#message) staff can click to go to that server.
+
 ### Let players write to each other across servers
 
-[Private message](preset:private-message) works on any server of the network. **Further:** a **Cooldown** slows down spam.
+[Private message](preset:private-message) works on any server of the network, and `/r` answers the last one. **Further:** a **Cooldown** slows down spam.
+
+### Ask where a player is
+
+[Where is a player](preset:find-player) makes `/find`: it names the server somebody is on, and a click takes staff there. **Further:** a command of the type [list](command-types#list) shows everyone who is online.
+
+### Hide a command from players
+
+[Hide a command](preset:hide-command) keeps a command such as `/plugins` for your staff. Others do not see it in the suggestions and cannot run it. **Further:** give it a **Message** to say why.
 
 ### Run a console command when the proxy starts
 

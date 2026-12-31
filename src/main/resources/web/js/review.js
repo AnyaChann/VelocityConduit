@@ -542,8 +542,10 @@ function syncUnsavedInputMarker(input) {
 // The draft has what was typed, so it is saved, also where it is written another way by now: without the space that a phone's
 // keyboard adds at the end, or with a list's commas in order. What was typed on since it was sent stays marked.
 function noteStored(control, sent) {
-  if (!control || control.defaultValue === undefined || control.value !== sent) return;
-  control.defaultValue = sent;
+  if (!control || control.value !== sent) return;
+  if (control.tagName === "SELECT") setControlBaseline(control, sent);
+  else if (control.defaultValue !== undefined) control.defaultValue = sent;
+  else return;
   syncUnsavedInputMarker(control);
 }
 

@@ -94,6 +94,7 @@ public final class SqliteStateStore extends AbstractStateStore {
    private static final String SELECT = "SELECT id, first, last, name, runs, vars FROM players WHERE id = ?";
    private static final String SELECT_PAGE = "SELECT id, first, last, name, runs, vars FROM players WHERE id >= ? ORDER BY id LIMIT " + PAGE;
    private static final String SELECT_NAME = "SELECT id, last FROM players WHERE name = ?";
+   private static final String SELECT_NAMES = "SELECT name FROM players WHERE name >= ?1 AND name < ?2 ORDER BY name LIMIT ?3";
    private static final String DELETE = "DELETE FROM players WHERE id = ?";
    private static final String SELECT_NOTE = "SELECT text FROM notes WHERE name = ?";
    private static final String SELECT_NOTE_NAMES = "SELECT name FROM notes WHERE substr(name, 1, length(?1)) = ?1 ORDER BY name";
@@ -639,6 +640,41 @@ public final class SqliteStateStore extends AbstractStateStore {
    @Override
    public int seenCount() {
       return this.known.get();
+   }
+
+   @Override
+   public List<String> namesFrom(String start, int most) {
+      if (start == null || start.isEmpty()) {
+         return List.of();
+      }
+
+      java.util.TreeSet<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+      this.players.values().forEach(kept -> {
+         String name = kept.state == null ? null : kept.state.name();
+         if (name != null && name.regionMatches(true, 0, start, 0, start.length())) {
+            names.add(name);
+         }
+      });
+      try {
+         this.use(() -> {
+            PreparedStatement select = this.prepared(SELECT_NAMES);
+            select.setString(1, start);
+            select.setString(2, start + Character.MAX_VALUE);
+            select.setInt(3, most);
+            try (ResultSet result = select.executeQuery()) {
+               while (result.next()) {
+                  names.add(result.getString(1));
+               }
+            }
+
+            return names;
+         });
+         this.readable = true;
+      } catch (SQLException e) {
+         this.unreadable(e);
+      }
+
+      return names.stream().limit(most).toList();
    }
 
    @Override

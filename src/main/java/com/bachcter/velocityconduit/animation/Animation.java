@@ -10,7 +10,9 @@ import java.util.stream.Collectors;
 public final class Animation {
    /** Who sees it: the player it runs for, everybody on that player's server, or everybody. */
    public enum Audience {
-      PLAYER, SERVER, EVERYONE
+      PLAYER, SERVER, EVERYONE,
+      /** M43d: those who are named: a server, a permission, a player ({@link Animation#chosen}). */
+      CHOSEN
    }
 
    /** What happens for a player who is being shown another animation or a title at the same place. */
@@ -31,6 +33,7 @@ public final class Animation {
    private final String id;
    private final List<LineSettings> lines;
    private final Audience to;
+   private final com.bachcter.velocityconduit.actions.Recipients chosen;
    private final String permission;
    private final Busy busy;
    private final int places;
@@ -42,6 +45,12 @@ public final class Animation {
     * @param permission only players who have it see the animation; null for everyone in {@code to}
     */
    public Animation(String id, List<LineSettings> lines, Audience to, String permission, Busy busy) {
+      this(id, lines, to, null, permission, busy);
+   }
+
+   /** @param chosen who sees it when {@code to} is {@link Audience#CHOSEN}; null otherwise */
+   public Animation(String id, List<LineSettings> lines, Audience to, com.bachcter.velocityconduit.actions.Recipients chosen, String permission, Busy busy) {
+      this.chosen = chosen;
       this.id = id;
       this.lines = List.copyOf(lines);
       this.to = to;
@@ -70,6 +79,11 @@ public final class Animation {
 
    public Audience to() {
       return this.to;
+   }
+
+   /** Who sees it when {@link #to} says {@link Audience#CHOSEN}; null otherwise. */
+   public com.bachcter.velocityconduit.actions.Recipients chosen() {
+      return this.chosen;
    }
 
    public String permission() {

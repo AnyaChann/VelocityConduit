@@ -1,0 +1,18 @@
+# VelocityConduit on a server behind the proxy: the same jar in that server's plugins folder runs what the proxy sends
+# with server_command. On the proxy this file is not read.
+name: VelocityConduit
+version: "1"
+main: com.bachcter.velocityconduit.backend.ServerPlugin
+description: Runs the console commands that VelocityConduit on the proxy sends with server_command.
+author: BachTo
+api-version: "1.17"
+folia-supported: true
+commands:
+  vcserver:
+    description: Tells whether the proxy can send commands here, and pairs this server with it.
+    permission: velocityconduit.server
+    usage: /vcserver [key | reload]
+permissions:
+  velocityconduit.server:
+    description: Using /vcserver.
+    default: op

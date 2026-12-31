@@ -101,6 +101,31 @@ triggers:
       stay: 4s
     enabled: false
   
+  # One greeting for each rank: 'choose' runs the first branch whose conditions ('if') hold, and 'else' when none does.
+  rank-greeting:
+    on: join
+    actions:
+    - type: choose
+      branches:
+      - if:
+        - permission: network.staff
+        actions:
+        - type: message
+          message: <aqua>Have a good shift, %player_name%.
+      - if:
+        - permission: network.vip
+        actions:
+        - type: animation
+          show: title
+          text: <gold><bold>Welcome back, %player_name%</bold>
+          in: unfold
+          while: shine
+          stay: 3s
+      else:
+      - type: message
+        message: <gray>Hello, %player_name%.
+    enabled: false
+  
   # Every Friday at 19:55 a bar counts down for everyone, and at 20:00 the event begins in big letters. The time is that
   # of the machine the proxy runs on; for another clock add for example 'timezone: Europe/Paris'.
   friday-event:

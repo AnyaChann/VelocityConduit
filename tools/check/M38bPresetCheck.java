@@ -272,6 +272,9 @@ public class M38bPresetCheck {
       check(filled.size() == 1 && filled.get(0).name().equals("goodbye"), "one definition gets the chosen name");
       check(body.get("on").equals("disconnect") && Integer.valueOf(3).equals(body.get("max_times")), "a number answer that stands alone is a number, not text: " + body);
       check(body.toString().contains("Bye (goodbye) %player_name%") && body.toString().contains("visits = 3"), "answers and the name go into texts; %placeholders% are left for later");
+      Map<String, Object> deep = read("preset:\n  format: 1\n  name: Deep\ncommands:\n  island:\n    command: /island\n    subcommands:\n      home:\n        command: /island home\n        subcommands:\n"
+         + "          set: {command: \"/island home set [name:word]\", type: message_self, message: a}\n          go: {type: message_self, message: b}\n").fill(Map.of(), "isle").get(0).body();
+      check(deep.toString().contains("command=/isle,") && deep.toString().contains("command=/home,") && deep.toString().contains("command=/set [name:word],") && !deep.toString().contains("island"), "subcommands written with the whole line keep their own word, at every level: " + deep);
    }
 
    private static void refused() {
@@ -391,7 +394,7 @@ public class M38bPresetCheck {
    private static void bundled() throws Exception {
       Env env = new Env(null, null);
       List<PresetService.Preset> english = env.presets.list("en");
-      check(english.size() == 28 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 28 presets");
+      check(english.size() == 36 && english.stream().noneMatch(PresetService.Preset::own), "the plugin brings 36 presets");
       for (String language : List.of("en", "vi")) {
          for (PresetService.Preset preset : env.presets.list(language)) {
             PresetService.Result result = env.presets.preview(ADMIN, use(preset, preset.base(), Map.of()));
@@ -409,7 +412,7 @@ public class M38bPresetCheck {
       for (PresetService.Preset preset : english) if (preset.name().equals(vietnamese.get(preset.id()).name())) same++;
       check(same == 0, "each has a Vietnamese name");
       check(vietnamese.get("journey").file().parts().toString().contains("Chào mừng tới ${network}") && vietnamese.get("first-join").file().input("message").fallback().startsWith("Chúc"), "the texts that players read are translated too");
-      check(english.stream().filter(PresetService.Preset::privileged).map(PresetService.Preset::id).toList().equals(List.of("journey", "visit-reward", "started")), "the ones that use the console are marked");
+      check(english.stream().filter(PresetService.Preset::privileged).map(PresetService.Preset::id).toList().equals(List.of("server-gift", "journey", "visit-reward", "started")), "the ones that use the console are marked");
       PresetService.Preset rank = env.presets.find("rank-up", false, "en");
       check(rank.needs().size() == 1 && rank.needs().get(0).id().equals("luckperms") && !rank.needs().get(0).present(), "a preset for a plugin that is not here is listed and says so");
       Set<String> known = Set.of("luckperms", "bedrock", "maintenance", "libertybans", "nuvotifier");

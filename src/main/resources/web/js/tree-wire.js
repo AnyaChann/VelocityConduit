@@ -1,0 +1,147 @@
+"use strict";
+
+// The line goes on from the tabs through the parts of a definition, from ring to ring. Where a list of actions is open it bends in at
+// 45° and runs through their numbers, which are rings on it too, to the one with the plus, and back. A branch (another way to type a
+// command, a subcommand, what follows a failure, one of the lists inside an action) leaves the line and hangs beside it, and what it does stands there with an icon. It is
+// lit as far as something is set. Measured from the page, so it follows folding, long titles and an action being edited.
+function drawStageWire(rail, moving) {
+  var sheet = rail.wire;
+  if (!sheet) { sheet = rail.wire = lineSheet(rail, "wire-stages"); watchWire(rail, function () { drawStageWire(rail); }); }
+  if (!rail.offsetHeight) return;
+  placeWire(sheet);
+  var x = wireLane(sheet, rail), away = wireLen(13), round = wireRing(24), cut = wirePx.cut, lines = [], lastSet = -1;
+  function middle(node) { var own = wireBox(node); return wireOn((own.top + own.bottom) / 2 - sheet.y); }
+  function shown(nodes) { return Array.prototype.filter.call(nodes, function (node) { return node.offsetHeight; }); }
+  function own(node, name) { // what stands right in it, when it is seen
+    for (var one = node && node.firstElementChild; one; one = one.nextElementSibling) if (one.classList.contains(name) && one.offsetHeight) return one;
+    return null;
+  }
+
+  // What is drawn in one stroke: at is how far the line has come where this one begins, lit how many places of it are lit
+  function stroke(at) {
+    var one = { at: at, way: [], lit: 0, long: 0, rings: [] };
+    one.go = function (x, y, lit) {
+      var end = one.way[one.way.length - 1];
+      if (!end || end[0] !== x || end[1] !== y) { if (end) one.long += wireLong([end, [x, y]]); one.way.push([x, y]); }
+      if (lit) one.lit = one.way.length;
+    };
+    one.ring = function (kind, x, y, size, right) { one.rings.push({ x: x, y: y, size: size, right: right, class: kind, at: one.at + one.long }); };
+    lines.push(one);
+    return one;
+  }
+  // One that leaves it at 45° and goes on to the side
+  function leave(one, x, y, to, on, lit) {
+    one.go(x, y - cut, on);
+    var side = stroke(one.at + one.long);
+    side.go(x, y - cut, lit); side.go(x + cut, y, lit); side.go(to, y, lit);
+    return side;
+  }
+
+  // Down through the numbers of a list to the plus after them (add: what holds that). on: what stands in it is lit; after: so is what
+  // comes after it. An open search or form is a stop that is lit, too
+  function follow(one, rows, add, x, on, after) {
+    rows.forEach(function (row) {
+      var number = row.querySelector(":scope > .card-head > .step"), y = middle(number), search = searchIn(row);
+      one.go(x, y, on);
+      one.ring(on ? "is-end" : "is-plain", x, y, round, wireBox(number).right - sheet.x);
+      if (search) under(one, search, x);
+      if (own(row, "ways")) fork(one, own(row, "ways"), x, on);
+    });
+    var plus = add && plusOf(add), y = plus && middle(plus), search = searchIn(add), lit = after || !!search || !!own(add, "act-form");
+    if (!plus) return null;
+    one.go(x, y, lit);
+    one.ring(lit ? "is-end" : "is-plain", x, y, round);
+    if (search) under(one, search, x);
+    return y;
+  }
+  function plusOf(add) { return add.querySelector(":scope > .act-plus > .btn-icon") || add; }
+  function searchIn(node) { return own(node, "pick"); }
+  // The line under what is typed in a search leaves it, to a small ring below the cross that closes it
+  function under(one, search, x) {
+    var head = wireBox(search.firstElementChild), cross = wireBox(search.querySelector(".pick-close")), low = wireOn(head.bottom - sheet.y - wirePx.half), end = wireOn((cross.left + cross.right) / 2 - sheet.x), from = one.way[one.way.length - 1], side = stroke(one.at + one.long);
+    side.go(from[0], from[1], true); side.go(x, low - cut, true); side.go(x + cut, low, true); side.go(end, low, true);
+    side.ring("is-end", end, low, wireRing(10));
+  }
+  // The line goes straight on, and each branch leaves it: to the ring at its head, down along what it does and what hangs below that, and
+  // to the plus where the next one goes
+  function fork(one, holder, x, on) {
+    shown(holder.children).forEach(function (child) {
+      if (child.classList.contains("way")) { branch(one, child, x, on); return; }
+      var plus = child.querySelector(":scope > .way-add > .btn-icon");
+      if (!plus) return;
+      var size = wireRing(18), at = wireBox(plus).left - sheet.x + round / 2, y = middle(plus);
+      leave(one, x, y, at - (size - wirePx.thick) / 2, false, false);
+      one.ring("is-plain", at, y, size);
+    });
+  }
+  function branch(one, way, x, on) {
+    var dot = way.querySelector(":scope > .way-head > .way-dot"), y = middle(dot), inner = wireBox(dot).left - sheet.x + round / 2, side = leave(one, x, y, inner, on, on), body = own(way, "way-body"), add = own(body, "act-add"), ways = own(body, "ways");
+    side.ring(on ? "is-end" : "is-plain", inner, y, wireRing(10));
+    var rows = rowsOf(own(body, "blocks")), last = rows.length ? middle(rows[rows.length - 1].querySelector(":scope > .card-head")) : 0;
+    rows.forEach(function (row) { // on its line are only a search that stands open in it, and the branches of an action
+      if (searchIn(row)) under(side, searchIn(row), inner);
+      if (own(row, "ways")) fork(side, own(row, "ways"), inner, on);
+    });
+    if (last > side.way[side.way.length - 1][1]) side.go(inner, last, on);
+    if (add && searchIn(add)) under(side, searchIn(add), inner);
+    else if (add) {
+      var form = own(add, "act-form"), next = form ? form.querySelector(":scope > .act-head > .block-icon") : plusOf(add), box = wireBox(next), lit = on && !!form;
+      leave(side, inner, middle(next), wireOn((box.left + box.right) / 2 - sheet.x - wireLen(form ? 13 : 11)), lit, lit);
+    }
+    if (ways) fork(side, ways, inner, on);
+  }
+  function rowsOf(list) { return list ? shown(list.children).filter(function (row) { return row.querySelector(":scope > .card-head > .step"); }) : []; }
+
+  var into = wireInto(sheet, x), main = stroke(0), low = -Infinity;
+  into.forEach(function (one) { main.go(one[0], one[1]); });
+  if (into.length) main.ring("is-end", x, into[1][1], nodeStop(x, 0).size);
+  var stages = shown(rail.children).filter(function (node) { return node.classList.contains("stage"); });
+  stages.forEach(function (stage, at) { if (stage.classList.contains("is-set") || stage.classList.contains("is-warn")) lastSet = at; });
+  stages.forEach(function (stage, at) {
+    var y = middle(stage.querySelector(".stage-kicker")), set = stage.classList.contains("is-set"), wrong = stage.classList.contains("is-warn"), on = at <= lastSet, after = at < lastSet;
+    main.go(x, y, on);
+    main.ring(wrong ? "is-warn" : set ? "is-end" : "is-plain", x, y, wireRing(set || wrong ? 12 : 10));
+    // the console steps of a command come before the other ways to type it
+    var steps = shown(stage.querySelectorAll("#nested-steps > .block-editor"))[0], tree = shown(stage.querySelectorAll(":is(#action-editor, #nested-subcommands) > .act-tree"))[0], ways = own(tree, "ways");
+    if (steps) list(rowsOf(own(steps, "blocks")), shown(steps.querySelectorAll(".add-fold :is(.add-fold-summary > .btn-icon, .add-form > .form-title)"))[0], ways);
+    if (tree) list(rowsOf(own(tree, "blocks")), own(tree, "act-add"), ways);
+    if (ways) fork(main, ways, x, on);
+
+    function list(rows, plus, more) {
+      if (!rows.length && !plus) return;
+      var first = rows.length ? rows[0].querySelector(":scope > .card-head > .step") : plusOf(plus), inner = wireBox(first).left - sheet.x + round / 2, bend = inner - x, down = Math.max(y, middle(first) - away - bend), goes = after || !!more && on;
+      main.go(x, down, on); main.go(inner, down + bend, on);
+      var last = follow(main, rows, plus, inner, on, goes);
+      if (last === null) last = main.way[main.way.length - 1][1];
+      if (at < stages.length - 1 || more) { main.go(inner, last + away, goes); main.go(x, last + away + bend, goes); }
+    }
+  });
+  lines.forEach(function (one) { for (var i = 0; i < one.lit; i++) low = Math.max(low, one.way[i][1]); });
+  sheet.way = main.way; sheet.last = low;
+  shadeDoes();
+  lightTree(sheet, lines, moving);
+}
+
+// As lightDoes (shell-wire.js), for a line with branches: each comes out as the light gets to where it leaves the one before
+function lightTree(sheet, lines, moving) {
+  var page = pageWire(), waits = page.waits, low = window.innerHeight * wirePx.scale - sheet.y, whole = 0, seen = 0, long = 0, rings = [];
+  lines.forEach(function (one) {
+    one.on = one.way.slice(0, one.lit); one.off = one.way.slice(Math.max(0, one.lit - 1)); one.goes = one.lit > 1 ? wireLong(one.on) : 0;
+    whole = Math.max(whole, one.goes ? one.at + one.goes : 0);
+    if (one.way[0] && one.way[0][1] < low) seen = Math.max(seen, one.at + Math.min(one.goes, wireSeen(sheet, one.on.length > 1 ? one.on : one.way)));
+    rings = rings.concat(one.rings);
+  });
+  function paint(now) {
+    var plain = [], lit = [], head = [];
+    long = now;
+    lines.forEach(function (one) {
+      var gone = now === whole ? one.goes : Math.min(one.goes, now - one.at), two = gone >= one.goes ? [one.on, one.off] : gone > 0 ? wireCut(one.way, gone) : [[], one.way];
+      var parts = lineParts(page, two[0], page.far + one.at);
+      plain = plain.concat(parts.plain, two[1].length > 1 ? [two[1]] : []); lit = lit.concat(parts.lit); head = head.concat(parts.head);
+    });
+    paintWire(sheet, { plain: plain.map(wireWay).join(""), lit: lit, head: head },
+      rings.map(function (one) { return one.at - one.size / 2 <= now && lineLit(page, page.far + one.at) ? one : { x: one.x, y: one.y, size: one.size, right: one.right, class: "is-plain" }; }));
+  }
+  page.does = function () { paint(long); }; page.whole = page.far + Math.min(whole, seen);
+  runWire(sheet, waits ? 0 : whole, 0, waits ? false : moving, paint, seen);
+}

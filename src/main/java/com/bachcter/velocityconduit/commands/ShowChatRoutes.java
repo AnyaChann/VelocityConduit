@@ -22,7 +22,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
  * M40b: {@code editor play <command|trigger> <name>}: <i>Show me</i> without Weditor. A player sees it themselves and may
- * name a subcommand; the console names the player who sees it, then the subcommand.
+ * name a subcommand, also one below another ({@code home set}); the console names the player who sees it, then the subcommand.
  */
 final class ShowChatRoutes {
    private final EditorCommand owner;
@@ -74,7 +74,7 @@ final class ShowChatRoutes {
       EditorActor actor = this.owner.actor(source);
       ShowPlan plan;
       try {
-         plan = this.owner.browser.showing(actor, kind, name, self ? more.trim() : words.length > 1 ? words[1] : "").plan();
+         plan = this.owner.browser.showing(actor, kind, name, part(self ? more : words.length > 1 ? words[1] : "")).plan();
       } catch (ShowPlan.NotShown error) {
          return this.owner.error(source, Messages.render(source, error.text()));
       } catch (EditorBrowser.EditorOperationException | EditorService.EditorPermissionException error) {
@@ -107,6 +107,11 @@ final class ShowChatRoutes {
       }
       showMe.start(viewer.get(), plan);
       return 1;
+   }
+
+   /** M43c: "home set" is the subcommand set of home. */
+   private static String part(String words) {
+      return String.join("/", words.trim().split("\\s+"));
    }
 
    private String typeWords(CommandSource source, String type) {

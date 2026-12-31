@@ -205,7 +205,10 @@ public final class M40TextCheck {
       for (String type : set.commands().ids()) {
          for (FieldSpec field : CommandSchema.form(set.commands(), type).fields()) if (field.formatted()) found.add(type + "." + field.key());
       }
-      check(found.equals(new TreeSet<>(Set.of("broadcast.message", "message_self.message", "message_other_player.message", "server.message"))), "the messages of commands, and nothing else of theirs " + found);
+      Set<String> texts = new TreeSet<>(Set.of("broadcast.message", "message_self.message", "message_other_player.message", "message_other_player.sent", "server.message", "list.line", "list.header", "list.empty",
+         "find.message", "find.offline", "reply.message", "reply.sent", "reply.nobody", "toggle.message_on", "toggle.message_off", "block.message"));
+      set.commands().ids().forEach(type -> texts.addAll(List.of(type + ".refused", type + ".missing"))); // M43c: any command says these
+      check(found.equals(texts), "the messages of commands, and nothing else of theirs " + found);
       List<String> apart = new ArrayList<>();
       for (ActionTypeRegistry.Scope scope : ActionTypeRegistry.Scope.values()) {
          for (String type : set.actions().types(scope)) {

@@ -64,12 +64,16 @@ function stageIsOpen(key, fallback) {
   return saved === undefined ? fallback : !!saved;
 }
 
-function stageSetOpen(root, open) {
-  if (!root) return;
+function stageShow(root, open) {
   var parts = stageParts(root);
   root.classList.toggle("is-collapsed", !open);
   if (parts.body) parts.body.hidden = !open;
   if (parts.head) parts.head.setAttribute("aria-expanded", String(!!open));
+}
+// The same as somebody's choice: it is remembered.
+function stageSetOpen(root, open) {
+  if (!root) return;
+  stageShow(root, open);
   state.openFolds = state.openFolds || Object.create(null);
   state.openFolds["stage-" + root.getAttribute("data-stage")] = !!open;
 }
@@ -94,7 +98,7 @@ function stageEl(key, options) {
     head.removeAttribute("aria-controls");
     if (options.jump) head.addEventListener("click", function () { flowJump(options.jump); });
   } else {
-    stageSetOpen(root, stageIsOpen(key, options.open !== false));
+    stageShow(root, stageIsOpen(key, options.open !== false));
     head.addEventListener("click", function () { stageSetOpen(root, body.hidden); });
   }
   return { root: root, body: body, head: head };
@@ -126,8 +130,8 @@ function flowActionChips(items, slotKey) {
     var index = typeof item.index === "number" ? item.index : i;
     var chip = el("button", { type: "button", class: "flow-chip effect-" + cls(item.effect || "other"), "data-action-type": item.type, title: actionHover(item) }, [
       el("span", { class: "flow-chip-n", "aria-hidden": "true", text: String(index + 1) }),
-      el("span", { class: "flow-chip-icon", "aria-hidden": "true" }),
-      el("span", { class: "flow-chip-text", text: flowShort((item.type === "animation" ? animText(item.fields) : item.line) || actionTypeWords(item.type), 26) })
+      el("span", { class: "flow-chip-icon is-drawn", "aria-hidden": "true" }, [actIcon(actTypeIcon(item.type))]),
+      el("span", { class: "flow-chip-text", text: flowShort((item.type === "animation" ? animText(item.fields) : (item.parts || []).length ? "" : item.line) || actionTypeWords(item.type), 26) })
     ]);
     chip.addEventListener("click", function () { flowJump("#action-block-" + (index + 1), slotKey); });
     list.appendChild(el("li", {}, [chip]));
@@ -152,8 +156,14 @@ function flowRunStep(d, slots) {
   var store = flowStore();
   var primary = slots[0] || { key: "actions", label: t("ui.flowRunStep.actions") };
   var items = store.actions[primary.key];
-  var step = {};
-  if (!items) {
+  var step = {}, ways = state.kind === "commands" ? waysCount() : 0;
+  if (ways > 1) {
+    step.title = tn("ui.way.title", ways);
+    step.state = "set";
+  } else if (items && !items.length && state.kind === "commands" && store.subs && store.subs.length) { // typed alone it says how it is used
+    step.title = t("ui.way.onlySubs");
+    step.state = "unset";
+  } else if (!items) {
     step.title = t("ui.flowRunStep.loadingActions");
   } else if (!items.length) {
     step.title = t("ui.flowRunStep.noActionsYet");
@@ -335,7 +345,7 @@ function flowCommandStages(d) {
       step.state = "set";
     }
     out.run = step;
-  }
+  } else out.run = { title: tn("ui.way.title", waysCount()), state: "set" };
 
   if (d.canEditHere) {
     var subs = store.subs;

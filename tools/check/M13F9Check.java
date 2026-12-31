@@ -75,7 +75,7 @@ public class M13F9Check {
       check(custom.withCapability(CommandTypeRegistry.Capability.ACTION_LIST).equals(List.of("sequence", "macro")) && commands.find("macro") == null,
          "a synthetic type can own an action list, in its own set only");
 
-      EditorBrowser.CommandForm form = new EditorBrowser.CommandForm(null, "sequence", commands.ids(), List.of(), List.of(), List.of(), List.of(), true, List.of("action_list"));
+      EditorBrowser.CommandForm form = new EditorBrowser.CommandForm(null, "sequence", commands.ids(), List.of(), List.of(), List.of(), List.of(), true, List.of("action_list"), null, Map.of(), List.of());
       check(WebViews.commandForm(form).get("capabilities").equals(List.of("action_list")), "the web form carries the capabilities of the command's type");
    }
 
@@ -169,6 +169,8 @@ public class M13F9Check {
    private static void pageDrift() throws Exception {
       // M22: the packaged page script, every web/js file in load order
       String page = WebSources.appFromClasspath();
+      // A table of what the built-in ones look like, or which are offered first, is no vocabulary: one that is not in it has a
+      // look of its own as well. Such a line says so.
       String[] lines = page.split("\n", -1);
       Map<String, List<String>> groups = new LinkedHashMap<>();
       groups.put("command types", new ArrayList<>(REGISTRIES.commands().ids()));
@@ -184,6 +186,10 @@ public class M13F9Check {
                if (Pattern.compile("[\"']" + Pattern.quote(id) + "[\"']").matcher(lines[index]).find()) {
                   hits++;
                }
+            }
+
+            if (lines[index].contains("// ids: looks only")) {
+               continue;
             }
 
             // Three ids of one vocabulary on a line is a list; two inside an array literal is one too.

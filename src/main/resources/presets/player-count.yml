@@ -1,0 +1,20 @@
+preset:
+  format: 1
+  name: Number every new player
+  description: Counts everyone who joins for the first time, and tells the network which number they are.
+  inputs:
+    message:
+      type: text
+      label: Message
+      default: "<yellow>Welcome %player_name%, player number %global:players_ever%!"
+
+triggers:
+  new-player:
+    on: first_join
+    actions:
+      - type: set_global
+        name: players_ever
+        op: add
+        value: 1
+      - type: broadcast
+        message: ${message}

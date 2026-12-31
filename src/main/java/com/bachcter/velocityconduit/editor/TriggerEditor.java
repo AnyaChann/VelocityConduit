@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.bachcter.velocityconduit.util.DurationParser;
 import java.time.Duration;
@@ -226,6 +227,7 @@ public final class TriggerEditor {
             yield this.setMaxTimes(number.intValue());
          }
          case "cooldown" -> this.setCooldown(requireString(value, key));
+         case OneAtATime.FIELD -> this.setWhileRunning(requireString(value, key));
          case "every" -> this.setEvery(requireString(value, key));
          case "start" -> this.setStart(requireString(value, key));
          case "at" -> this.setScheduleTimes(stringValues(value, key));
@@ -353,6 +355,18 @@ public final class TriggerEditor {
 
       this.requireField(TriggerSchema.Field.MAX_TIMES);
       return this.apply(EditOp.set(this.route("max_times"), max));
+   }
+
+   /** M43b: what happens when it starts again before it is over. */
+   public EditorBrowser.Operation setWhileRunning(String mode) {
+      OneAtATime.Mode chosen = mode == null ? null : OneAtATime.Mode.of(mode.trim());
+      if (chosen == null) {
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.whileRunning", "raw", mode,
+            "hint", com.bachcter.velocityconduit.i18n.Hint.of(mode, OneAtATime.Mode.ids(), "diag.hint.label.values")));
+      }
+
+      this.requireField(TriggerSchema.Field.WHILE_RUNNING);
+      return this.apply(EditOp.set(this.route(OneAtATime.FIELD), chosen.id));
    }
 
    public EditorBrowser.Operation setCooldown(String duration) {
@@ -602,12 +616,12 @@ public final class TriggerEditor {
          throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.requiredActiveTriggerTypeCannot", "key", key));
       }
 
-      TriggerSchema.Field spec = this.fieldOf(key);
+      TriggerSchema.Field spec = TriggerSchema.Field.of(key);
       if (spec == null) {
          throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.unknownTriggerField", "key", key));
       }
 
-      return this.apply(EditOp.remove(this.route(key)));
+      return this.apply(EditOp.remove(this.route(spec.key)));
    }
 
    // ---- internals ----
@@ -680,7 +694,7 @@ public final class TriggerEditor {
    private void requireField(TriggerSchema.Field field) {
       TriggerSchema.Rule rule = this.schema.rule(field, this.events(), this.scope());
       if (!rule.shown()) {
-         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.doesApplyHere", "field", this.fieldName(field), "note", rule.note()));
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.triggerEditor.doesApplyHere", "field", field.key, "note", rule.note()));
       }
    }
 
@@ -722,18 +736,6 @@ public final class TriggerEditor {
       return out;
    }
 
-   private TriggerSchema.Field fieldOf(String field) {
-      try {
-         return TriggerSchema.Field.valueOf(field.trim().toUpperCase(Locale.ROOT));
-      } catch (IllegalArgumentException e) {
-         return null;
-      }
-   }
-
-   private String fieldName(TriggerSchema.Field field) {
-      return field.name().toLowerCase(Locale.ROOT);
-   }
-
    /** The chat-facing snapshot of the trigger editor's form: current values plus which fields apply. */
    public Form form() {
       Set<String> events = this.events();
@@ -750,7 +752,7 @@ public final class TriggerEditor {
 
       Map<String, String> values = new LinkedHashMap<>();
       for (TriggerSchema.Field field : TriggerSchema.Field.values()) {
-         String key = fieldName(field);
+         String key = field.key;
          if (key.equals("on_failure") || key.equals("on_error")) {
             continue;
          }

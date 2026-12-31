@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.14.0 — Commands that decide (Release, 2027-01-01)
+
+M43, the first part. A command or a trigger can now choose, repeat, wait, and act for others, and it can run a command on one
+of your servers. Every file of 1.13 works as before, word for word. Still an open beta.
+
+**Actions inside actions**
+- `choose` runs the first branch whose conditions hold, `random` draws one, `repeat` does a list again and again, `for_each`
+  runs one for each player who matches, `wait_for` waits until something is true, and `stop` ends the list.
+- Every action can have `if`, conditions for it alone, and `to`: a server, everyone, those with a permission, or one player.
+- A `repeat` without a number goes on for good, and stops when its player leaves or you switch it off.
+- In Weditor each branch hangs from the line, and **Add action** is a search.
+
+**A command on one of your servers**
+- `server_command` runs a line in the console of a server you name: real items, money, teleports. Put the same jar into that
+  server's `plugins` folder; there is no port and no password to set. Works on Paper, Folia and Spigot, from Velocity 3.4.0 on.
+
+**Commands**
+- One command, several ways to type it (`usages`), and subcommands inside subcommands.
+- Arguments that are a number, a time, a server, a choice, yes or no, or a player who may be offline. The game suggests the
+  values and marks a wrong one.
+- `conditions`, `once`, `confirm`, `warmup` and `on_failure` for commands too.
+- New kinds: `list` (who is online), `find`, `reply`, `toggle`, and `block`, which hides a command from players.
+
+**More actions**
+- `set_global` keeps a value for the whole network, `log` writes to a file, and there are `server_links`, `suggestions`,
+  `set_cookie`, `plugin_message`, `add_server`, `remove_server`, `clear_chat`, `clear_bossbar` and `stop_sound`.
+
+**Under load**
+- With a thousand triggers and a thousand players the look for conditions takes a quarter of the time it took, and intervals
+  next to none. Work for many players is spread out, so nobody waits.
+- `while-running` says what happens when something starts again before it is over.
+- `/velocityconduit load`, and *Load in the last hour* on the Overview, say which command or trigger is busiest.
+
+**Also**
+- Eight new presets, among them *Greeting by rank*, *Call the staff* and *Prize draw*, and new default examples for new servers.
+- Two new Wiki pages: *Commands in depth* and *Actions in depth*.
+
 ## 1.13.2 — A button that stays where it is (Release, 2026-12-30)
 
 Two repairs in Weditor. Nothing to change in your files. Still an open beta.

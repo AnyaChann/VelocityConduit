@@ -10,6 +10,8 @@
 //   /__mock/overview/server/<server>  a server is added to the proxy
 //   /__mock/overview/load             the definitions are loaded again, as after somebody's change
 //   /__mock/overview/clear            somebody empties the run history
+//   /__mock/overview/work/<name>      a command or trigger ran and was 5 ms of work; a new one is a row more
+//   /__mock/overview/slow/<count>     so many tasks stand in line behind slow ones
 
 var MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 var UNITS = { s: 1000, m: MINUTE, h: HOUR, d: DAY };
@@ -22,8 +24,14 @@ var BUSY = [["lobby-hello", 3861, 0, 4], ["afk-warning", 655, 0, 31], ["vote-rew
 var BUSY_CLOCK = { "evening-quiz": { at: ["20:00"] }, "daily-restart-warning": { at: ["04:55"], timezone: "Asia/Ho_Chi_Minh" }, "new-york-morning": { at: ["09:00"], timezone: "America/New_York" },
   "weekend-double-coins": { at: ["10:00", "18:30"] }, news: { every: "30m" }, "vote-reminder": { every: "1h 30m" }, "tab-list-tip": { every: "45s" } };
 
+// M43b: what the plugin was busy with: kind, name, runs, microseconds of work, the longest, waiting, slowed down
+var WORK = [["triggers", "on-join", 128, 41200, 2100, 3, 0], ["commands", "welcome", 212, 18400, 900, 0, 0], ["triggers", "after-welcome", 128, 9700, 310, 0, 0], ["triggers", "deleted-since", 12, 800, 90, 0, 0]];
+var BUSY_WORK = [["triggers", "lobby-hello", 3861, 1920000, 14200, 212, 0], ["commands", "welcome", 5210, 803000, 6100, 0, 0], ["triggers", "news", 9920, 512000, 900, 0, 0], ["triggers", "rank-up", 1210, 208000, 640, 1, 1180],
+  ["triggers", "vote-reward", 412, 96000, 8800, 36, 0], ["commands", "welcome_back", 377, 21000, 400, 0, 0], ["triggers", "afk-warning", 655, 18000, 260, 0, 0]];
+
 module.exports = function (mock) {
-  var started = mock.started, since = started, loads = 1, added = {}, extraServers = [];
+  var started = mock.started, since = started, loads = 1, added = {}, extraServers = [], behind = 0;
+  var work = (mock.fresh ? [] : mock.busy ? BUSY_WORK : WORK).map(function (row) { return row.slice(); });
   var runs = Object.create(null), ticked = Object.create(null);
 
   // a busy network has about a hundred triggers, so that a name on the page leads somewhere
@@ -76,6 +84,17 @@ module.exports = function (mock) {
     return out.sort(function (a, b) { return (a.at || Infinity) - (b.at || Infinity) || a.every - b.every; });
   }
 
+  function load(now) {
+    var rows = work.slice().sort(function (a, b) { return b[3] - a[3]; }), look = work.length ? { runs: 0, busy: mock.busy ? 402000 : 3100, longest: mock.busy ? 3900 : 120 } : null;
+    var rest = mock.busy ? { count: 31, runs: 804, busy: 9100, longest: 210 } : { count: 0, runs: 0, busy: 0, longest: 0 };
+    return {
+      covered: mock.fresh ? now - started + 1000 : mock.busy ? 3480000 : 47 * MINUTE, busy: rows.reduce(function (sum, row) { return sum + row[3]; }, rest.busy + (look ? look.busy : 0)),
+      waiting: rows.reduce(function (sum, row) { return sum + row[5]; }, 0), behind: behind, slow: behind ? 9 : 0,
+      rows: rows.map(function (row) { return { runs: row[2], busy: row[3], longest: row[4], kind: row[0], name: row[1], open: mock.store[row[0]][row[1]] ? row[1] : null, waiting: row[5], slowed: row[6] }; }),
+      rest: rest, look: look
+    };
+  }
+
   function numbers(now, from) {
     var known = servers(), all = Object.keys(runs).map(function (name) { return runs[name]; }).sort(function (a, b) { return b.last - a.last; });
     var shown = all.filter(function (one) { return mock.store.triggers[one.name] && mock.store.triggers[one.name].enabled !== false; });
@@ -86,6 +105,7 @@ module.exports = function (mock) {
         triggers: shown.filter(function (one) { return one.last >= from; }).map(function (one) { return { name: one.name, runs: one.runs, failed: one.failed, last: one.last }; }),
         needsLook: shown.filter(needsLook).map(function (one) { return one.name; })
       },
+      load: load(now),
       state: [loads, since, known.length].join("-")
     };
   }
@@ -136,6 +156,11 @@ module.exports = function (mock) {
         if (what === "fail") { one.failed++; one.lastFailed = now; one.unchanged = true; }
       } else if (what === "tick") ticked[name] = upcoming(now).filter(function (one) { return one.name === name; })[0].at;
       else if (what === "join" || what === "leave") added[name] = (added[name] || 0) + (what === "join" ? 1 : -1);
+      else if (what === "work") {
+        var row = work.filter(function (row) { return row[1] === name; })[0];
+        if (!row) work.push(row = [mock.store.commands[name] ? "commands" : "triggers", name, 0, 0, 0, 0, 0]);
+        row[2]++; row[3] += 5000; row[4] = Math.max(row[4], 5000);
+      } else if (what === "slow") behind = Number(name);
       else if (what === "server") extraServers.push(name);
       else if (what === "load") { loads++; Object.keys(runs).forEach(function (name) { runs[name].unchanged = false; }); }
       else if (what === "clear") { runs = Object.create(null); since = now; }

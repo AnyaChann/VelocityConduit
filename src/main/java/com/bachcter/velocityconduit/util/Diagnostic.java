@@ -87,7 +87,6 @@ public record Diagnostic(
       // A problem inside a nested step or child that had no structured identity of its own: addressed by its location.
       public static final String NESTED_INVALID = "node.invalid";
       // Subcommand aliases are read but ignored by the parser.
-      public static final String SUBCOMMAND_ALIASES_IGNORED = "subcommand.aliases_ignored";
 
       // Field readers (CommandValidator / ActionParser)
       public static final String FIELD_MISSING = "field.missing";

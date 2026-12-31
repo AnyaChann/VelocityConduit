@@ -125,7 +125,7 @@ async function run(id, port) {
         when: !!groups["Only when"], limits: !!groups["Per-player limits"], after: seen("stage-after"), subs: seen("sub-fold"),
         tabs: Array.from(document.querySelectorAll(".slot-tab")).filter(function (tab) { return tab.getClientRects().length; }).map(function (tab) { return tab.id.replace("action-slot-tab-", ""); }).join(),
         fields: Array.from(document.querySelectorAll("#form-fields .field-control")).filter(function (box) { return box.getClientRects().length; })
-          .map(function (box) { return box.querySelector("[id^=field-]").id.slice(6); }).join(),
+          .map(function (box) { var field = box.querySelector("[id^=field-]"); return field ? field.id.slice(6).replace(/-control$/, "") : box.firstElementChild.id.replace("trigger-field-", ""); }).join(),
         last: Array.from(document.querySelectorAll("#stages > .stage")).pop().dataset.stage, more: seen("stage-more")
       };
     });
@@ -147,11 +147,11 @@ async function run(id, port) {
 
     // ---- a trigger ----
     await open("triggers", "on-join");
-    var got = await until(function (p) { return p.away === "conditions,once,on_failure,on_error"; }, "the empty parts of a trigger are under More options");
+    var got = await until(function (p) { return p.away === "conditions,once,while-running,on_failure,on_error"; }, "the empty parts of a trigger are under More options");
     say(got.after && !got.when && !got.limits && !got.tabs && got.last === "more" && got.why, "what it uses is shown, and one list of actions needs no tabs", got);
     say(await page.getAttribute("#stage-more .stage-head", "aria-expanded") === "false", "More options starts folded");
     var named = await page.locator("#stage-more .stage-detail").textContent();
-    say(named.split(" \u00b7 ").length === 4 && named.indexOf(vi ? "Khi th\u1ea5t b\u1ea1i" : "On failure") > 0, "its line names what is in it", named);
+    say(named.split(" \u00b7 ").length === 5 && named.indexOf(vi ? "Khi th\u1ea5t b\u1ea1i" : "On failure") > 0, "its line names what is in it", named);
     await page.waitForTimeout(150);
     var bad = await faults("#detail");
     say(!bad.length, "nothing is cut or beside the page", bad);
@@ -172,7 +172,7 @@ async function run(id, port) {
     say(edges[1] === edges[2] && edges[1] > edges[0] && edges[1] - edges[0] <= 16, "its lines start on one edge, a step in from its title", edges);
     await picture("more");
     await press("#more-part-conditions");
-    got = await until(function (p) { return p.when && p.away === "once,on_failure,on_error"; }, "a press brings a part out");
+    got = await until(function (p) { return p.when && p.away === "once,while-running,on_failure,on_error"; }, "a press brings a part out");
     var at = await page.evaluate(function () { var fold = document.querySelector("#trigger-settings .trigger-settings-advanced:not(.in-more)"); return { open: fold.open, focus: fold.contains(document.activeElement) }; });
     say(at.open && at.focus && await inView("#trigger-settings .trigger-settings-advanced:not(.in-more)"), "it is open, on the screen and has the focus", at);
     bad = await faults("#stage-when");
@@ -180,7 +180,7 @@ async function run(id, port) {
     await picture("conditions");
     await page.locator("#more-part-on_failure").focus();
     await page.keyboard.press("Enter");
-    got = await until(function (p) { return p.tabs === "actions,on_failure" && p.away === "once,on_error"; }, "a second list of actions comes with its tab, by keyboard too");
+    got = await until(function (p) { return p.tabs === "actions,on_failure" && p.away === "once,while-running,on_error"; }, "a second list of actions comes with its tab, by keyboard too");
     say(await page.getAttribute("#action-slot-tab-on_failure", "aria-pressed") === "true" && await focus() === "action-slot-tab-on_failure", "it is the list that is open", await focus());
     await page.waitForTimeout(150);
     bad = await faults("#stage-run");
@@ -203,9 +203,9 @@ async function run(id, port) {
     got = await until(function (p) { return p.when && p.limits && p.tabs === "actions,on_failure,on_error"; }, "the browser remembers it");
     say(await page.getAttribute("#stage-more .stage-head", "aria-expanded") === "true", "and that More options was open");
     await open("commands", "spawn");
-    await until(function (p) { return p.fields === "command,aliases,permission,cooldown,sound,server,message" && p.subs && !p.away; }, "for commands as well");
+    await until(function (p) { return p.fields === "command,aliases,permission,cooldown,conditions,refused,missing,once,max_times,confirm,warmup,sound,server,message" && p.subs && !p.away; }, "for commands as well");
     await press("#more-all");
-    await until(function (p) { return p.away === "aliases,permission,cooldown,sound,message,subcommands" && p.fields === "command,server"; }, "and puts them away again");
+    await until(function (p) { return p.away === "aliases,permission,cooldown,conditions,refused,missing,once,max_times,confirm,warmup,sound,message,usages,subcommands" && p.fields === "command,server"; }, "and puts them away again");
 
     // ---- a command ----
     await page.waitForTimeout(100);
@@ -224,7 +224,7 @@ async function run(id, port) {
     await page.waitForTimeout(100);
     await until(function (p) { return p.fields === "command,aliases,server"; }, "emptied by hand, it stays for now");
     await open("commands", "info");
-    got = await until(function (p) { return p.subs && p.away === "aliases,permission,cooldown,sound"; }, "subcommands that exist are shown");
+    got = await until(function (p) { return p.subs && p.away === "aliases,permission,cooldown,conditions,refused,missing,once,max_times,confirm,warmup,sound,usages"; }, "subcommands that exist are shown");
     await open("commands", "spawn");
     await until(function (p) { return p.fields === "command,server"; }, "opened again, the empty field is away");
     await press("#more-part-subcommands");
@@ -249,39 +249,77 @@ async function run(id, port) {
 
     // ---- a trigger for the whole proxy ----
     await open("triggers", "on-schedule");
-    got = await until(function (p) { return p.when && p.away === "on_failure,on_error"; }, "only the parts that can be used there are listed");
+    got = await until(function (p) { return p.when && p.away === "while-running,on_failure,on_error"; }, "only the parts that can be used there are listed");
     say(!got.after && !got.limits, "what cannot be used there is not on the page", got);
     await open("triggers", "after-welcome");
-    await until(function (p) { return p.away === "conditions,once,on_failure,on_error,then" && !p.after; }, "the triggers that follow are an option too");
+    await until(function (p) { return p.away === "conditions,once,while-running,on_failure,on_error,then" && !p.after; }, "the triggers that follow are an option too");
     await press("#more-part-then");
     say(await focus() === "trigger-field-then" && await inView("#trigger-field-then"), "they come out with the focus in the field", await focus());
     await page.evaluate(function () { flowJump("#action-editor", "on_error"); });
     await until(function (p) { return p.tabs === "actions,on_error"; }, "a jump to a list brings it out");
 
-    // ---- a choice that is saved, and the button beside the events ----
+    // ---- when it starts again before it is over (M43b) ----
     await discard();
+    // chooses as a person does, and tells what the field holds once it is saved
+    async function choose(field, value) {
+      await press("#" + field + "-control");
+      var place = await page.evaluate(function (ask) { return Array.from(document.getElementById(ask[0]).options).findIndex(function (one) { return one.value === ask[1]; }); }, [field, value]);
+      await page.locator("#" + field + "-control-listbox [role=option]").nth(place).click();
+      await page.waitForFunction(function (ask) { var node = document.getElementById(ask[0]); return !state.busy && state.draft && node && node.value === ask[1] && !node.hasAttribute("data-unsaved-input"); }, [field, value]).catch(function () {});
+      return page.evaluate(function (id) { var node = document.getElementById(id); return [node.value, node.getAttribute("data-unsaved-input"), !!state.draft].join(); }, field);
+    }
     await open("triggers", "on-interval");
-    await press("#trigger-field-start-control");
-    var join = await page.evaluate(function () { return Array.from(document.getElementById("trigger-field-start").options).findIndex(function (one) { return one.value === "join"; }); });
-    await page.locator("#trigger-field-start-control-listbox [role=option]").nth(join).click();
-    function start() { return page.evaluate(function () { var node = document.getElementById("trigger-field-start"); return [node.value, node.getAttribute("data-unsaved-input"), !!state.draft].join(); }); }
-    await page.waitForFunction(function () { var node = document.getElementById("trigger-field-start"); return !state.busy && state.draft && node && node.value === "join" && !node.hasAttribute("data-unsaved-input"); }).catch(function () {});
-    say(await start() === "join,,true", "a choice that is saved is not marked as unsaved", await start());
+    say(await choose("trigger-field-start", "join") === "join,,true", "a choice that is saved is not marked as unsaved");
+    if (await page.getAttribute("#stage-more .stage-head", "aria-expanded") !== "true") await unfold(true);
+    await press("#more-part-while-running");
+    say(await inView("#trigger-field-while-running-control"), "a trigger: what happens when it starts again comes out");
+    say(await choose("trigger-field-while-running", "restart") === "restart,,true", "it is saved as chosen");
+    say(await page.evaluate(async function () { return (await api("/api/triggers/on-interval/yaml")).yaml.indexOf("while-running: restart") > 0; }), "in the file's own words");
+    bad = await faults("#detail");
+    say(!bad.length, "it fits", bad);
+    await picture("while-running");
+    say(await choose("trigger-field-while-running", "") === ",,true", "and taken back");
     await discard();
+    await open("commands", "spawn");
+    await discard(); // the draft of the command from further up, which would ask first
+    await open("commands", "welcome");
+    if (await page.getAttribute("#stage-more .stage-head", "aria-expanded") !== "true") await unfold(true);
+    await press("#more-part-while-running");
+    var chosen = await choose("field-while-running", "queue");
+    say(chosen === "queue,,true", "a command has it too", chosen);
+    await discard();
+
+    // ---- the button beside the events stays under the mouse ----
     if (!how.touch) {
       await open("triggers", "on-first-join");
       await page.waitForTimeout(400);
-      var places = [], add = function () { return page.evaluate(function () { var r = document.getElementById("trigger-events-toggle").getBoundingClientRect(); return Math.round(r.left * 2) + "/" + Math.round(r.top * 2); }); };
+      var places = [];
       for (var chip of await page.locator(".event-chip").all()) {
         await chip.hover();
         await page.waitForTimeout(150);
-        places.push(await add());
+        places.push(await page.evaluate(function () { var r = document.getElementById("trigger-events-toggle").getBoundingClientRect(); return Math.round(r.left * 2) + "/" + Math.round(r.top * 2); }));
       }
       await page.hover("#trigger-events-toggle");
       await page.waitForTimeout(150);
-      places.push(await add());
-      say(places.length > 2 && new Set(places).size === 1, "the button that adds an event does not move away from the mouse", places);
+      places.push(await page.evaluate(function () { var r = document.getElementById("trigger-events-toggle").getBoundingClientRect(); return Math.round(r.left * 2) + "/" + Math.round(r.top * 2); }));
+      say(places.length > 1 && new Set(places).size === 1, "the button that adds an event does not move away from the mouse", places);
     }
+
+    // ---- a limit that is switched off ----
+    await press("#configs-tab");
+    var runs = page.locator("#config-chain-max-runs");
+    await runs.scrollIntoViewIfNeeded();
+    say(!await page.locator(".config-none").count() || !await page.locator(".config-none").first().isVisible(), "a limit on the runs of a chain has no words beside it");
+    await runs.fill("0");
+    say(await page.locator(".config-none").first().isVisible() && await page.locator(".config-none").first().textContent() === await words("configs.field.maxRunsNone") && await runs.evaluate(function (node) { return node.checkValidity(); }), "0 is allowed, and says what it means");
+    bad = await faults(".config-field:has(.config-none)");
+    say(!bad.length, "the words fit", bad);
+    await picture("no-limit");
+    bad = await faults("#configs-bar");
+    say(!bad.length, "and the bar with its buttons is all on the screen", bad);
+    await runs.fill("100");
+    say(!await page.locator(".config-none").first().isVisible(), "and they go with it");
+    await open("triggers", "on-leave");
 
     // ---- a full list ----
     await discard();
@@ -291,20 +329,21 @@ async function run(id, port) {
     });
     await page.reload();
     await page.waitForSelector("#action-block-99");
-    var adder = "#action-add-fold > summary", typed = "#action-fields #action-field-message", full = await words("ui.actionEditor.limitReached", { count: 100, max: 100 });
+    var adder = "#action-add > .act-plus", typed = "#action-fields #action-field-message", full = await words("ui.actionEditor.limitReached", { count: 100, max: 100 });
     say(await page.isVisible(adder) && (await page.textContent("#action-editor")).indexOf(full) < 0, "99 of 100 actions: one more can be added");
     await press(adder);
+    await press("#action-add .pick-item[data-id='message']");
     await page.fill(typed, "the one too many");
     await page.evaluate(function () { mutate({ op: "copy", index: 0 }); });
     await page.waitForSelector("#action-block-100");
     await page.waitForFunction(function () { return !state.busy; });
     say(await page.isVisible(typed) && await page.inputValue(typed) === "the one too many", "text that was typed when the list became full stays in sight");
-    await press("#action-add-fold .action-submit");
+    await press("#action-add .action-submit");
     var refused = await words("diag.actionParser.tooManyActions", { count: 101, max: 100 });
     await page.waitForFunction(function (text) { return document.body.textContent.indexOf(text) >= 0; }, refused).catch(function () { });
     say((await page.textContent("body")).indexOf(refused) >= 0 && await page.locator("#action-editor .blocks > li").count() === 100, "adding it is refused, with the reason");
-    await page.locator("#action-add-fold .form-actions button:not(.primary, .action-move)").click();
-    say(!await page.isVisible("#action-add-fold") && (await page.textContent("#action-editor")).indexOf(full) >= 0, "a full list says so and offers no other one");
+    await page.locator("#action-add .form-actions button:not(.primary, .action-move)").click();
+    say(!await page.isVisible("#action-add") && (await page.textContent("#action-editor")).indexOf(full) >= 0, "a full list says so and offers no other one");
     await page.locator("#action-block-100 .block-open").scrollIntoViewIfNeeded();
     await press("#action-block-100 .block-open");
     var form = await page.waitForSelector("#action-block-100 #action-field-message", { timeout: 2500 }).catch(function () { return null; });

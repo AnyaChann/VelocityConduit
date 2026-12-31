@@ -18,7 +18,7 @@ The data directory `plugins/velocityconduit/` contains:
 
 **After an upgrade** (M27a) the plugin brings `config.yaml` up to date when it starts and on `/velocityconduit reload`: every setting the new version adds is written into your file with its comment, after the setting that comes before it in the bundled file, in your file's indentation and line endings; a renamed setting gets its new name, and one the plugin no longer reads gets a `# Not used since config-version <n>` line. Your values, your comments and keys you added are never changed. The old file is kept in `.editor-backups/` first (restorable from Weditor's Backups tab), the console lists what was added, and `config-version` at the top records the version. If the result would not parse, or would change a value, nothing is written and the console says why.
 
-On first run, the plugin creates `commands/default.yaml` and `triggers/default.yaml` with [examples](wiki/en/overview.md#what-a-new-installation-has) of what it can do. The five commands that are switched on are seen only by the player who types them; the command for everyone and all nine triggers are switched off. Ready-made commands and triggers are [presets](wiki/en/editor.md#presets), and complete files to copy are on the Wiki's [Worked examples](wiki/en/examples.md) page. Files you already have are never replaced; these two are written only when the folder holds no YAML file.
+On first run, the plugin creates `commands/default.yaml` and `triggers/default.yaml` with [examples](wiki/en/overview.md#what-a-new-installation-has) of what it can do. The seven commands that are switched on are seen only by the player who types them; the command for everyone and all nine triggers are switched off. Ready-made commands and triggers are [presets](wiki/en/editor.md#presets), and complete files to copy are on the Wiki's [Worked examples](wiki/en/examples.md) page. Files you already have are never replaced; these two are written only when the folder holds no YAML file.
 Each file can wrap its contents in a `commands:` or `triggers:` section (recommended).
 
 `/velocityconduit reload` reloads everything. **If any file contains an error, the entire reload is aborted** and the currently running commands and triggers are kept unchanged. Startup behaves differently: valid parts are still used, invalid parts are skipped and reported to the console (with `file > name > ...`).
@@ -26,8 +26,86 @@ An entry with `enabled: false` is not validated in detail.
 
 ## Commands (`commands/`)
 
-`type`: `message_self`, `message_other_player`, `broadcast`, `console_command` (multiple `to-run` steps), and `sequence`.
-Command arguments use the form `/command [name:type]`; reuse them in text with `%name%`. Each message template automatically detects its format: valid MiniMessage tags use MiniMessage, valid legacy `&`/`§` colour codes use Legacy, and text without recognized formatting is treated as literal Raw text. A single template must not mix Legacy codes and MiniMessage tags; Weditor validation reports this before apply. Prefix a marker with a backslash to show it literally, for example `\\&a`, `\\§a`, or `\\<gold>`. The former `settings.useLegacyColours` key is deprecated and ignored; existing files containing it still load, and new `config.yaml` templates omit it.
+A command says who may use it, what can be typed, and what happens. With `actions`, `usages` or `subcommands` it needs no `type`. The types are short forms for one job:
+
+| `type` | What it does | Fields |
+|---|---|---|
+| `sequence` | runs a list of actions; the same as no `type` | `actions` |
+| `message_self` | a text to the player who types it | `message` |
+| `message_other_player` | a text to another player | `message`, `sent` |
+| `broadcast` | a text to everyone | `message`, `view_permission` |
+| `console_command` | commands in the proxy console | `to-run`, one entry for each step |
+| `server` | takes the player to a server | `server`, `message` |
+| `alias` | types another command | `runs` |
+| `list` | who is online, in pages | `line`, `header`, `empty`, `server`, `with_permission`, `per_page` (10) |
+| `find` | on which server a player is | `message` (with `%found_player%` and `%found_server%`), `offline` |
+| `reply` | answers the last private message | `message`, `sent`, `nobody` |
+| `toggle` | turns a variable of the player `on` and `off` | `variable`, `message_on`, `message_off`, `starts_on` (`false`) |
+| `block` | hides a command of the network from those without `permission` | `message` |
+
+Hidden players are left out of `list`, and `find` calls them offline. `block` hides the command its `command` line names, whatever the key is; several can hide the same one. It takes no arguments, usages or subcommands and is no subcommand itself. What a player sees in the suggestions changes with the next server they go to; the command itself is refused from the reload on. When the game signed the line and the proxy cannot stop it without disconnecting the player, it runs that once, and the console says so.
+
+### Arguments
+
+An argument is `[name:type]`; `%name%` stands for what was typed, in every text and action of the command. The game checks and suggests it while the player types.
+
+| `type` | What fits |
+|---|---|
+| `word`, `string`, `greedy_string` | one word; one word or a text in quotes; the rest of the line (only as the last) |
+| `player` | the name of a player; those online are suggested |
+| `known_player` | a player who has been here, online or not |
+| `server` | a server of `velocity.toml` |
+| `number`, `decimal` | a number, whole or with a decimal point. A range stands in brackets: `number(1-60)`, `number(1-)`, `decimal(..0.5)` |
+| `duration` | a time with one unit: `30s`, `10m`, `2h` |
+| `yes_no` | `yes` or `no` |
+| `choice(shop,arena)` | one of these words |
+
+`[page:number?]` may be left out, and `[page:number=1]` is `1` then. Only the last arguments may be left out. A default that is not of its type is a load error.
+
+### Several ways to type a command: `usages` (M43c)
+
+```yaml
+warp:
+  command: /warp
+  missing: true
+  actions:                          # /warp alone
+    - type: message
+      message: "<gray>Places: <white>shop, arena"
+  usages:
+    - arguments: "[place:choice(shop,arena)]"
+      warmup: 3s
+      actions:
+        - type: connect
+          server: "%place%"
+    - arguments: "[place:choice(shop,arena)] [who:player]"
+      permission: network.staff
+      actions:
+        - type: message
+          message: "<gray>You asked for %who%."
+```
+
+- `usages` is a list; each entry has `arguments` (only arguments, no fixed words) and `actions`. What stands under the command is what happens when its own `command` line is typed.
+- When a word fits several ways, the most exact type gets it, in this order: `choice`, `yes_no`, `number`, `decimal`, `duration`, `server`, `known_player`, `player`, `word`, `string`, `greedy_string`. Two ways that cannot be told apart are a load error.
+- An entry can have `permission`, `conditions`, `refused`, `missing`, `cooldown`, `once`, `max_times`, `confirm`, `warmup`, `sound`, `on_failure`, `on_error` and `enabled`. The permission, conditions and limits of the command are asked as well; the others are as the command says when the entry does not say them.
+
+### What a command asks before it runs (M43c)
+
+| Field | Value |
+|---|---|
+| `conditions` | what must hold for the player, as in a [trigger](#triggers-triggers); `refused` is what they are told otherwise |
+| `cooldown` | see [Cooldown](#cooldown) |
+| `once: true`, `max_times: 3` | how often one player may use it in all; kept in the state database |
+| `confirm: 15s` | asks whether they mean it. A click, or the same line typed again within that time, runs it |
+| `warmup: 3s` | runs after that time, unless they left the server they typed it on |
+| `missing` | what they are told when an argument is missing. `true` tells how the command is typed, and `%usage%` stands for that in a text of your own. Without it the line goes on to the server behind |
+
+They are asked in this order: permission, conditions, uses left, confirm, cooldown, warmup. A run that is refused, not confirmed or left during the warmup uses up nothing.
+
+`on_failure` and `on_error` (without a `type`, or with `sequence`) hold actions for when an action could not do its work or breaks, as in a trigger.
+
+### Text and placeholders
+
+Each message template automatically detects its format: valid MiniMessage tags use MiniMessage, valid legacy `&`/`§` colour codes use Legacy, and text without recognized formatting is treated as literal Raw text. A single template must not mix Legacy codes and MiniMessage tags; Weditor validation reports this before apply. Prefix a marker with a backslash to show it literally, for example `\\&a`, `\\§a`, or `\\<gold>`. The former `settings.useLegacyColours` key is deprecated and ignored; existing files containing it still load, and new `config.yaml` templates omit it.
 Available placeholders: `%player_name%`, `%player_id%`, `%player_ping%`, `%server_name%`, `%server_online_players%`, `%proxy_total_players%`, plus the proxy facts `%proxy_server_count%`, `%proxy_server_online:<server>%` (players on that server, `Unknown` for an unknown name), `%proxy_client_brand%`, `%proxy_client_version%`, `%proxy_protocol%` and `%proxy_virtual_host%` (client facts say `Unknown` when the proxy does not know them). Only the first two proxy facts work in a proxy-wide trigger, where there is no player. See [M16d](M16D_PROXY_FACTS_DESIGN.md).
 
 ### `type: sequence` and the `actions` list
@@ -46,6 +124,116 @@ Runs a list of `actions` in order; `delay: 3s` pauses (units: `ms`, `s`, `m`, `h
 
 A step that reports a normal failure or an execution error is logged by default; when the enclosing trigger defines `on_failure` or `on_error`, the corresponding handler is run as well. The main sequence still continues with subsequent steps.
 The following actions are only available **inside triggers**: `run_trigger`, `console_command`, `player_command` (see below).
+
+### For whom, only if, and wait: `to`, `if`, `wait` (M43d)
+
+Fields that mean the same in every action that has them:
+
+| Field | Where | Meaning |
+|---|---|---|
+| `if` | every action, and `delay` | conditions, as a trigger has them. When they do not hold, this one is left out and the next one runs |
+| `to` | actions a player sees, hears or that are done to them | who gets it: `player` (default), `server`, `server:NAME`, `everyone`, `permission:NODE`, `player:NAME`, or an argument or variable that holds a name, such as `%friend%` |
+| `wait` | `connect`, `console_command`, `player_command`, `server_command` | `true`: the next action begins when this one is done. Default `false` |
+
+```yaml
+actions:
+  - type: title
+    to: everyone
+    title: "<red>Restart soon"
+  - type: connect
+    if:
+      - not:
+          - server: lobby
+    server: lobby
+    wait: true
+```
+
+- With `to`, the text is still about the player the list runs for; `%player_name%` does not become the reader's name. `for_each` does that.
+- Without a player (`scope: proxy`), `player` and `server` are errors: the action needs a `to` that names somebody.
+- A name that is not online is a *failure* (`on_failure`). Nobody found by `server`, `everyone` or `permission:` is not.
+- `connect` and `player_command` for others than the player are **privileged**, as `kick` always is.
+- Something costly for many players, such as `connect`, is spread over ticks, 50 players in each.
+
+### Actions that hold actions (M43d)
+
+| `type` | Fields | What it does |
+|---|---|---|
+| `choose` | `branches` (each with `if` and `actions`), `else` | runs the first branch whose conditions hold, or `else` |
+| `random` | `branches` (each with `actions` and a `weight`, 1 to 1,000,000, default 1) | draws one branch |
+| `repeat` | `actions`, `times`, `while`, `every` | runs its actions so many `times`, as long as `while` holds, or for good; `every` is the pause between two turns. `%turn%`, `%turns_left%` |
+| `for_each` | `players` (as `to`), `matching`, `every`, `actions` | runs its actions for each of the players, as if they had started it; `%started_by%` is who did. With `every`, one after the other |
+| `wait_for` | `until`, `within`, `otherwise` | goes on when the conditions hold. After `within`, `otherwise` runs and the list ends |
+| `stop` | `what`: `all` (default), `repeat`, `turn` | nothing after it runs; or only the `repeat`, or this turn of it, ends |
+
+```yaml
+actions:
+  - type: repeat
+    times: "%seconds%"
+    every: 1s
+    actions:
+      - type: title
+        title: "<gold>%turns_left%"
+  - type: random
+    branches:
+      - weight: 9
+        actions:
+          - type: message
+            message: "Nothing this time."
+      - actions:
+          - type: broadcast
+            message: "%player_name% won!"
+```
+
+- They can stand inside each other to any depth that anybody can read; one list holds up to 10,000 actions and one action up to 1,000 branches.
+- A `repeat` without `times` takes at least 50 ms a turn. It ends when its player leaves, when its definition is changed or switched off, and with **Stop** in Weditor's Runs.
+- A run with a very long `repeat` lets other runs go on in between; it holds up no thread.
+- An action inside that fails goes to `on_failure` like any other, and the list goes on.
+
+### More actions (M43d)
+
+| `type` | Fields | |
+|---|---|---|
+| `stop_sound` | `sound` | without it, every sound |
+| `clear_chat` | `lines` (100; at most 1,000) | empty lines push the chat out of sight |
+| `clear_bossbar` | | the bars VelocityConduit shows |
+| `suggestions` | `words`, `op` (`set`, `add`, `remove`) | what the chat offers with Tab; Minecraft 1.19.1 and newer |
+| `server_links` | `links`, one `Label \| https://…` a line | *Server Links* in the pause menu; Minecraft 1.21 and newer. `website`, `support`, `news`, `bug_report` and the game's other labels are shown in the player's language |
+| `set_cookie` | `key` (`mynetwork:origin`), `value` (up to 5,120 bytes) | kept by the game until it is closed, also over a transfer; Minecraft 1.20.5 and newer |
+| `set_global` | `name`, `op`, `value` | like `set_var`, for the whole network; `%global:NAME%` in every text, also without a player. Kept over a restart, written every few seconds |
+| `log` | `message`, `file` | a line in the console, or with date and time in `logs/FILE.log` in the plugin's folder. At 10 MB the file becomes `FILE.1.log` |
+| `server_command` | `command`, `server` | see below; **privileged** |
+| `plugin_message` | `channel`, `data`, `server`, `format` (`texts`, `raw`) | for a plugin on a server that listens to the channel; somebody has to be on that server. **Privileged** |
+| `add_server`, `remove_server` | `name`, `address` | the proxy's list of servers, until it restarts; `velocity.toml` stays as it is. **Privileged** |
+
+An action for a newer game does nothing for a player on an older one.
+
+### A command on a server: `server_command` (M43d)
+
+```yaml
+actions:
+  - type: server_command
+    server: survival                       # without it, the server the player is on
+    command: "give %player_name% diamond 3"
+    wait: true
+```
+
+It runs in the console of a server behind the proxy, also when nobody is on it. The same VelocityConduit jar has to be in
+that server's `plugins` folder: Paper, Folia, Spigot 1.19 and newer, and their forks. The proxy has to be Velocity 3.4.0 or newer.
+There is no port to open: the commands travel as pings of the server list, encrypted and signed with a secret both sides know.
+
+**The secret.** With `player-info-forwarding-mode = "modern"` both sides already have one, and nothing is to be done. Otherwise
+type `vcserver key` in the console of the server, and the line it answers with, `velocityconduit pair <server> <key>`, in the
+console of the proxy. `velocityconduit pair <server> forget` takes it back.
+
+**On the server**, `plugins/VelocityConduit/config.yml` has `allow` (the commands the proxy may run, by their first words;
+empty: every one) and `log` (a line for each). `/vcserver` tells how it stands, `/vcserver reload` reads the file again;
+permission `velocityconduit.server`.
+
+- A command runs once or not at all. When the server stops in between and nobody can tell, the reason says so, and it is not sent again.
+- It is a *failure* when the server is not reachable, does not know the command, does not allow it, or answers in red. `%failure_reason%` holds what it said.
+- Plugins there see the console. A command of the game that ran but failed (`give` to somebody who is not there) is a failure on Paper and Folia; Spigot and very old Paper do not hand out what the game says, so there it counts as done. The same goes for `say`, `me`, `tell` and `teammsg` everywhere: they run under the name of the server.
+- A value typed by a player may not add words to it, as in `console_command`.
+- Commands for the same server that come at the same time go together, up to 1,000 in one ping; one is at most 16,000 bytes long.
 
 ### Animations: `animation` (M41)
 
@@ -98,32 +286,54 @@ The following actions are only available **inside triggers**: `run_trigger`, `co
 
 `cooldown: 30s` on a command makes the same player wait that long between two runs (`ms`, `s`, `m`, `h`, `d`; above 0 and at most `3650d`). A value that cannot be read is an error, as for a trigger.
 
-- It is counted for each player and each command, whichever alias they type. A subcommand has its own `cooldown`, or none: its parent's does not count for it.
+- It is counted for each player and each command, whichever alias they type. A subcommand has its own `cooldown`, or none: its parent's does not count for it. One on a way to type the command (`usages`) is counted beside that of the command.
 - The wait starts when the command runs, not when it is refused for a missing permission or a line that does not fit. A refused run is not reported to other plugins as a use.
 - The player is told how long is left, in their language. `velocityconduit.cooldown.bypass` skips every cooldown.
-- It is kept in memory: a reload keeps the wait (a shorter `cooldown` counts at once), a restart clears it. `state reset` does not touch it; that is for triggers.
+- It is kept in memory: a reload keeps the wait (a shorter `cooldown` counts at once), a restart clears it. `state reset` does not touch it.
 - An `alias` command and a trigger's `player_command` run a line as the player, so the cooldown of the command they run counts.
+
+### When it starts again before it is over: `while-running` (M43b)
+
+A command with `actions` or a trigger with a `delay` may start again for the same player while the last run is still going on. `while-running` says what happens then:
+
+| Value | What happens |
+|---|---|
+| `together` | Both run side by side. The default. |
+| `skip` | The new one does not start. A player who typed the command is told to wait; a trigger is noted as skipped in its history. |
+| `restart` | The last one ends where it stands, and the new one starts. |
+| `queue` | The new one waits until the last one is over. |
+
+- It is counted for each player and each definition; a run without a player (a `schedule` for the whole proxy, the console) is counted by itself.
+- A run is over when its list has come to the end, with its delays. A boss bar or a scoreboard it left on the screen does not count.
+- A run that waits in line is let go when its player leaves.
 
 ### Subcommands
 
-A command can have one level of child commands under `subcommands`. Each child is written like a command, with its
-own `type`, message, permission and parameters, and is named by its key: its `command` starts with that name. With the
-parent `/info`, the child `rules` is run as `/info rules`.
+`subcommands` holds commands below a command, up to eight levels deep (M43c). Each is named by its key and is written like a command: a `type` or `actions`, `aliases`, `permission`, `usages`, more `subcommands`. With the parent `/info`, the child `rules` is run as `/info rules`.
 
 ```yaml
 info:
-  type: message_self
   command: /info
   message: "<gold>Server info</gold>"
+  type: message_self
   subcommands:
     rules:
+      aliases: [r]
       type: message_self
-      command: /rules
       message: "<white>1. Be kind."
+    staff:
+      permission: network.staff
+      subcommands:
+        note:
+          command: /note [who:known_player]
+          actions:
+            - type: message
+              message: "<gray>Nothing is written about %who%."
 ```
 
-Children cannot have children of their own, and `aliases` on a child are ignored (a warning says so). Switching the
-parent off switches its children off too.
+- `command` is needed only when a subcommand takes arguments. It starts with the name of the subcommand.
+- A subcommand has only a permission of its own: that of the command above it is not asked. A command that holds nothing but subcommands does nothing itself; who types it reads how it is used.
+- Switching a command off switches what is below it off too.
 
 ### `type: message_other_player`
 
@@ -182,6 +392,7 @@ When a condition fails, the trigger does not run and **does not** count as a run
 - `once: true`: once per player (equivalent to `max_times: 1`; cannot be combined with `max_times`)
 - `max_times: N`: at most N times per player (1 to 1,000,000)
 - `cooldown: 10s`: minimum time between two runs for the same player (up to `3650d`)
+- `while-running: skip`: what happens when it starts again before it is over (`together`, `skip`, `restart` or `queue`); the same as for a command, [above](#when-it-starts-again-before-it-is-over-while-running-m43b)
 
 Counters are tracked by **(player, trigger name)** and are shared across all `on` values of that trigger; **renaming a trigger resets its counter**. A run is counted when the trigger starts, even if the player disconnects during a `delay`.
 
@@ -205,9 +416,10 @@ triggers:
 - The target trigger must still satisfy its own conditions and limits, evaluated against the original event; `from` / `to` only apply to real events. Variables such as `%trigger%`, `%first_join%`, etc. belong to the original event.
 - **If the target does not exist, is disabled, was discarded because of an error, or does not include `chain` in `on`**: the entire chain stops and a warning is written to the console (also warned about during load).
 - **If the target is rejected** because of a condition or cooldown: retry it `chain.retries` times, waiting `chain.retry-delay` between attempts; when retries are exhausted, the chain stops. If the target has already exhausted `once` / `max_times`, stop immediately without retrying. Therefore, place `once` / `max_times` on the root trigger or on the first trigger of a loop, not on a target in the middle of a chain.
-- **Loops are allowed** (a trigger may call itself or create a cycle). When a trigger in the loop is fully rejected, the loop returns to the first trigger; when that first trigger refuses to run again (for example, because `max_times` is exhausted), the loop ends silently. A loop with nothing to stop it runs until `chain.max-runs`; add a `delay` inside the loop if you want a slower pace.
+- **Loops are allowed** (a trigger may call itself or create a cycle). When a trigger in the loop is fully rejected, the loop returns to the first trigger; when that first trigger refuses to run again (for example, because `max_times` is exhausted), the loop ends silently. A loop with nothing to stop it runs until `chain.max-runs`, or for good with `chain.max-runs: 0`; add a `delay` inside the loop if you want a slower pace.
 - Size limits, fixed in the plugin (not configurable), far above what a definition needs: 1,000 conditions and groups per `conditions` / `proxy_conditions` tree, 1,000 values per list-valued condition, 1,000 characters per condition value, 8 levels of condition nesting, 10,000 actions per action list, 1,000 steps per `to-run`, 3 MB per file. A definition over a limit is a load error that names the limit.
-- Limits in `config.yaml`, under `chain`: `max-depth` (1-1000, default 100; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (1-100000, default 100), `retries` (0-100, default 3), `retry-delay` (100ms-1h, default 1s). A `config.yaml` written by a version before 1.11.1 keeps the values it has (8 and 32).
+- Limits in `config.yaml`, under `chain`: `max-depth` (1-1000, default 100; an entire loop counts as one level, and deeper chains are **load-time errors**), `max-runs` (0-100000, default 100; `0` = no limit, see below), `retries` (0-100, default 3), `retry-delay` (100ms-1h, default 1s). A `config.yaml` written by a version before 1.11.1 keeps the values it has (8 and 32).
+- **Without a limit on the runs** (`chain.max-runs: 0`, M43b): a chain goes on until a trigger in it refuses, its player leaves, or the trigger is switched off. A chain that waits in every turn, even for one tick, keeps its own pace. One that does not wait makes 100 runs at once and then 20 a second, and the console says so once. A chain in which each run starts more than one other grows without end, so it is stopped when 10,000 of its lists and calls wait at the same moment.
 
 #### Started by another plugin: `external: true` (M32b)
 
@@ -821,7 +1033,9 @@ Permission: `velocityconduit.admin`. In the proxy console these commands work wi
 - `/velocityconduit triggers`: list active triggers
 - `/velocityconduit history [trigger <name> | player <name | UUID> | clear]` (M20): the newest 15 decisions the trigger runtime made, newest first: a trigger **ran**, was **skipped** (and why: the condition that did not hold, as written, such as `server: [lobby]`; the cooldown; `once` / `max_times` used up; a `server_switch` move that `from` / `to` did not ask for; `proxy_conditions`; a chain call that was refused or will be retried), **failed** (the action, by its `type:`, and its reason) or had its chain **stopped** (a missing target, a chain limit). Identical decisions are merged into one line with a count (`×12`); hover a line's time for the first and last occurrence. With `trigger <name>` and nothing recorded, it says whether that trigger is loaded and which events it waits for. The history holds at most 20,000 lines for all triggers together; when it is full, the trigger with the most lines gives up its oldest, so one that runs for every player cannot push out a quiet one (M40f). It lives in memory only (it survives `reload`, not a proxy restart), and `clear` empties it. A `command` trigger whose pattern did not match the typed command is not recorded.
 - `/velocityconduit check` (M38d): look through the commands and triggers that are switched on for what cannot work as written: a server name the proxy does not know (with the nearest one it does), an event or condition of a plugin that is missing, off or incompatible, a chain whose next trigger is off or that nothing calls. Files that could not be read are named too (M40a). The triggers whose runs failed come first, with the reason of the last failure, until they are changed or have run well for a day (M40a). Suggestions are listed after the problems: two `first_join` triggers that both greet a new player, and every other warning loading gave. A player who may open the editor can click a finding to open the definition. The same list is at the top of Weditor's **Overview** page. It is read-only and never runs by itself, because servers can be registered later
-- `/velocityconduit state reset <player | UUID> [trigger]`: reset `once` / `cooldown` / `max_times` counters for one or all triggers
+- `/velocityconduit load` (M43b): what kept the plugin busy in the last hour: how long it was at work, how much of one processor core that is, and the ten commands and triggers that were the most work, each with its runs, its longest go and how many of its runs wait at a pause. The look at all players once a second (for `conditions_met`, `interval` and `schedule`) has a line of its own. It also names what was slowed down because it calls itself without a pause, and says when work stands in line behind something slow. The same is at the end of Weditor's **Overview** page. The numbers are in memory only
+- `/velocityconduit pair` (M43d): for each server, whether `server_command` can run there and what is missing if not. `pair <server> <key>` keeps the key the server gave (proxy console only), `pair <server> forget` drops it.
+- `/velocityconduit state reset <player | UUID> [trigger | /command]`: reset `once` / `cooldown` / `max_times` counters for one trigger, `once` / `max_times` of one command with its ways to type it, or all
 - `/velocityconduit state forget <player | UUID>`: treat the player as never seen (`first_join` runs again). Best used after they have disconnected, because an online player is recorded again when they leave
 - `/velocityconduit integrations [info <id> | check]`: list the integrations (the proxy itself and other plugins such as VeloAuth) with their state and reason; `info` adds version, error count and the triggers that depend on it; `check` re-detects, re-arms an integration the error limit switched off, and says whether a restart is needed. See *Integrations* below.
 - `/velocityconduit debug`: say whether debug is on, what it watches and for how many more minutes.
@@ -850,7 +1064,7 @@ Permission: `velocityconduit.admin`. In the proxy console these commands work wi
 |---|---|
 | `velocityconduit.editor` | Open the editor and browse (read-only). |
 | `velocityconduit.editor.edit` | Create and change definitions, and Apply them. |
-| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged action: `console_command`, backend `player_command`, `kick`, `transfer`, a required `resource_pack`, or (M32d) any action another plugin added. |
+| `velocityconduit.editor.privileged` | Apply a draft that adds or changes a privileged action: `console_command`, `server_command`, `plugin_message`, `add_server`, `remove_server`, backend `player_command`, `kick`, `transfer`, `connect` or `player_command` for others than the player, a required `resource_pack`, or (M32d) any action another plugin added. |
 
 **Players** get buttons; the **console** gets the same screens as plain text with the typed command printed beside each control. `/velocityconduit editor help` lists every typed command, so everything a button does can also be typed (for scripts and the console).
 
@@ -858,6 +1072,7 @@ Permission: `velocityconduit.admin`. In the proxy console these commands work wi
 - **Lists**: one row per definition: the name (click to view it), its type, `[Edit]` and an `[ON]`/`[OFF]` switch. Enable and Disable apply immediately, with a backup and a reload. Rename, Copy and Delete are on the detail screen (click the name).
 - **Forms**: a Command or Trigger is a list of `key: value` lines. Hover a line for its help, click it to fill the chat box with the command that sets it. Only the settings that apply to the chosen type or event are shown. Conditions are a numbered list with `[Remove]`, `[Add]` and `[Clear]`.
 - **Action lists, steps and subcommands**: a short row per entry with `[Edit]` and `[↑]`/`[↓]`; an `Add:` row has a button per action type. One entry opens its own screen with its fields and Copy / Delete buttons. Screens drawn for players count from 1; the typed commands and the console count actions from 0.
+- **Actions inside actions** (M43d): the screen of a `choose`, `random`, `repeat`, `for_each` or `wait_for` lists the lists in it, each with `[Actions]`, and for branches `[if]` or `[weight]`, `[↑]`, `[↓]` and `[✕]`. Typed, the way to such a list stands after the kind and counts from 1: `/velocityconduit editor actions trigger.actions.2.branches.1.actions greet`. `/velocityconduit editor action branch trigger.actions greet 1 add` changes the branches; also `copy N`, `delete N`, `up N`, `down N`, `weight N 5` and `if N server: lobby, permission: network.vip`.
 - **Flow**: `/velocityconduit editor flow <command|trigger> <name>` (or a `[Flow]` button) draws the stages of a definition (`WHEN → IF → DO` for a trigger, `TYPES → DO` for a command), the triggers that start it (`FROM`) and the ones it starts (`NEXT`, from `then` and `run_trigger`). A link that would not carry a run says why. It reads the saved YAML, opens no draft and runs nothing.
 - **Review and apply**: every change goes into one **draft** per admin (discarded after 10 idle minutes or on disconnect). After an edit the screen shows what changes, `No problems found.` or the warnings, and `[Apply] [Discard]`; `[Keep editing]` returns to the definition so several changes can be made before one Apply. `[Diff]`, `[Flow]` and, for triggers, `[Dry run]` show the draft without executing anything. A destructive change, or one with a privileged action, asks twice (`[Review]` then `[Apply]`). `/velocityconduit editor review` re-checks a draft that was left open.
 - **Safety**: nothing is written until Apply. Apply validates the exact bytes, copies the file into `.editor-backups/`, reloads and rolls back if the reload is rejected. Every Apply, Discard and Review button carries a one-time token bound to the admin, the draft and its revision, and permissions are re-checked on every click.

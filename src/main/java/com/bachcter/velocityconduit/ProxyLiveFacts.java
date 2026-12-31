@@ -59,4 +59,9 @@ public final class ProxyLiveFacts implements LiveFacts {
          .sorted(java.util.Comparator.comparing(ServerPlayers::name, String.CASE_INSENSITIVE_ORDER))
          .toList();
    }
+
+   @Override
+   public boolean knowsCommand(String name) {
+      return this.proxy.getCommandManager().hasCommand(name);
+   }
 }

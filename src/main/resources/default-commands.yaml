@@ -147,6 +147,51 @@ commands:
       stay: 3s
     enabled: true
   
+  # A chest that takes a moment to open. 'repeat' runs the actions below it several times, and 'random' draws one of its
+  # branches: the higher its 'weight', the more often. Any action can stand in them, also another 'repeat' or 'random'.
+  chest:
+    command: /chest
+    cooldown: 10s
+    actions:
+    - type: repeat
+      times: 5
+      every: 400ms
+      actions:
+      - type: title
+        title: <gold><obfuscated>%player_name%</obfuscated>
+        subtitle: <gray>The chest opens in <white>%turns_left%
+        fade-in: 0
+        fade-out: 0
+      - type: sound
+        sound: block.note_block.hat
+    - type: random
+      branches:
+      - weight: 6
+        actions:
+        - type: animation
+          show: title
+          text: <gray><bold>An old boot</bold>
+          in: scatter
+          stay: 2s
+      - weight: 3
+        actions:
+        - type: animation
+          show: title
+          text: <aqua><bold>A diamond!</bold>
+          in: gather
+          in-sound: block.amethyst_block.chime
+          stay: 3s
+      - weight: 1
+        actions:
+        - type: animation
+          show: title
+          text: <rainbow><bold>THE CROWN</bold></rainbow>
+          in: unfold
+          in-sound: ui.toast.challenge_complete
+          while: shine
+          stay: 4s
+    enabled: true
+  
   # A menu to click. Each entry under 'subcommands' is a command of its own: /network players, /network ping.
   network:
     type: message_self
@@ -172,6 +217,61 @@ commands:
           stay: 10s
           out: none
     enabled: true
+  
+  # Several ways to type one command. /note shows the note, /note buy bread writes one down, and /note clear throws it
+  # away, after asking first ('confirm'). What stands under 'usages' and 'subcommands' has its own 'actions'.
+  note:
+    command: /note
+    actions:
+    - type: message
+      message: |
+        <gray>Your note: <white>%var:note%
+        <gray>Write one with <click:suggest_command:'/note '><aqua>/note and some words</aqua></click>.
+    usages:
+    - arguments: '[text:greedy_string]'
+      actions:
+      - type: set_var
+        name: note
+        value: '%text%'
+      - type: message
+        message: '<green>Noted: <white>%text%'
+    subcommands:
+      clear:
+        aliases:
+        - delete
+        confirm: 15s
+        actions:
+        - type: set_var
+          name: note
+          op: remove
+        - type: message
+          message: <gray>Your note is gone.
+    enabled: true
+  
+  # Who is online, in pages: /online, /online 2.
+  online:
+    type: list
+    command: /online
+    header: '<aqua>Online now: <white>%list_count%</white> <dark_gray>(page %list_page% of %list_pages%)'
+    line: <gray>- <white>%player_name%</white> on %server_name%
+    enabled: true
+  
+  # Calls the staff: 'for_each' runs its actions once for every player it names, here for those with a permission. Inside it
+  # %player_name% is the one it runs for, and %started_by% who typed the command. Switched off.
+  callstaff:
+    command: /callstaff [reason:greedy_string]
+    cooldown: 1m
+    actions:
+    - type: for_each
+      players: permission:network.staff
+      actions:
+      - type: message
+        message: '<yellow>%started_by% needs help: <white>%reason%'
+      - type: sound
+        sound: block.note_block.bell
+    - type: message
+      message: <gray>The staff have been told.
+    enabled: false
   
   # For staff: everyone online sees it. The game suggests the names of players for [winner:player], and only who has the
   # permission can use the command. Switched off.

@@ -101,6 +101,14 @@ button.ov-tile:hover { border-color: var(--accent); }
 .ov-table th.ov-num { width: 92px; text-align: right; }
 .ov-table td { height: 36px; padding: 4px 0; border-top: 1px solid var(--line); }
 
+/* M43b: what kept the plugin busy */
+#ov-load { border-top: 1px solid var(--line); }
+.ov-columns + #ov-load { margin-top: 4px; }
+#ov-load .ov-none { margin-bottom: 8px; }
+.ov-held { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 8px; font-size: 13px; line-height: 20px; }
+.ov-load-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ov-gone { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+
 /* where a name and its mark do not fit beside each other, the mark goes below */
 .ov-ran { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .ov-ran > .badge { flex: none; }
@@ -119,6 +127,7 @@ button.ov-tile:hover { border-color: var(--accent); }
   .ov-status-head > .link { position: relative; width: 36px; min-height: 36px; padding: 0; }
   .ov-status-head > .link > .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ov-table th.ov-num { width: 72px; }
+  #ov-load th.ov-num { width: 62px; }
 }
 
 /* M40a: the start page (start.js), beside the list while nothing is open and on the Overview of a new server */

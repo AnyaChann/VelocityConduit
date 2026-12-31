@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.triggers;
 
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -91,6 +92,7 @@ public final class TriggerFieldRegistry {
          this.add(new Field("once", "context:player", "per-player run limits", false));
          this.add(new Field("max_times", "context:player", "per-player run limits", false));
          this.add(new Field("cooldown", "context:player", "per-player run limits", false));
+         this.add(new Field(OneAtATime.FIELD, "", "what happens when it starts again before it is over", false));
          this.add(new Field("conditions", "context:player", "'conditions' need a player; a trigger that runs for the proxy must use 'proxy_conditions' instead", false));
          this.add(new Field("proxy_conditions", "context:proxy", "'proxy_conditions' only apply to a trigger that runs for the proxy", false));
          this.add(new Field("then", "context:player", "'then' starts other triggers, which need a player", false));

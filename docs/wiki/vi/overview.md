@@ -44,9 +44,12 @@ Các lệnh để thử trong game. Chỉ người gõ lệnh nhìn thấy:
 | `/train` | Đếm ngược, rồi một đoàn tàu có tên người chơi trên toa |
 | `/liftoff` | Số lớn đếm ngược, bên dưới là các hình tự vẽ từng khung |
 | `/fortune` | Một số ngẫu nhiên hiện dần ra từ các ký tự lạ, và thời gian chờ giữa hai lần dùng |
+| `/chest` | Một chiếc rương mở ra sau năm nhịp, bên trong là một trong ba phần thưởng rút ngẫu nhiên |
 | `/network` | Một bảng chọn để nhấn, có lệnh con và ping đo trực tiếp |
+| `/note` | Ghi chú của riêng bạn: một lệnh có nhiều cách gõ, và `/note clear` hỏi lại trước khi xoá |
+| `/online` | Ai đang trực tuyến, theo từng trang |
 
-`/celebrate` đang tắt: lệnh này cho mọi người thấy tên người thắng cuộc và cần quyền `velocityconduit.celebrate`.
+Hai lệnh đang tắt vì chúng tác động tới người khác: `/callstaff` gọi mọi nhân viên đang trực tuyến, còn `/celebrate` cho mọi người thấy tên người thắng cuộc và cần quyền `velocityconduit.celebrate`.
 
 Các [trigger](trigger-events) đều đang tắt. Nhấn **Xem trong game** để xem thử, sửa những gì bạn muốn rồi bật lên:
 
@@ -54,6 +57,7 @@ Các [trigger](trigger-events) đều đang tắt. Nhấn **Xem trong game** đ�
 |---|---|
 | `welcome-show`, `welcome-tips` | Lời chào có hoạt ảnh cho người chơi mới, tiếp nối sang trigger thứ hai |
 | `next-stop` | Một đoàn tàu mang tên máy chủ mà người chơi vừa tới |
+| `rank-greeting` | Lời chào riêng cho nhân viên, cho VIP và cho những người còn lại |
 | `server-rescue` | Đưa người chơi về sảnh khi máy chủ của họ dừng |
 | `visit-counter`, `tenth-visit` | Đếm số lần ghé của từng người chơi và chúc mừng lần thứ mười |
 | `friday-event` | Đếm ngược cho mọi người vào mỗi tối thứ Sáu |
@@ -92,6 +96,8 @@ Mặc định, Weditor tự động sử dụng giao diện sáng hoặc tối t
 Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện trigger, điều kiện và placeholder. Phần này được tạo ra từ chính plugin bạn đang chạy, nên luôn khớp với phiên bản đó:
 
 - [Làm thế nào để…?](how-do-i): những việc hằng ngày, mỗi việc kèm mẫu làm được việc đó.
+- [Lệnh: đi sâu hơn](commands): đối số, nhiều cách gõ cho một lệnh, lệnh con, hỏi lại trước khi chạy.
+- [Hành động: đi sâu hơn](actions): ai nhận một hành động, điều kiện, rẽ nhánh, lặp lại, lệnh trên một server.
 - [Các loại lệnh](command-types): mọi loại lệnh và các trường của chúng.
 - [Các loại hành động](action-types): mọi hành động, các trường và tác dụng của chúng.
 - [Sự kiện Trigger](trigger-events): mọi sự kiện khởi động, phạm vi và những giá trị mà sự kiện cung cấp.

@@ -1,0 +1,30 @@
+preset:
+  format: 1
+  name: Call the staff
+  description: Players ask for help with /helpme. Staff who are online read it, hear a bell, and it is written to a file.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+    wait:
+      type: duration
+      label: How long until a player can call again
+      default: 1m
+
+commands:
+  helpme:
+    command: /helpme [reason:greedy_string]
+    cooldown: ${wait}
+    actions:
+      - type: message
+        to: permission:${permission}
+        message: "<yellow>%player_name% on %server_name% needs help: <white>%reason%"
+      - type: sound
+        to: permission:${permission}
+        sound: block.note_block.bell
+      - type: log
+        message: "%player_name% on %server_name%: %reason%"
+        file: helpme
+      - type: message
+        message: <green>The staff have been told.

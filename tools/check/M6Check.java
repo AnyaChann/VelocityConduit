@@ -168,7 +168,7 @@ public class M6Check {
 
       Problems bogus = new Problems();
       load(bogus, action("type: teleport", "command: x"));
-      check(has(bogus, Problems.Level.ERROR, "console_command, player_command"), "the list of valid types in a trigger names the two commands " + describe(bogus));
+      check(has(bogus, Problems.Level.ERROR, "action types exist"), "M43d: with so many types an unknown one is told how many there are and where they are listed " + describe(bogus));
    }
 
    private static void typedCommands() {
@@ -184,11 +184,11 @@ public class M6Check {
 
       Problems unknown = new Problems();
       check(ActionParser.parse("c", List.of(Map.of("type", "teleport", "command", "x")), List.of(), "commands/x", unknown) == null
-         && has(unknown, Problems.Level.ERROR, "valid action types: message, broadcast, title, actionbar, bossbar, animation, sound, set_var, connect, tablist, clear_title, kick, resource_pack, transfer, console_command, player_command)"),
-         "the list it offers is the registry's (M17F added set_var … transfer; console_command and player_command now too) " + describe(unknown));
+         && has(unknown, Problems.Level.ERROR, " action types exist"),
+         "in a command too " + describe(unknown));
       Problems runTrigger = new Problems();
-      check(ActionParser.parse("c", List.of(Map.of("type", "run_trigger", "trigger", "t")), List.of(), "commands/x", runTrigger) == null
-         && has(runTrigger, Problems.Level.ERROR, "run_trigger is only available in triggers"), "run_trigger stays trigger-only (it needs a chain) " + describe(runTrigger));
+      check(ActionParser.parse("c", List.of(Map.of("type", "run_trigger", "trigger", "t")), List.of(), "commands/x", runTrigger) != null
+         && !runTrigger.hasErrors(), "M43d: run_trigger is no longer for triggers alone " + describe(runTrigger));
    }
 
    // ---------------------------------------------------------------- interval

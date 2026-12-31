@@ -112,7 +112,7 @@ async function run(id, port) {
           changes.forEach(function (change) { change.addedNodes.forEach(function (node) { if (node.classList && node.classList.contains("detail-head")) window.redraws.push(Date.now()); }); });
         }).observe(document.getElementById("detail"), { childList: true });
       }
-      cancelActionForm();
+      closeAct();
       return api("/api/triggers/on-interval/trigger", { method: "POST", body: { op: "field", field: "conditions", value: tree } }).then(function () { refreshDetail(); });
     }, tree);
     await page.waitForFunction(function (many) { return document.querySelectorAll("#trigger-field-conditions .trigger-condition-type").length === many && document.querySelector("#action-block-1"); }, tree.length);
@@ -424,7 +424,7 @@ async function run(id, port) {
     say(end === "asked", "an action's text that nobody pressed Save for is asked about", end);
     await page.locator("#confirm-overlay-host button.link").click();
     say(await value("#action-field-message") === "typed, not sent", "and is still there for someone who stays", await value("#action-field-message"));
-    await page.evaluate(function () { cancelActionForm(); });
+    await page.evaluate(function () { closeAct(); });
     end = await away(function () { return page.fill("#trigger-field-cooldown", "72"); }, 422);
     say(end === "asked", "so is what the server refused", end);
     await page.locator("#confirm-overlay-host button.link").click();

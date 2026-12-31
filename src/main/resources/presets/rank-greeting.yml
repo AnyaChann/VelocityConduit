@@ -1,0 +1,40 @@
+preset:
+  format: 1
+  name: Greeting by rank
+  description: Staff, VIPs and everybody else each read a greeting of their own when they join.
+  inputs:
+    staff:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+    vip:
+      type: permission
+      label: Permission of your VIPs
+      default: network.vip
+    others:
+      type: text
+      label: What everybody else reads
+      default: "<gray>Welcome, %player_name%!"
+
+triggers:
+  greeting-by-rank:
+    on: join
+    actions:
+      - type: choose
+        branches:
+          - if:
+              - permission: ${staff}
+            actions:
+              - type: message
+                message: <aqua>%proxy_total_players% players are online. Have a quiet shift, %player_name%.
+          - if:
+              - permission: ${vip}
+            actions:
+              - type: title
+                title: <gold>Welcome back
+                subtitle: <white>%player_name%
+              - type: sound
+                sound: entity.player.levelup
+        else:
+          - type: message
+            message: ${others}

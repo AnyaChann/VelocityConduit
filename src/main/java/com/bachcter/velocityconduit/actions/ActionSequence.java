@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 /**
@@ -22,7 +21,18 @@ public final class ActionSequence implements Action {
       void schedule(long delayMillis, Runnable task);
    }
 
-   public record Step(Action action, long delayMillis) {
+   /**
+    * One action, or a pause.
+    *
+    * @param check what has to hold for it, or null; when it does not, the list goes on with the next one (M43d)
+    * @param to    who it is for, or null for the player it runs for (M43d)
+    * @param waits whether the next one waits until this one is done (M43d)
+    */
+   public record Step(Action action, long delayMillis, ActionCheck check, Recipients to, boolean waits) {
+      public Step(Action action, long delayMillis) {
+         this(action, delayMillis, null, null, false);
+      }
+
       public static Step of(Action action) {
          return new Step(action, 0L);
       }
@@ -70,21 +80,46 @@ public final class ActionSequence implements Action {
       return new ActionSequence(label, steps, proxyScheduler(), (message, error) -> VelocityConduit.instance.getLogger().warn(message, error));
    }
 
+   /** M43b: the one clock of the plugin, {@link Later}. */
    public static Scheduler proxyScheduler() {
-      return (delayMillis, task) -> VelocityConduit.instance
-         .getProxy()
-         .getScheduler()
-         .buildTask(VelocityConduit.instance, task)
-         .delay(delayMillis, TimeUnit.MILLISECONDS)
-         .schedule();
+      return Later::run;
    }
 
-   // A command's sequence runs here (a trigger brings its own handlers): /velocityconduit debug hears each failed action.
    @Override
    public void run(ExecutionContext context) {
-      this.run(context,
-         (issue, issueContext) -> { this.debugIssue(issue, issueContext); this.onError.accept(this.actionMessage(issue), issue.outcome().error()); },
-         (issue, issueContext) -> { this.debugIssue(issue, issueContext); this.onError.accept(this.actionMessage(issue), issue.outcome().error()); });
+      this.runForCommand(context, null, null);
+   }
+
+   /**
+    * A command's actions run here (a trigger brings its own handlers): /velocityconduit debug hears each failed action.
+    *
+    * @param book   where its work is written down, or null
+    * @param ticket what it holds until it is over ({@code while-running}), or null
+    */
+   public void runForCommand(ExecutionContext context, LoadBook.Entry book, OneAtATime.Ticket ticket) {
+      this.runForCommand(context, null, null, book, ticket);
+   }
+
+   /**
+    * M43c: the same for a command that says what follows a failure.
+    *
+    * @param onFailure runs when an action could not do its work, or null: then the console says so
+    * @param onError   runs when an action breaks, or null: then the console says so
+    */
+   public void runForCommand(ExecutionContext context, ActionSequence onFailure, ActionSequence onError, LoadBook.Entry book, OneAtATime.Ticket ticket) {
+      this.runWithHandlers(context, this.telling(onFailure), this.telling(onError), book, ticket);
+   }
+
+   private IssueHandler telling(ActionSequence handler) {
+      return (issue, issueContext) -> {
+         this.debugIssue(issue, issueContext);
+         if (handler == null) {
+            this.onError.accept(this.actionMessage(issue), issue.outcome().error());
+         } else {
+            handler.run(issueContext.withValues(IssueValues.of(issueContext, issue)));
+         }
+         return true;
+      };
    }
 
    private void debugIssue(Issue issue, ExecutionContext context) {
@@ -133,76 +168,114 @@ public final class ActionSequence implements Action {
       IssueHandler onFailure,
       IssueHandler onError
    ) {
-      this.runFrom(context, 0, onFailure, onError);
+      this.runWithHandlers(context, onFailure, onError, null, null);
+   }
+
+   /**
+    * M43b: the same for a command or trigger whose work is written down.
+    *
+    * @param book   where, or null
+    * @param ticket what it holds while it runs ({@code while-running}), or null
+    */
+   public void runWithHandlers(
+      ExecutionContext context,
+      IssueHandler onFailure,
+      IssueHandler onError,
+      LoadBook.Entry book,
+      OneAtATime.Ticket ticket
+   ) {
+      new ListRun(this, context, onFailure, onError, book, ticket).go();
    }
 
    public List<Step> steps() {
       return this.steps;
    }
 
-   private void runFrom(
-      ExecutionContext context,
-      int start,
-      IssueHandler onFailure,
-      IssueHandler onError
-   ) {
-      for (int index = start; index < this.steps.size(); index++) {
-         if (context.aborted()) {
-            return;
-         }
+   /** What it is called in the console. */
+   public String label() {
+      return this.label;
+   }
 
-         Step step = this.steps.get(index);
-         if (step.isDelay()) {
-            if (index + 1 < this.steps.size()) {
-               this.waitAt(context, index, step.delayMillis(), onFailure, onError);
+   Scheduler scheduler() {
+      return this.scheduler;
+   }
+
+   void logged(String message, Throwable error) {
+      this.onError.accept(message, error);
+   }
+
+   /** M43d: every trigger it may call, also from inside its other actions, in the order they are written. */
+   public List<RunTriggerAction> calls() {
+      List<RunTriggerAction> calls = new java.util.ArrayList<>();
+      for (Step step : this.everyStep()) {
+         if (step.action() instanceof RunTriggerAction call) {
+            calls.add(call);
+         } else if (step.action() instanceof RunRandomAction random) {
+            calls.addAll(random.choices()); // M17F.3: every target it may draw is a possible call
+         }
+      }
+
+      return calls;
+   }
+
+   /** M43d: every step, those inside others too, in the order they are written. */
+   public List<Step> everyStep() {
+      List<Step> all = new java.util.ArrayList<>();
+      java.util.ArrayDeque<Step> open = new java.util.ArrayDeque<>(this.steps);
+      while (!open.isEmpty()) {
+         Step step = open.pop();
+         all.add(step);
+         if (step.action() instanceof FlowAction flow) {
+            List<Step> inside = flow.lists().stream().flatMap(list -> list.steps().stream()).toList();
+            for (int at = inside.size() - 1; at >= 0; at--) {
+               open.push(inside.get(at));
             }
-            return;
-         }
-
-         long holds = this.observeAction(index + 1, step.action(), context, onFailure, onError);
-         if (holds > 0L && index + 1 < this.steps.size()) {
-            this.waitAt(context, index, holds, onFailure, onError);
-            return;
          }
       }
+
+      return all;
    }
 
-   /** The rest of the list runs later, unless the player has left by then. */
-   private void waitAt(ExecutionContext context, int index, long millis, IssueHandler onFailure, IssueHandler onError) {
-      if (!WaitingRuns.all().start(this, context.player(), millis, this.scheduler, () -> this.resume(context, index + 1, onFailure, onError))
-         && WaitingRuns.all().say(System.currentTimeMillis())) {
-         this.onError.accept(Messages.server("log.action.noRoomToWait", "label", this.label, "index", index + 1, "count", WaitingRuns.all().size()), null);
-      }
+   /**
+    * What came of beginning one action.
+    *
+    * @param holds how many milliseconds the list waits after it ({@link LastingAction}), or 0
+    * @param done  is over when the action is and whoever wants to know of a failure has been told
+    */
+   record Observed(long holds, CompletionStage<?> done) {
+      private static final CompletionStage<?> AT_ONCE = CompletableFuture.completedFuture(null);
    }
 
-   /** Runs one action; returns how many milliseconds the list waits after it ({@link LastingAction}), or 0. */
-   private long observeAction(
+   /** Runs one action. */
+   Observed observeAction(
       int index,
-      Action action,
+      Step step,
       ExecutionContext context,
       IssueHandler onFailure,
       IssueHandler onError
    ) {
+      Action action = step.action();
+      Action runs = step.to() == null ? action : new ToOthers(action, step.to(), this.scheduler);
       CompletionStage<ActionOutcome> stage;
       long holds = 0L;
       try {
-         if (action instanceof OutcomeAction outcomeAction) {
+         if (runs instanceof OutcomeAction outcomeAction) {
             stage = outcomeAction.runWithOutcome(context);
-         } else if (action instanceof LastingAction lasting) {
+         } else if (runs instanceof LastingAction lasting) {
             holds = lasting.runFor(context);
             stage = CompletableFuture.completedFuture(ActionOutcome.success());
          } else {
-            action.run(context);
+            runs.run(context);
             stage = CompletableFuture.completedFuture(ActionOutcome.success());
          }
 
          if (stage == null) {
             this.reportError(index, action, context,
                new com.bachcter.velocityconduit.i18n.Text.LocalizedState(com.bachcter.velocityconduit.i18n.Text.of("runtime.nullStage")), onError);
-            return holds;
+            return new Observed(holds, Observed.AT_ONCE);
          }
 
-         stage.whenComplete((outcome, throwable) -> {
+         return new Observed(holds, stage.whenComplete((outcome, throwable) -> {
             if (throwable != null) {
                Throwable cause = unwrap(throwable);
                this.reportError(index, action, context, cause, onError);
@@ -234,19 +307,33 @@ public final class ActionSequence implements Action {
                   callbackError
                );
             }
-         });
+         }));
       } catch (StackOverflowError overflow) {
          // A chain that recurses through 'run_trigger'/'then' can exhaust the stack. Swallowing it here would stop
          // the chain silently (no error, no limit report); let it reach the trigger manager, which reports the chain
          // as stopped instead of truncating it.
          throw overflow;
+      } catch (FlowAction.Failed failed) {
+         this.reportFailure(index, action, context, failed.text(), onFailure);
       } catch (Throwable throwable) {
          this.reportError(index, action, context, throwable, onError);
       }
-      return holds;
+      return new Observed(holds, Observed.AT_ONCE);
    }
 
-   private void reportError(
+   /** M43d: an action could not do what it says. */
+   void reportFailure(int index, Action action, ExecutionContext context, com.bachcter.velocityconduit.i18n.Text reason, IssueHandler onFailure) {
+      Issue issue = new Issue(index, action, ActionOutcome.failure(reason));
+      try {
+         if (!onFailure.handle(issue, context)) {
+            this.onError.accept(this.actionMessage(issue), null);
+         }
+      } catch (Exception handlerError) {
+         this.onError.accept(Messages.server("log.action.callbackFailed", "label", this.label, "index", index), handlerError);
+      }
+   }
+
+   void reportError(
       int index,
       Action action,
       ExecutionContext context,
@@ -263,17 +350,6 @@ public final class ActionSequence implements Action {
             Messages.server("log.action.handlerFailed", "label", this.label, "index", index),
             handlerError
          );
-      }
-   }
-
-   private void resume(
-      ExecutionContext context,
-      int index,
-      IssueHandler onFailure,
-      IssueHandler onError
-   ) {
-      if (context.player() == null || context.player().isActive()) {
-         this.runFrom(context, index, onFailure, onError);
       }
    }
 

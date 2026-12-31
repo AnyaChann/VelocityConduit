@@ -216,7 +216,7 @@ async function run(id, port) {
 
     // ---- an unsaved change, typed a moment ago ----
     await open("commands", "info");
-    await page.locator("#detail textarea").first().fill("typed just now");
+    await page.fill("#field-message", "typed just now");
     await press("#definition-show");
     now = await until(playing);
     var chat = await page.evaluate(function () { return showPanel && document.querySelector(".show-steps button") && document.getElementById("show-overlay") ? ANIM_RUN && true : false; });

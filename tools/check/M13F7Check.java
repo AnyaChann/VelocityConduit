@@ -82,18 +82,42 @@ public class M13F7Check {
          case "sound" -> "ui.toast.in";
          case "trigger" -> "other";
          case "command" -> "say hi";
+         case "key", "channel" -> "my:name";
+         case "links" -> "Website | https://example.com";
+         case "address" -> "localhost:25566";
+         case "players" -> "everyone";
          default -> "hi";
       };
    }
 
    /** A minimal entry the parser accepts for the registered type. */
    private static Map<String, Object> validEntry(ActionTypeRegistry.Type type) {
+      return validEntry(type, false);
+   }
+
+   private static Map<String, Object> validEntry(ActionTypeRegistry.Type type, boolean proxyWide) {
       Map<String, Object> entry = new LinkedHashMap<>();
       entry.put("type", type.id());
       for (ActionTypeRegistry.Field field : type.fields()) {
          if (field.required()) {
-            entry.put(field.key(), sample(field.key()));
+            List<Object> list = List.of(Map.of("type", "broadcast", "message", "hi")); // M43d: lists inside an action
+            List<Object> conditions = List.of(proxyWide ? Map.of("online_players", Map.of("min", 1)) : Map.of("permission", "a.b"));
+            entry.put(field.key(), switch (field.kind()) {
+               case ACTIONS -> list;
+               case CONDITION_TREE -> conditions;
+               case BRANCHES -> List.of(type.id().equals("choose") ? Map.of("if", conditions, "actions", list) : Map.of("actions", list));
+               default -> sample(field.key());
+            });
          }
+      }
+
+      // M43d: without a player it has to be said who gets it, or which server does it
+      if (proxyWide && type.acceptedKeys().contains("to") && !type.id().equals("animation")) {
+         entry.put("to", "everyone");
+      }
+
+      if (proxyWide && (type.id().equals("server_command") || type.id().equals("plugin_message"))) {
+         entry.put("server", "lobby");
       }
 
       if (type.id().equals("title")) {
@@ -101,7 +125,7 @@ public class M13F7Check {
       }
 
       // M17F: set_var's value is optional only for op: remove; the default op (set) needs one.
-      if (type.id().equals("set_var")) {
+      if (type.id().equals("set_var") || type.id().equals("set_global")) {
          entry.put("value", "1");
       }
 
@@ -131,15 +155,15 @@ public class M13F7Check {
 
    private static void contracts() {
       ActionTypeRegistry registry = REGISTRIES.actions();
-      check(registry.find("broadcast").acceptedKeys().equals(new java.util.LinkedHashSet<>(List.of("type", "message", "view_permission"))), "broadcast accepts type, message and view_permission");
+      check(registry.find("broadcast").acceptedKeys().equals(new java.util.LinkedHashSet<>(List.of("type", "message", "view_permission", "if"))), "broadcast accepts type, message, view_permission and if");
       check(registry.find("player_command").acceptedKeys().contains("runs-on") && !registry.find("console_command").acceptedKeys().contains("runs-on"), "runs-on belongs to player_command only");
       check(registry.kindOf("message") == FieldKind.MULTILINE_TEXT && registry.kindOf("volume") == FieldKind.NUMBER && registry.kindOf("sound") == FieldKind.STRING
             && registry.kindOf("fade-in") == FieldKind.NUMBER, "value kinds live in the field contract");
       check(registry.kindOf("not_a_field") == FieldKind.STRING && ActionSchema.kindOf(registry, "pitch") == FieldKind.NUMBER, "unknown keys read as text; the schema asks the registry");
 
-      check(ActionSchema.fieldsOf(registry, "delay").size() == 1 && ActionSchema.fieldsOf(registry, "delay").get(0).key().equals("delay")
-            && ActionSchema.fieldsOf(registry, "delay").get(0).required(), "delay has one required field, 'delay'");
-      check(ActionSchema.allowedKeys(registry, "delay").equals(new java.util.LinkedHashSet<>(List.of("delay"))), "a delay step has no 'type' key");
+      check(ActionSchema.fieldsOf(registry, "delay").size() == 2 && ActionSchema.fieldsOf(registry, "delay").get(0).key().equals("delay")
+            && ActionSchema.fieldsOf(registry, "delay").get(0).required(), "delay has its own field, 'delay', and if");
+      check(ActionSchema.allowedKeys(registry, "delay").equals(new java.util.LinkedHashSet<>(List.of("delay", "if"))), "a delay step has no 'type' key");
       check(!registry.isKnown("delay") && ActionSchema.isKnown(registry, "delay", Scope.COMMAND), "delay is offered in every scope but is not a registered type");
    }
 
@@ -197,19 +221,19 @@ public class M13F7Check {
 
    private static void slotDefinitions() {
       ActionSlotRegistry slots = REGISTRIES.slots();
-      check(slots.all().stream().map(ActionSlotRegistry.Slot::id).toList().equals(List.of("command_actions", "trigger_actions", "trigger_on_failure", "trigger_on_error")),
-         "the four initial slots, in display order");
+      check(slots.all().stream().map(ActionSlotRegistry.Slot::id).toList().equals(List.of("command_actions", "command_on_failure", "command_on_error", "trigger_actions", "trigger_on_failure", "trigger_on_error")),
+         "the slots of commands and of triggers, in display order");
       var command = slots.find(ActionSlotRegistry.COMMAND_ACTIONS);
       var triggerActions = slots.find(ActionSlotRegistry.TRIGGER_ACTIONS);
       var onFailure = slots.find(ActionSlotRegistry.TRIGGER_ON_FAILURE);
       var onError = slots.find(ActionSlotRegistry.TRIGGER_ON_ERROR);
-      check(command.owner() == Owner.COMMAND && command.key().equals("actions") && command.required() && !command.allowRunTrigger(), "the command slot: owned by a command, required, no run_trigger");
+      check(command.owner() == Owner.COMMAND && command.key().equals("actions") && command.required() && !command.allowRunTrigger(), "the command slot: owned by a command, required, with the types of commands");
       check(triggerActions.owner() == Owner.TRIGGER && triggerActions.required() && triggerActions.allowRunTrigger() && triggerActions.withThen(), "trigger actions: required, run_trigger allowed, 'then' follows");
       check(onFailure.key().equals("on_failure") && !onFailure.required() && !onFailure.withThen() && onError.key().equals("on_error") && !onError.required(), "handlers are optional and have no 'then'");
       check(command.scope(false) == Scope.COMMAND && command.scope(true) == Scope.COMMAND, "a command slot is always the command scope");
       check(triggerActions.scope(false) == Scope.TRIGGER && triggerActions.scope(true) == Scope.PROXY_TRIGGER, "a trigger slot follows the player/proxy context");
-      check(slots.ofKey(Owner.TRIGGER, "on_error") == onError && slots.ofKey(Owner.COMMAND, "on_error") == null, "a slot is found by owner and YAML key");
-      check(slots.of(Owner.TRIGGER).size() == 3 && slots.of(Owner.COMMAND).size() == 1, "slots by owner");
+      check(slots.ofKey(Owner.TRIGGER, "on_error") == onError && slots.ofKey(Owner.COMMAND, "on_error") != onError, "a slot is found by owner and YAML key");
+      check(slots.of(Owner.TRIGGER).size() == 3 && slots.of(Owner.COMMAND).size() == 3, "slots by owner");
       check(command.variables(false).isEmpty(), "a command slot's placeholders are the command's own parameters");
       check(TriggerFactory.VARIABLES == ActionSlotRegistry.TRIGGER_VARIABLES && TriggerFactory.PROXY_VARIABLES == ActionSlotRegistry.PROXY_TRIGGER_VARIABLES,
          "the trigger placeholders have one definition");
@@ -236,7 +260,7 @@ public class M13F7Check {
             for (String id : registry.types(Scope.TRIGGER).isEmpty() ? List.<String>of() : allTypeIds(registry)) {
                probes++;
                boolean isOffered = offered.contains(id);
-               Problems problems = parseSlot(slot, proxyWide, validEntry(registry.find(id)));
+               Problems problems = parseSlot(slot, proxyWide, validEntry(registry.find(id), proxyWide));
                boolean rejectedByType = problems.entries().stream().anyMatch(e -> e.level() == Problems.Level.ERROR
                   && (e.message().contains("invalid type") || e.message().contains("only available in triggers") || e.message().contains("needs a player")));
                if (isOffered && problems.hasErrors()) {
@@ -294,7 +318,7 @@ public class M13F7Check {
       Problems proxyHandler = loadTrigger(schedule + "  actions:\n    - type: broadcast\n      message: ok\n  on_failure:\n    - type: broadcast\n      message: \"%previous_server%\"\n");
       check(warnsPlaceholder(proxyHandler, "previous_server"), "a proxy-wide handler has no player placeholders");
       Problems proxyType = loadTrigger(schedule + "  actions:\n    - type: broadcast\n      message: ok\n  on_error:\n    - type: message\n      message: x\n");
-      check(proxyType.entries().stream().anyMatch(e -> e.level() == Problems.Level.ERROR && e.message().contains("needs a player")),
+check(proxyType.entries().stream().anyMatch(e -> e.level() == Problems.Level.ERROR && e.message().contains("no player in particular")),
          "a player-only action in a proxy-wide handler is refused like in the primary list");
 
       var document = DraftDocuments.load("seq:\n  type: sequence\n  command: /seq [who:string]\n  actions:\n    - type: message\n      message: \"%who% %failure_reason%\"\n    - type: run_trigger\n      trigger: x\n");
@@ -302,7 +326,7 @@ public class M13F7Check {
       CommandFactory.create(REGISTRIES, "seq", document.getSection("seq"), "c > seq", command);
       check(!warnsPlaceholder(command, "who"), "a command list reads the command's own parameters");
       check(warnsPlaceholder(command, "failure_reason"), "but not the trigger failure placeholders");
-      check(command.entries().stream().anyMatch(e -> e.level() == Problems.Level.ERROR && e.message().contains("only available in triggers")), "run_trigger is refused in a command list");
+      check(!command.hasErrors(), "run_trigger may stand in a command list (M43d)");
    }
 
    private static void gateA() {

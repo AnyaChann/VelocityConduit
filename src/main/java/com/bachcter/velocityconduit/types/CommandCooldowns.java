@@ -61,6 +61,13 @@ public final class CommandCooldowns {
       return left[0] <= 0L ? 0L : Math.max(1L, (left[0] + 999_999L) / 1_000_000L);
    }
 
+   /** M43c: the milliseconds that are left of a wait, without beginning one; 0 when it may run. */
+   public long left(UUID player, String command, long cooldownMillis) {
+      Run last = this.runs.get(new Key(player, command.toLowerCase(Locale.ROOT)));
+      long left = last == null ? 0L : cooldownMillis * 1_000_000L - (this.nanos.getAsLong() - last.at());
+      return left <= 0L ? 0L : Math.max(1L, (left + 999_999L) / 1_000_000L);
+   }
+
    /** How many waits are remembered; for the checks. */
    public int size() {
       return this.runs.size();

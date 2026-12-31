@@ -107,6 +107,16 @@
       "kind": "conditions"
     },
     {
+      "id": "commands",
+      "group": "reference",
+      "status": "ready"
+    },
+    {
+      "id": "actions",
+      "group": "reference",
+      "status": "ready"
+    },
+    {
       "id": "chains",
       "group": "reference",
       "status": "ready"

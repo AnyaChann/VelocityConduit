@@ -20,6 +20,9 @@ import com.bachcter.velocityconduit.triggers.TriggerSchedule;
 import com.bachcter.velocityconduit.triggers.TriggerSet;
 import com.bachcter.velocityconduit.util.Problems;
 import com.bachcter.velocityconduit.web.LiveFacts;
+import com.bachcter.velocityconduit.actions.Later;
+import com.bachcter.velocityconduit.actions.LoadBook;
+import com.bachcter.velocityconduit.actions.LoadNow;
 import com.bachcter.velocityconduit.web.OverviewFacts;
 import com.bachcter.velocityconduit.web.WebConfig;
 import com.bachcter.velocityconduit.web.WebServer;
@@ -88,6 +91,7 @@ public final class M40OverviewCheck {
       section("summer time, against the real clock of the triggers", M40OverviewCheck::summerTime);
       section("the page", M40OverviewCheck::page);
       section("the numbers alone", M40OverviewCheck::numbers);
+      section("what kept the plugin busy", M40OverviewCheck::load);
       section("who may ask", M40OverviewCheck::permission);
       section("a page left open", M40OverviewCheck::leftOpen);
       section("a busy network", M40OverviewCheck::busy);
@@ -380,6 +384,38 @@ public final class M40OverviewCheck {
       }
    }
 
+   /** M43b: a definition starts, and the plugin is busy with it for so many microseconds. */
+   private static LoadBook.Entry works(Web web, LoadBook.Kind kind, String name, long micros) {
+      LoadBook.Entry entry = web.book.of(kind, name);
+      if (kind != LoadBook.Kind.LOOK) entry.ran();
+      long began = entry.begin();
+      web.nanos.addAndGet(micros * 1000L);
+      entry.end(began);
+      return entry;
+   }
+
+   private static void load() throws Exception {
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE))) {
+         JsonObject none = web.get("/api/overview").getAsJsonObject("load");
+         check(none.getAsJsonArray("rows").size() == 0 && none.get("look").isJsonNull() && none.getAsJsonObject("rest").get("count").getAsInt() == 0, "nothing ran, nothing to show");
+         web.now.addAndGet(500_000L);
+         works(web, LoadBook.Kind.TRIGGER, "hello", 2_000L);
+         works(web, LoadBook.Kind.TRIGGER, "hello", 1_000L).waits();
+         works(web, LoadBook.Kind.COMMAND, "shop buy", 5_000L);
+         works(web, LoadBook.Kind.TRIGGER, "deleted", 10L).slowed();
+         works(web, LoadBook.Kind.LOOK, "", 700L);
+         JsonObject load = web.get("/api/overview").getAsJsonObject("load");
+         check(load.get("covered").getAsLong() == 500_000L && load.get("busy").getAsLong() == 8_710L && load.get("waiting").getAsInt() == 1 && load.get("behind").getAsInt() == 0, "the time, the work and what waits " + load);
+         check(load.getAsJsonArray("rows").toString().equals("[{\"runs\":1,\"busy\":5000,\"longest\":5000,\"kind\":\"commands\",\"name\":\"shop buy\",\"open\":\"shop\",\"waiting\":0,\"slowed\":0},"
+            + "{\"runs\":2,\"busy\":3000,\"longest\":2000,\"kind\":\"triggers\",\"name\":\"hello\",\"open\":\"hello\",\"waiting\":1,\"slowed\":0},"
+            + "{\"runs\":1,\"busy\":10,\"longest\":10,\"kind\":\"triggers\",\"name\":\"deleted\",\"open\":null,\"waiting\":0,\"slowed\":1}]"), "each with its own, a subcommand opens its command, what is gone opens nothing " + load.get("rows"));
+         check(load.getAsJsonObject("look").get("busy").getAsLong() == 700L, "the look at all players apart");
+         web.behind = 12;
+         load = web.live(web.get("/api/overview")).getAsJsonObject("load");
+         check(load.get("behind").getAsInt() == 12 && load.get("slow").getAsInt() == 3 && load.getAsJsonArray("rows").size() == 3, "what stands in line is told while the page is open");
+      }
+   }
+
    private static void permission() throws Exception {
       try (Web web = new Web(Set.of())) {
          check(web.send("GET", "/api/overview").statusCode() == 403 && web.send("GET", "/api/overview/live").statusCode() == 403, "whoever may not look into Weditor gets nothing");
@@ -425,15 +461,19 @@ public final class M40OverviewCheck {
             web.history.record("network-trigger-" + run % 100, id(run % 1000), "Player_" + run % 1000, "server_switch", RunHistory.Outcome.RAN, null);
          }
 
+         for (int at = 0; at < 100; at++) works(web, LoadBook.Kind.TRIGGER, "network-trigger-" + at, 1_000_000L - at);
+         web.book.of(LoadBook.Kind.TRIGGER, "network-trigger-99").slowed();
          web.now.addAndGet(1000L);
          HttpResponse<String> whole = web.send("GET", "/api/overview");
          JsonObject page = json(whole);
          check(page.getAsJsonObject("runs").getAsJsonArray("triggers").size() == 100 && page.get("servers").getAsJsonArray().size() == 40 && page.getAsJsonArray("next").size() == 20, "1,000 players, 40 servers, 100 triggers, 20,000 runs");
-         check(whole.body().length() < 24_000, "the whole page is " + whole.body().length() / 1000 + " kB");
+         JsonObject load = page.getAsJsonObject("load"), rest = load.getAsJsonObject("rest");
+         check(load.getAsJsonArray("rows").size() == 26 && rest.get("count").getAsInt() == 74 && rest.get("runs").getAsInt() == 74, "the 25 that were the most work, the one that was slowed down, and the other 74 as one");
+         check(whole.body().length() < 28_000, "the whole page is " + whole.body().length() / 1000 + " kB");
          web.now.addAndGet(5000L);
          for (int run = 0; run < 10; run++) ran(web.history, "network-trigger-" + run);
          HttpResponse<String> live = web.send("GET", web.livePath(page));
-         check(json(live).getAsJsonObject("runs").getAsJsonArray("triggers").size() == 10 && live.body().length() < 4_000, "the numbers after five seconds are " + live.body().length() + " bytes");
+         check(json(live).getAsJsonObject("runs").getAsJsonArray("triggers").size() == 10 && live.body().length() < 8_000, "the numbers after five seconds are " + live.body().length() + " bytes");
          double all = median(web, "/api/overview", 15), few = median(web, web.livePath(page), 60);
          // on this machine about 20 ms and 1 ms; the limits only catch something that grows with the players
          check(all < 1000 && few < 200, String.format(java.util.Locale.ROOT, "answered in %.1f ms and %.1f ms (median)", all, few));
@@ -468,6 +508,9 @@ public final class M40OverviewCheck {
       final AtomicInteger lobby = new AtomicInteger(5);
       final List<String> more = new ArrayList<>();
       final RunHistory history = new RunHistory(this.now::get);
+      final AtomicLong nanos = new AtomicLong();
+      final LoadBook book = new LoadBook(this.now::get, this.nanos::get);
+      int behind;
       final WebServer server;
       final HttpClient client = HttpClient.newHttpClient();
       String cookie;
@@ -526,6 +569,11 @@ public final class M40OverviewCheck {
                @Override
                public List<TriggerManager.Upcoming> upcoming(long moment) {
                   return world.manager.upcoming(moment);
+               }
+
+               @Override
+               public LoadNow load() {
+                  return LoadNow.of(Web.this.book, new Later.Load(Web.this.behind, 9, 3), (kind, name) -> !name.equals("deleted"));
                }
             });
             if (servers == null) {

@@ -49,10 +49,8 @@ public final class M38aDefaultsCheck {
 
    /** What the default files, the presets and the Wiki's worked examples do not show, and why. New vocabulary goes into one of them, or here. */
    private static final Map<String, String> NOT_SHOWN = new TreeMap<>(Map.ofEntries(
-      Map.entry("action clear_title", "only useful together with a title of another plugin"),
       Map.entry("action kick", "disconnects a player; not something to switch on by accident"),
       Map.entry("action player_command", "the alias type does the same for a command, and it depends on the backend's commands"),
-      Map.entry("action transfer", "needs a second network that accepts transfers"),
       Map.entry("event brand_received", "for finding out about clients; there is nothing to show the player"),
       Map.entry("event locale_change", "for servers with their own translations"),
       Map.entry("event proxy_reload", "fires on Velocity's own reload, which few networks use"),
@@ -60,7 +58,7 @@ public final class M38aDefaultsCheck {
    ));
 
    /** Command types and actions that only the player who sets them off notices. */
-   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "delay", "message", "title", "actionbar", "bossbar", "sound", "animation");
+   private static final Set<String> SELF_ONLY = Set.of("message_self", "server", "sequence", "list", "set_var", "delay", "message", "title", "actionbar", "bossbar", "sound", "animation", "repeat", "random");
 
    private static final Set<String> USED = new TreeSet<>();
 
@@ -71,8 +69,8 @@ public final class M38aDefaultsCheck {
       Set<String> triggerNames = names(triggers);
 
       System.out.println("-- the default files");
-      check(commandNames.equals(Set.of("showcase", "train", "liftoff", "fortune", "network", "celebrate")) && triggerNames.size() == 9, "a new server has six commands and nine triggers to look at " + commandNames + " " + triggerNames);
-      check(enabled(commands).size() == 5 && !enabled(commands).contains("celebrate") && enabled(triggers).isEmpty(), "the commands for who types them are switched on, the one for everyone and the triggers are not " + enabled(commands) + " " + enabled(triggers));
+      check(commandNames.equals(Set.of("showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate")) && triggerNames.size() == 10, "a new server has ten commands and ten triggers to look at " + commandNames + " " + triggerNames);
+      check(enabled(commands).size() == 8 && !enabled(commands).contains("celebrate") && !enabled(commands).contains("callstaff") && enabled(triggers).isEmpty(), "the commands for who types them are switched on, the ones that reach others and the triggers are not " + enabled(commands) + " " + enabled(triggers));
       List<String> reaching = new ArrayList<>();
       for (String name : enabled(commands)) {
          Map<String, Object> body = plain(commands.getSection(name));
@@ -189,7 +187,7 @@ public final class M38aDefaultsCheck {
          }
          for (Map.Entry<?, ?> entry : map.entrySet()) {
             if (kind == DraftTarget.Kind.COMMAND && "subcommands".equals(entry.getKey())) {
-               for (Object child : ((Map<?, ?>) entry.getValue()).values()) USED.add("command " + ((Map<?, ?>) child).get("type"));
+               ((Map<?, ?>) entry.getValue()).forEach((name, child) -> gather(kind, Map.of(String.valueOf(name), child)));
             } else if (entry.getValue() instanceof Collection<?>) {
                Set<String> types = new TreeSet<>();
                collect(entry.getValue(), "type", types);

@@ -1,0 +1,17 @@
+preset:
+  format: 1
+  name: Where is a player
+  description: Staff ask on which server somebody is, and go there with a click.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+
+commands:
+  find:
+    type: find
+    command: /find [who:player]
+    permission: ${permission}
+    message: <white>%found_player%</white> <gray>is on <click:run_command:'/server %found_server%'><hover:show_text:'<aqua>Go there'><aqua>%found_server%</aqua></hover></click>
+    offline: <gray>%who% is not online.

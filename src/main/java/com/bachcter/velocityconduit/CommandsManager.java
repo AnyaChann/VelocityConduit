@@ -7,8 +7,11 @@ import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.triggers.TriggerManager;
 import com.bachcter.velocityconduit.triggers.TriggerSet;
 import com.bachcter.velocityconduit.registry.RegistrySet;
+import com.bachcter.velocityconduit.types.commands.BlockCommand;
 import com.bachcter.velocityconduit.types.BaseCommand;
 import com.bachcter.velocityconduit.types.CommandFactory;
+import com.bachcter.velocityconduit.types.CommandType;
+import com.bachcter.velocityconduit.util.BlockedCommands;
 import com.bachcter.velocityconduit.util.CommandRegisterer;
 import com.bachcter.velocityconduit.util.CommandValidator;
 import com.bachcter.velocityconduit.util.Problems;
@@ -99,7 +102,7 @@ public class CommandsManager {
       TriggerManager triggerManager = this.plugin.getTriggerManager();
       // The chain limits just read are used for this load's depth check, but only go live together with the triggers.
       ChainSettings chain = configManager.getChainSettings();
-      TriggerSet triggerSet = triggerManager.parse(configManager.getTriggerSources(), problems, chain);
+      TriggerSet triggerSet = triggerManager.parse(configManager.getTriggerSources(), problems, chain, parsed.calls());
       // M16: conditions and placeholders that need an integration which is not active are valid, but say so.
       if (this.plugin.getIntegrations() != null) {
          com.bachcter.velocityconduit.integration.IntegrationDependencies.warn(configManager.getSources(), this.registries, this.plugin.getIntegrations()::report, problems);
@@ -119,6 +122,7 @@ public class CommandsManager {
             LoadReport.Change.triggers(this.lastSignatures, now).forEach(triggerManager.history()::changed);
          }
          this.lastSignatures = now;
+         com.bachcter.velocityconduit.actions.LiveDefinitions.are(now);
          this.loads++;
       }
 
@@ -252,11 +256,15 @@ public class CommandsManager {
             } else {
                command.loadedFrom(source.file());
                boolean aliasConflict = false;
-               for (String alias : command.aliases) {
+               for (String alias : command instanceof BlockCommand block ? block.blocked() : command.aliases) {
                   if (CommandValidator.isReservedCommandName(alias)) {
                      problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandsManager.reservedAlias", "alias", alias));
                      aliasConflict = true;
                      continue;
+                  }
+
+                  if (command.type == CommandType.BLOCK) {
+                     continue; // it takes no name: several may keep back the same one, each from others
                   }
 
                   String aliasKey = alias.toLowerCase(Locale.ROOT);
@@ -273,6 +281,7 @@ public class CommandsManager {
 
                loaded.add(command);
                List<BaseCommand> children = CommandFactory.createSubcommands(registries, section, where, problems);
+               CommandFactory.join(command, children, where, problems);
                if (!children.isEmpty()) {
                   loadedSubcommands.put(key, children);
                }
@@ -285,6 +294,21 @@ public class CommandsManager {
 
    /** Result of parsing the command definitions of a load. */
    public record ParsedCommands(List<BaseCommand> commands, Map<String, List<BaseCommand>> subcommands, int disabled, int skipped) {
+      /** M43d: every trigger a command may start, for the check that it is there. */
+      public List<com.bachcter.velocityconduit.actions.RunTriggerAction> calls() {
+         List<com.bachcter.velocityconduit.actions.RunTriggerAction> calls = new ArrayList<>();
+         this.commands.forEach(command -> collect(command, calls));
+         return calls;
+      }
+
+      private static void collect(BaseCommand command, List<com.bachcter.velocityconduit.actions.RunTriggerAction> calls) {
+         if (command.action() instanceof com.bachcter.velocityconduit.actions.ActionSequence sequence) {
+            calls.addAll(sequence.calls());
+         }
+
+         command.usages().forEach(usage -> collect(usage, calls));
+         command.children().forEach(child -> collect(child, calls));
+      }
    }
 
    /** The names (and aliases) this plugin has registered, so a reload can tell its own from another plugin's. */
@@ -295,12 +319,17 @@ public class CommandsManager {
    }
 
    private void register(boolean startup) {
+      BlockedCommands.all().replace(this.commands);
       // M34a: a registration that went well prints nothing (the report says what was loaded); M35a: on a reload too,
       // where it printed "Registering commands..." and "Successfully registered N commands!" before the same report
       if (!this.commands.isEmpty()) {
 
          CommandManager taken = this.plugin.getProxy().getCommandManager();
          for (BaseCommand command : this.commands) {
+            if (command.type == CommandType.BLOCK) {
+               continue; // M43c: a command of somebody else, which it only keeps back
+            }
+
             try {
                // M34c: a name Velocity or another plugin already answers to is replaced; say so, once, at load
                List<String> names = new ArrayList<>(List.of(command.name));
@@ -372,6 +401,10 @@ public class CommandsManager {
          // the old ones, so a command a player types during a reload is never unknown for a moment.
          Set<String> remaining = new HashSet<>();
          for (BaseCommand command : this.commands) {
+            if (command.type == CommandType.BLOCK) {
+               continue;
+            }
+
             remaining.add(command.name);
             if (command.aliases != null) {
                remaining.addAll(command.aliases);

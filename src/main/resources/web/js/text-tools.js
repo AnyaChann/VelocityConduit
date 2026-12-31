@@ -316,8 +316,12 @@ function textTyped(id) {
 }
 
 // For the texts of a command's own form and of its actions, and for those of a trigger's action list.
-function textPlaceHere(slot) {
-  if (state.kind === "commands") return { player: true, own: textTyped("field-command") };
+function textPlaceHere(place) {
+  var slot = place && place.slot, failed = slot && slot !== "actions" ? (((wiki.reference || {}).values) || []).filter(function (value) { return value.group === "failure"; }).map(function (value) { return { id: value.id }; }) : [];
+  if (state.kind === "commands") {
+    var row = place && place.part && treePart(place.part);
+    return { player: true, own: failed.concat(row ? row.arguments.map(function (one) { return { id: one.name, typed: true }; }) : textTyped("field-command")) };
+  }
   var trigger = (state.detail && state.detail.trigger) || {}, values = trigger.values || {}, reference = wiki.reference || {};
   var events = (trigger.events || referenceNameList(values.on)).map(function (id) { return (reference.events || []).filter(function (one) { return one.id === id; })[0]; }).filter(Boolean);
   var contexts = Object.create(null);

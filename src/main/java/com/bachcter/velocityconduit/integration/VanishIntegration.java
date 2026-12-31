@@ -45,6 +45,7 @@ public final class VanishIntegration extends PluginApiIntegration {
    @Override
    protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       this.installed = true;
+      com.bachcter.velocityconduit.util.HiddenPlayers.install(this::hidden);
       Object instance = container.getInstance().orElse(null);
       if (instance == null) {
          return Messages.server("log.integration.plugin.apiNotReady");
@@ -112,7 +113,7 @@ public final class VanishIntegration extends PluginApiIntegration {
    }
 
    /** Whether the player is hidden; null when a vanish plugin is there and cannot say. */
-   private Boolean hidden(UUID player) {
+   public Boolean hidden(UUID player) {
       if (!this.installed) {
          return Boolean.FALSE;
       }

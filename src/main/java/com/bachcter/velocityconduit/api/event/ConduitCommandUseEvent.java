@@ -20,7 +20,7 @@ public final class ConduitCommandUseEvent {
 
    /**
     * @param command    the command definition's name
-    * @param subcommand the subcommand reached, or null
+    * @param subcommand the subcommand reached, or null; one below another with the words that lead to it, such as {@code home set}
     * @param player     who typed it
     * @param label      the name it was typed as (the command's name or one of its aliases)
     * @param line       the whole line, without the leading {@code /}
@@ -38,7 +38,7 @@ public final class ConduitCommandUseEvent {
       return this.command;
    }
 
-   /** The subcommand reached, when the line named one. */
+   /** The subcommand reached, when the line named one. Since 1.14.0 there may be some below others: then the words that lead to it, such as {@code home set}. */
    public Optional<String> subcommand() {
       return Optional.ofNullable(this.subcommand);
    }

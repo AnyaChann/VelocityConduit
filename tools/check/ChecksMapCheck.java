@@ -39,6 +39,7 @@ public final class ChecksMapCheck {
       Map.entry("web-m40-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
       Map.entry("web-overview-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
       Map.entry("web-start-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
+      Map.entry("web-parts-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
       Map.entry("web-show-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
       Map.entry("web-text-acceptance.cjs", "Node, playwright with Chromium, axe-core"),
       Map.entry("web-jobs-acceptance.cjs", "Node, playwright with Chromium, axe-core"),

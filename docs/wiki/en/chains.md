@@ -61,16 +61,52 @@ cooldown and counters of such a trigger, but of no other one.
 
 A trigger may start itself or a trigger that leads back to it. When a trigger in the loop refuses, the loop goes back to its first trigger; when that one refuses as well, the loop ends quietly. A loop that nothing stops runs until `chain.max-runs`; add a `delay` to slow it down.
 
+### A loop without end
+
+Set `chain.max-runs` to `0`, and a chain has no limit. It goes on until a trigger in it refuses, the player leaves, or you switch the trigger off.
+
+- **With a pause in every turn**, even a `delay` of one tick, the loop runs at its own pace.
+- **Without a pause**, it makes 100 runs at once and then 20 a second, so it does not hold up the proxy. The console says so once, and `/velocityconduit load` names it.
+- **When each run starts more than one other**, the chain grows and grows. It is stopped when 10,000 of its runs wait at the same moment.
+
+This moving line stays above the hotbar as long as the player is online:
+
+```yaml
+triggers:
+  hotbar-tip:
+    on: [join, chain]
+    while-running: skip
+    actions:
+      - type: actionbar
+        message: "<gray>Use <yellow>/menu <gray>to begin"
+      - delay: 2s
+      - type: actionbar
+        message: "<gray>Use <gold>/vote <gray>for a reward"
+      - delay: 2s
+    then: [hotbar-tip]
+```
+
 ## Limits in config.yaml
 
 | Setting | Default | Range | What it limits |
 |---|---|---|---|
 | `chain.max-depth` | 100 | 1–1000 | Levels in a chain; a whole loop counts as one. A deeper chain is a load error. |
-| `chain.max-runs` | 100 | 1–100000 | Trigger runs in one chain, every call and every turn of a loop counted. |
+| `chain.max-runs` | 100 | 0–100000 | Trigger runs in one chain, every call and every turn of a loop counted. `0` is no limit. |
 | `chain.retries` | 3 | 0–100 | Retries of a target that refused. |
 | `chain.retry-delay` | 1s | 100ms–1h | Time between two retries. |
 
 All four can be changed in the [Configs tab](configs).
+
+## When it starts again before it is over
+
+A trigger with a `delay` may start again for the same player while its last run is still going on. `while-running` says what happens then. A command that runs a list of actions has the same setting.
+
+| `while-running` | What happens |
+|---|---|
+| `together` | Both run side by side. This is the default. |
+| `skip` | The new one does not start. |
+| `restart` | The last one ends where it stands, and the new one starts. |
+| `queue` | The new one waits until the last one is over. |
 
 ## When an action fails: on_failure and on_error
 

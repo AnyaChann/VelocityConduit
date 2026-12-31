@@ -144,7 +144,7 @@ public final class ShowMe {
          VisibleAction action = step.action();
          VisibleAction.Showing showing;
          try {
-            showing = action.showing(this.context);
+            showing = action.showing(this.context.withValues(step.values()));
          } catch (RuntimeException error) {
             ShowMe.this.onError.accept(error);
             return 0L;

@@ -1,10 +1,16 @@
 package com.bachcter.velocityconduit.editor;
 
 import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
+import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
+import com.bachcter.velocityconduit.actions.ForEachAction;
+import com.bachcter.velocityconduit.actions.RepeatAction;
+import com.bachcter.velocityconduit.editor.schema.ActionSchema;
 import com.bachcter.velocityconduit.editor.schema.CommandSchema;
+import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.editor.schema.FieldSpec;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
+import com.bachcter.velocityconduit.types.CommandFactory;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import com.bachcter.velocityconduit.util.CommandValidator;
 import com.bachcter.velocityconduit.util.Problems;
@@ -26,6 +32,11 @@ public final class PresetTexts {
     * @param values the values of the run ({@code %name%} without the %) that every place it goes to can fill
     */
    public record Place(boolean player, List<String> values) {
+      private Place with(List<CommandParameter> more) {
+         List<String> all = new ArrayList<>(this.values);
+         more.stream().map(one -> one.name).filter(name -> !all.contains(name)).forEach(all::add);
+         return new Place(this.player, all);
+      }
    }
 
    private final RegistrySet registries;
@@ -52,12 +63,17 @@ public final class PresetTexts {
    }
 
    private void command(String name, Map<?, ?> body) {
+      this.command(name, string(body.get("command")), body);
+   }
+
+   /** @param line what can be typed */
+   private void command(String name, String line, Map<?, ?> body) {
       Set<String> texts = new LinkedHashSet<>();
       for (FieldSpec field : CommandSchema.form(this.registries.commands(), string(body.get(CommandSchema.TYPE))).fields()) {
          if (field.formatted()) texts.add(field.key());
       }
       Set<String> values = new LinkedHashSet<>();
-      List<CommandParameter> typed = body.get("command") == null ? null : CommandValidator.parseCommandLine(name, string(body.get("command")), "", new Problems());
+      List<CommandParameter> typed = line.isEmpty() ? null : CommandValidator.parseArguments(line, "command", "", new Problems());
       if (typed != null) typed.forEach(parameter -> values.add(parameter.name));
       Place place = new Place(true, List.copyOf(values));
       body.forEach((key, value) -> {
@@ -65,8 +81,12 @@ public final class PresetTexts {
             children.forEach((child, under) -> {
                if (under instanceof Map<?, ?> fields) this.command(string(child), fields); else this.use(under, false, place);
             });
-         } else if (key.equals("actions")) {
-            this.actions(value, place);
+         } else if (key.equals(CommandFactory.USAGES) && value instanceof List<?> usages) {
+            usages.forEach(usage -> {
+               if (usage instanceof Map<?, ?> fields) this.command(name, string(fields.get(CommandFactory.ARGUMENTS)), fields); else this.use(usage, false, place);
+            });
+         } else if (key.equals("actions") || key.equals("on_failure") || key.equals("on_error")) {
+            this.actions(value, key.equals("actions") ? place : new Place(true, java.util.stream.Stream.concat(place.values().stream(), ActionSlotRegistry.FAILURE_VARIABLES.stream().map(one -> one.name)).toList()));
          } else {
             this.use(value, texts.contains(string(key)), place);
          }
@@ -104,7 +124,31 @@ public final class PresetTexts {
       for (Object item : value instanceof List<?> list ? list : value == null ? List.of() : List.of(value)) {
          if (item instanceof Map<?, ?> action) {
             List<String> texts = this.registries.actions().formattedKeys(string(action.get("type")));
-            action.forEach((key, field) -> this.use(field, texts.contains(string(key)), place));
+            String type = ActionTypeRegistry.normalise(string(action.get("type")));
+            // M43d: what the lists inside it know besides
+            Place inside = switch (type) {
+               case "repeat" -> place.with(RepeatAction.VALUES);
+               case "for_each" -> new Place(true, place.values()).with(ForEachAction.VALUES);
+               default -> place;
+            };
+            action.forEach((key, field) -> {
+               FieldKind kind = ActionSchema.kindOf(this.registries.actions(), type, string(key));
+               if (kind == FieldKind.ACTIONS) {
+                  this.actions(field, inside);
+               } else if (kind == FieldKind.BRANCHES && field instanceof List<?> branches) {
+                  for (Object branch : branches) {
+                     if (branch instanceof Map<?, ?> one) {
+                        one.forEach((name, held) -> {
+                           if (name.equals("actions")) this.actions(held, inside); else this.use(held, false, place);
+                        });
+                     } else {
+                        this.use(branch, false, place);
+                     }
+                  }
+               } else {
+                  this.use(field, texts.contains(string(key)), place);
+               }
+            });
          } else {
             this.use(item, false, place);
          }

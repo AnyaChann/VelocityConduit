@@ -75,10 +75,10 @@
     },
     {
       "title": "Build a console command with steps and subcommands",
-      "description": "A command of the type **Console steps** runs one or more commands in order. Any command can also have one level of subcommands.",
+      "description": "A command of the type **Console steps** runs one or more commands in order. Any command can also have subcommands, up to eight levels deep.",
       "steps": [
         "Choose the type **Console steps**, then press **Add step** under **Actions**. Each step keeps its key in the file: the arrows move a step, and **Copy** gives the copy a key of its own.",
-        "Open **Subcommands** to add one, such as `rules` for `/info rules`. Each has its own type, permission, message and actions or steps. A subcommand cannot hold further subcommands, and its aliases are ignored.",
+        "Open **Subcommands** to add one, such as `rules` for `/info rules`. Each has its own type, permission, message and actions or steps. It can have aliases and subcommands of its own.",
         "Rename a subcommand in its own form; its other fields are kept. A field that the chosen type does not use stays in the file, is listed under the form, and is used again when you change the type back.",
         "A command with console steps is always saved from the console: the button then reads **Get the console code** instead of **Save**."
       ]

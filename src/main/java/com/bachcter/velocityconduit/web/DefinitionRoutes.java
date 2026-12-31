@@ -463,6 +463,13 @@ final class DefinitionRoutes {
          return;
       }
 
+      // M43d: a short form as the list of actions that does the same; it is put into the draft as typed YAML is
+      if (action.equals("full") && kind == DraftTarget.Kind.COMMAND) {
+         this.owner.requireMethod(exchange, method, "GET");
+         this.handleFullForm(exchange, actor, name);
+         return;
+      }
+
       if (action.equals("enabled")) {
          this.owner.requireMethod(exchange, method, "POST");
          Map<String, Object> body = this.owner.objectBody(exchange);
@@ -539,6 +546,27 @@ final class DefinitionRoutes {
          return;
       }
 
+      // M43c: the subcommands and usages of a command, and the form of one of them
+      if (kind == DraftTarget.Kind.COMMAND && (action.equals("parts") || action.equals("form") && method.equals("GET"))) {
+         this.owner.requireMethod(exchange, method, "GET");
+         EditorBrowser.View view = action.equals("parts") ? this.owner.browser.partList(actor, name) : this.owner.browser.commandForm(actor, name, partAsked(exchange));
+         if (view instanceof EditorBrowser.Failure failure) {
+            this.owner.send(exchange, 404, WebViews.failure(failure.text()), null);
+            return;
+         }
+
+         Map<String, Object> out = new LinkedHashMap<>();
+         out.put(action, view instanceof EditorBrowser.PartList list ? WebViews.partList(list) : WebViews.commandForm((EditorBrowser.CommandForm)view));
+         this.owner.send(exchange, 200, out, null);
+         return;
+      }
+
+      if (kind == DraftTarget.Kind.COMMAND && action.equals("usages")) {
+         this.owner.requireMethod(exchange, method, "POST");
+         this.handleUsages(exchange, actor, name);
+         return;
+      }
+
       if (action.equals("form")) {
          this.owner.requireMethod(exchange, method, "POST");
          this.handleForm(exchange, actor, kind, name);
@@ -588,6 +616,36 @@ final class DefinitionRoutes {
       out.put("fromDraft", source.fromDraft());
       out.put("editable", source.editable());
       out.put("stamp", source.stamp());
+      this.owner.send(exchange, 200, out, null);
+   }
+
+   /** M43d: {@code GET /api/commands/<name>/full?part=}: the {@code yaml} to send to {@code /yaml} with its {@code stamp}, its lines with what goes and comes, and what is different then. */
+   private void handleFullForm(HttpExchange exchange, EditorActor actor, String name) throws IOException {
+      EditorBrowser.FullFormView view;
+      try {
+         view = this.owner.browser.fullForm(actor, name, partAsked(exchange), name0 -> this.owner.live().knowsCommand(name0));
+      } catch (EditorService.EditorPermissionException e) {
+         this.owner.error(exchange, 403, e.text());
+         return;
+      } catch (EditorBrowser.EditorOperationException e) {
+         this.owner.error(exchange, 404, e.text());
+         return;
+      } catch (Exception e) {
+         this.owner.error(exchange, 422, com.bachcter.velocityconduit.i18n.Text.of("diag.export.cannotShow", "name", name));
+         return;
+      }
+
+      if (view.turned() == null) {
+         this.owner.error(exchange, 422, com.bachcter.velocityconduit.i18n.Text.of("diag.fullForm.notThis", "name", name));
+         return;
+      }
+
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("yaml", view.turned().yaml());
+      out.put("stamp", view.source().stamp());
+      out.put("lines", view.turned().lines().stream().map(line -> line.sign() + line.text()).toList());
+      out.put("notes", view.turned().notes().stream().map(com.bachcter.velocityconduit.i18n.Text::english).toList());
+      out.put("noteTexts", view.turned().notes().stream().map(com.bachcter.velocityconduit.i18n.Text::toJson).toList());
       this.owner.send(exchange, 200, out, null);
    }
 
@@ -653,7 +711,7 @@ final class DefinitionRoutes {
 
    private void handleActionList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
       String slot = WebServer.parseQuery(exchange.getRequestURI().getRawQuery()).get("slot");
-      EditorBrowser.View view = this.owner.browser.draftActionList(actor, kind, name, slot);
+      EditorBrowser.View view = this.owner.browser.actionList(actor, kind, name, partAsked(exchange), slot);
       if (!(view instanceof EditorBrowser.ActionList list)) {
          this.owner.send(exchange, 404, WebViews.failure(WebServer.failureOf(view)), null);
          return;
@@ -665,6 +723,17 @@ final class DefinitionRoutes {
       this.owner.send(exchange, 200, out, null);
    }
 
+   /** M43c: which part of a command it is about ({@code home}, {@code #2}); empty for the command itself. */
+   private static String partAsked(HttpExchange exchange) {
+      String part = WebServer.parseQuery(exchange.getRequestURI().getRawQuery()).get("part");
+      return part == null ? "" : part;
+   }
+
+   private static String part(Map<String, Object> body) {
+      String part = WebServer.string(body.get("part"));
+      return part == null ? "" : part;
+   }
+
    private void handleActionMutation(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
       Map<String, Object> body = this.owner.objectBody(exchange);
       if (!this.revisionOk(exchange, actor, kind, name, body)) {
@@ -673,15 +742,19 @@ final class DefinitionRoutes {
 
       String op = WebServer.string(body.get("op"));
       String slot = WebServer.string(body.get("slot"));
+      String part = part(body);
       EditorBrowser.Operation operation = switch (op == null ? "" : op) {
-         case "add" -> this.owner.browser.addAction(actor, kind, name, slot, WebServer.string(body.get("type")), fields(body.get("fields")));
-         case "copy" -> this.owner.browser.duplicateAction(actor, kind, name, slot, intField(body, "index"));
-         case "remove" -> this.owner.browser.deleteAction(actor, kind, name, slot, intField(body, "index"));
-         case "move" -> this.owner.browser.moveAction(actor, kind, name, slot, intField(body, "index"), intField(body, "delta"));
+         case "add" -> this.owner.browser.addAction(actor, kind, name, part, slot, WebServer.string(body.get("type")), fields(body.get("fields")));
+         case "copy" -> this.owner.browser.duplicateAction(actor, kind, name, part, slot, intField(body, "index"));
+         case "remove" -> this.owner.browser.deleteAction(actor, kind, name, part, slot, intField(body, "index"));
+         case "move" -> this.owner.browser.moveAction(actor, kind, name, part, slot, intField(body, "index"), intField(body, "delta"));
          case "edit" -> this.owner.browser.editAction(
-            actor, kind, name, slot, intField(body, "index"), WebServer.string(body.get("type")), fields(body.get("fields"))
+            actor, kind, name, part, slot, intField(body, "index"), WebServer.string(body.get("type")), fields(body.get("fields"))
          );
-         case "replace" -> this.owner.browser.replaceActions(actor, kind, name, slot, intField(body, "index"), intField(body, "count"), entries(body.get("list")));
+         case "branch" -> this.owner.browser.changeBranch(actor, kind, name, part, slot, intField(body, "index"), new ActionLists.BranchChange(
+            String.valueOf(body.get("change")), body.get("branch") == null ? -1 : intField(body, "branch"), body.get("delta") == null ? 0 : intField(body, "delta"), fields(body.get("values"))
+         ));
+         case "replace" -> this.owner.browser.replaceActions(actor, kind, name, part, slot, intField(body, "index"), intField(body, "count"), entries(body.get("list")));
          default -> null;
       };
       if (operation == null) {
@@ -689,12 +762,12 @@ final class DefinitionRoutes {
          return;
       }
 
-      this.sendMutation(exchange, actor, operation.validation(), operation.session().target().kind(), operation.session().target().name(), slot);
+      this.sendMutation(exchange, actor, operation.validation(), operation.session().target().kind(), operation.session().target().name(), part, slot);
    }
 
    /** M13F F4.2/F4.3: the console_command step list or the subcommand list of a command. */
    private void handleNestedList(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, boolean steps) throws IOException {
-      EditorBrowser.View view = steps ? this.owner.browser.stepList(actor, kind, name) : this.owner.browser.subcommandList(actor, kind, name);
+      EditorBrowser.View view = steps ? this.owner.browser.stepList(actor, kind, name, partAsked(exchange)) : this.owner.browser.subcommandList(actor, kind, name, partAsked(exchange));
       if (view instanceof EditorBrowser.Failure failure) {
          this.owner.send(exchange, 404, WebViews.failure(failure.text()), null);
          return;
@@ -722,25 +795,26 @@ final class DefinitionRoutes {
 
       String op = WebServer.string(body.get("op"));
       String op0 = op == null ? "" : op;
+      String part = part(body);
       EditorBrowser.Operation operation = null;
       if (steps) {
          String key = WebServer.string(body.get("key"));
          operation = switch (op0) {
-            case "add" -> this.owner.browser.addStep(actor, kind, name, fields(body.get("fields")));
-            case "edit" -> this.owner.browser.editStep(actor, kind, name, key, fields(body.get("fields")));
-            case "remove" -> this.owner.browser.deleteStep(actor, kind, name, key);
-            case "copy" -> this.owner.browser.copyStep(actor, kind, name, key);
-            case "move" -> this.owner.browser.moveStep(actor, kind, name, key, intField(body, "delta"));
+            case "add" -> this.owner.browser.addStep(actor, kind, name, part, fields(body.get("fields")));
+            case "edit" -> this.owner.browser.editStep(actor, kind, name, part, key, fields(body.get("fields")));
+            case "remove" -> this.owner.browser.deleteStep(actor, kind, name, part, key);
+            case "copy" -> this.owner.browser.copyStep(actor, kind, name, part, key);
+            case "move" -> this.owner.browser.moveStep(actor, kind, name, part, key, intField(body, "delta"));
             default -> null;
          };
       } else {
          String child = WebServer.string(body.get("child"));
          operation = switch (op0) {
-            case "add" -> this.owner.browser.addSubcommand(actor, kind, name, child, WebServer.string(body.get("type")), fields(body.get("fields")));
-            case "edit" -> this.owner.browser.editSubcommand(actor, kind, name, child, WebServer.string(body.get("type")), fields(body.get("fields")));
-            case "remove" -> this.owner.browser.deleteSubcommand(actor, kind, name, child);
-            case "rename" -> this.owner.browser.renameSubcommand(actor, kind, name, child, WebServer.string(body.get("to")));
-            case "move" -> this.owner.browser.moveSubcommand(actor, kind, name, child, intField(body, "delta"));
+            case "add" -> this.owner.browser.addSubcommand(actor, kind, name, part, child, WebServer.string(body.get("type")), fields(body.get("fields")));
+            case "edit" -> this.owner.browser.editSubcommand(actor, kind, name, part, child, WebServer.string(body.get("type")), fields(body.get("fields")));
+            case "remove" -> this.owner.browser.deleteSubcommand(actor, kind, name, part, child);
+            case "rename" -> this.owner.browser.renameSubcommand(actor, kind, name, part, child, WebServer.string(body.get("to")));
+            case "move" -> this.owner.browser.moveSubcommand(actor, kind, name, part, child, intField(body, "delta"));
             default -> null;
          };
       }
@@ -751,9 +825,43 @@ final class DefinitionRoutes {
       }
 
       Map<String, Object> out = this.draftValidation(actor, operation.validation());
-      EditorBrowser.View view = steps ? this.owner.browser.stepList(actor, kind, name) : this.owner.browser.subcommandList(actor, kind, name);
+      EditorBrowser.View view = steps ? this.owner.browser.stepList(actor, kind, name, part) : this.owner.browser.subcommandList(actor, kind, name, part);
       out.put(steps ? "steps" : "subcommands", nestedView(view));
+      this.putParts(out, actor, kind, name);
       this.owner.send(exchange, 200, out, null);
+   }
+
+   /** M43c: adds, removes, copies or moves one way to type a command. */
+   private void handleUsages(HttpExchange exchange, EditorActor actor, String name) throws IOException {
+      Map<String, Object> body = this.owner.objectBody(exchange);
+      if (!this.revisionOk(exchange, actor, DraftTarget.Kind.COMMAND, name, body)) {
+         return;
+      }
+
+      String op = WebServer.string(body.get("op"));
+      String part = part(body);
+      EditorBrowser.Operation operation = switch (op == null ? "" : op) {
+         case "add" -> this.owner.browser.addUsage(actor, name, part, WebServer.string(body.get("arguments")));
+         case "remove" -> this.owner.browser.deleteUsage(actor, name, part);
+         case "copy" -> this.owner.browser.copyUsage(actor, name, part);
+         case "move" -> this.owner.browser.moveUsage(actor, name, part, intField(body, "delta"));
+         default -> null;
+      };
+      if (operation == null) {
+         this.owner.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownOp", "op", op));
+         return;
+      }
+
+      Map<String, Object> out = this.draftValidation(actor, operation.validation());
+      this.putParts(out, actor, DraftTarget.Kind.COMMAND, name);
+      this.owner.send(exchange, 200, out, null);
+   }
+
+   /** M43c: with every change to a command comes what is below it now, so the page never draws an older tree. */
+   private void putParts(Map<String, Object> out, EditorActor actor, DraftTarget.Kind kind, String name) {
+      if (kind == DraftTarget.Kind.COMMAND) {
+         out.put("parts", this.owner.browser.partList(actor, name) instanceof EditorBrowser.PartList list ? WebViews.partList(list) : null);
+      }
    }
 
    private void handleForm(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
@@ -763,9 +871,9 @@ final class DefinitionRoutes {
       }
 
       EditorBrowser.Operation operation = this.owner.browser.applyCommandForm(
-         actor, kind, name, WebServer.string(body.get("type")), fields(body.get("fields"))
+         actor, kind, name, part(body), WebServer.string(body.get("type")), fields(body.get("fields"))
       );
-      this.sendFormResult(exchange, actor, kind, name, operation.validation());
+      this.sendFormResult(exchange, actor, kind, name, part(body), operation.validation());
    }
 
    private void handleField(HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name) throws IOException {
@@ -776,18 +884,19 @@ final class DefinitionRoutes {
 
       String field = WebServer.string(body.get("field"));
       EditorBrowser.Operation operation = Boolean.TRUE.equals(body.get("clear"))
-         ? this.owner.browser.clearCommandField(actor, kind, name, field)
-         : this.owner.browser.setCommandField(actor, kind, name, field, body.get("value"));
-      this.sendFormResult(exchange, actor, kind, name, operation.validation());
+         ? this.owner.browser.clearCommandField(actor, kind, name, part(body), field)
+         : this.owner.browser.setCommandField(actor, kind, name, part(body), field, body.get("value"));
+      this.sendFormResult(exchange, actor, kind, name, part(body), operation.validation());
    }
 
    /** The refreshed draft + validation + action blocks after a block mutation. */
    private void sendMutation(
-      HttpExchange exchange, EditorActor actor, DraftValidator.Result validation, DraftTarget.Kind kind, String name, String slot
+      HttpExchange exchange, EditorActor actor, DraftValidator.Result validation, DraftTarget.Kind kind, String name, String part, String slot
    ) throws IOException {
       Map<String, Object> out = this.draftValidation(actor, validation);
-      EditorBrowser.View view = this.owner.browser.draftActionList(actor, kind, name, slot);
+      EditorBrowser.View view = this.owner.browser.actionList(actor, kind, name, part, slot);
       out.put("actions", view instanceof EditorBrowser.ActionList list ? WebViews.actionList(list, this.owner.browser.registries().actions()) : null);
+      this.putParts(out, actor, kind, name);
       this.owner.send(exchange, 200, out, null);
    }
 
@@ -796,11 +905,12 @@ final class DefinitionRoutes {
     * re-renders from the server's response and cannot drift from the draft.
     */
    private void sendFormResult(
-      HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, DraftValidator.Result validation
+      HttpExchange exchange, EditorActor actor, DraftTarget.Kind kind, String name, String part, DraftValidator.Result validation
    ) throws IOException {
       Map<String, Object> out = this.draftValidation(actor, validation);
-      EditorBrowser.View view = this.owner.browser.draftCommandForm(actor, kind, name);
+      EditorBrowser.View view = part.isEmpty() ? this.owner.browser.draftCommandForm(actor, kind, name) : this.owner.browser.commandForm(actor, name, part);
       out.put("form", view instanceof EditorBrowser.CommandForm form ? WebViews.commandForm(form) : null);
+      this.putParts(out, actor, kind, name);
       this.owner.send(exchange, 200, out, null);
    }
 

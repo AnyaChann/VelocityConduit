@@ -29,7 +29,7 @@ public final class TransferAction implements OutcomeAction {
 
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
-      Player player = context.player();
+      Player player = context.receiver();
       if (player == null || !player.isActive()) {
          return done(ActionOutcome.failure(Text.of("runtime.transfer.noPlayer")));
       }
@@ -54,5 +54,10 @@ public final class TransferAction implements OutcomeAction {
 
    private static CompletionStage<ActionOutcome> done(ActionOutcome outcome) {
       return CompletableFuture.completedFuture(outcome);
+   }
+
+   @Override
+   public boolean isHeavy() {
+      return true;
    }
 }

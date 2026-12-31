@@ -1,0 +1,39 @@
+preset:
+  format: 1
+  name: Countdown in big numbers
+  description: Staff type /count 10, and everyone sees the seconds in big numbers.
+  inputs:
+    permission:
+      type: permission
+      label: Permission of your staff
+      default: network.staff
+    end:
+      type: text
+      label: What to say at zero
+      default: Go!
+
+commands:
+  count:
+    command: /count [seconds:number(1-60)]
+    permission: ${permission}
+    while-running: restart
+    actions:
+      - type: repeat
+        times: "%seconds%"
+        every: 1s
+        actions:
+          - type: title
+            to: everyone
+            title: <gold><b>%turns_left%</b>
+            fade-in: 0
+            fade-out: 0
+          - type: sound
+            to: everyone
+            sound: block.note_block.hat
+      - delay: 1s
+      - type: title
+        to: everyone
+        title: <green><b>${end}</b>
+      - type: sound
+        to: everyone
+        sound: entity.player.levelup

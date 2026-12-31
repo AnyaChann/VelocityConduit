@@ -7,7 +7,7 @@ import java.util.Map;
  * M40e: what an editor offers to put into a field, so that nobody has to know the values by heart: names the proxy knows
  * at that moment, or a fixed set of choices. The parser stays the authority: an offer never limits what a file may hold.
  *
- * @param live    which of the proxy's own lists is offered ({@code servers}); empty for none
+ * @param live    which of the proxy's own lists is offered ({@code servers}), or {@code recipients}; empty for none
  * @param options the choices, value to words, the one that applies when the field is absent first; empty for none
  * @param several the key of a list field: this one only means something once that list holds more than one; empty for always
  */
@@ -17,6 +17,18 @@ public record FieldOffer(String live, Map<String, String> options, String severa
    /** Which of several servers comes first. */
    public static final FieldOffer PICK = new FieldOffer("", ordered(
       "first", "The first of them that answers", "fewest", "The one with the fewest players", "random", "Any of them, at random"), "server");
+
+   /** M43d: who an action is for; besides these a server, a permission or a player is named. */
+   public static final FieldOffer RECIPIENTS = new FieldOffer("recipients", ordered("player", "Only this player", "server", "Everybody on their server", "everyone", "Everybody"), "");
+   /** M43d: for whom a list runs; it always runs for somebody else. */
+   public static final FieldOffer PLAYERS = new FieldOffer("recipients", ordered("everyone", "Everybody", "server", "Everybody on their server"), "");
+
+   /** M43d: what an action does with the value it names. */
+   public static final FieldOffer SET_ADD_REMOVE = of("set", "Set", "add", "Add", "remove", "Remove");
+
+   /** M43b: what happens when a command or trigger starts again before it is over. */
+   public static final FieldOffer WHILE_RUNNING = of(
+      "together", "Both run", "skip", "The new one is left out", "restart", "It starts over", "queue", "The new one waits its turn");
 
    /** A choice between a few values: each value and the words for it, the usual one first. */
    public static FieldOffer of(String... pairs) {

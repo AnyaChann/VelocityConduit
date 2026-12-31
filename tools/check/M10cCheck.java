@@ -352,7 +352,7 @@ public class M10cCheck {
          HttpResponse<String> cmdAdd = harness.postJson(
             "/api/commands/builtin/actions", "{\"op\":\"add\",\"type\":\"run_trigger\",\"fields\":{\"trigger\":\"x\"}}"
          );
-         check(cmdAdd.statusCode() == 400, "a command sequence rejects the trigger-only run_trigger action");
+         check(cmdAdd.statusCode() == 200, "a command sequence takes run_trigger too (M43d)");
 
          String after = Files.readString(harness.dir.resolve("triggers/default.yaml"), StandardCharsets.UTF_8);
          check(before.equals(after), "no trigger block mutation writes the file (the draft is detached)");
@@ -360,7 +360,7 @@ public class M10cCheck {
          HttpResponse<String> proxy = harness.get("/api/triggers/proxy_beat/actions");
          check(proxy.statusCode() == 200, "the proxy-wide trigger action list responds");
          check(proxy.body().contains("console_command"), "a proxy-wide trigger offers console_command");
-         check(!proxy.body().replaceAll("(?s).*\"types\":\\[([^\\]]*)\\].*", "$1").contains("\"title\""), "a proxy-wide trigger does not offer the player title action");
+         check(!proxy.body().replaceAll("(?s).*\"types\":\\[([^\\]]*)\\].*", "$1").contains("run_trigger"), "a proxy-wide trigger does not offer run_trigger");
       } finally {
          harness.close();
       }
@@ -436,7 +436,7 @@ public class M10cCheck {
          // the form's value. A pick still submits with typeChanged = true, for sequences too.
          check(appBody.contains("commandTypePicker(select, function () { submitForm(name, true); })")
                && !appBody.contains("select.hidden = true")
-               && appBody.contains("var common = [\"command\", \"aliases\", \"permission\", \"cooldown\", \"sound\"];"),
+               && appBody.contains("filter(function (spec) { return spec.common; })") && appBody.contains("if (commonOnly && common.indexOf(key) < 0) return;"),
             "the Type selector stays visible for sequences and switches without sending stale type-specific fields or coercing enabled");
 
          HttpResponse<String> toBroadcast = harness.postJson("/api/commands/builtin/form",

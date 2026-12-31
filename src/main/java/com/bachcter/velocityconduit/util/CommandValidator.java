@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.util;
 
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
@@ -22,6 +23,8 @@ import net.kyori.adventure.key.Key;
 public final class CommandValidator {
    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]+");
    private static final Pattern PARAMETER_NAME = Pattern.compile("[A-Za-z0-9_]+");
+   /** The name of a command another plugin may have, or a part of it. */
+   private static final Pattern PATTERN = Pattern.compile("[^\\s/\\[\\]]{1,100}");
    private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*\\]");
 
    private CommandValidator() {
@@ -129,6 +132,11 @@ public final class CommandValidator {
    }
 
    public static List<String> aliases(Section section, String name, String where, Problems problems) {
+      return aliases(section, name, where, problems, false);
+   }
+
+   /** @param patterns M43c: whether names of other plugins are meant, which may hold a ':' and a '*': {@code bukkit:*}, {@code ?} */
+   public static List<String> aliases(Section section, String name, String where, Problems problems, boolean patterns) {
       Object raw = section.get("aliases");
       if (raw == null) {
          return List.of();
@@ -151,7 +159,7 @@ public final class CommandValidator {
             continue;
          }
 
-         if (!isValidName(alias)) {
+         if (!isValidName(alias) && !(patterns && PATTERN.matcher(alias).matches())) {
             problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidAliasIgnoredUseLetters", "item", item), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_ALIAS, "aliases"));
             continue;
          }
@@ -164,23 +172,79 @@ public final class CommandValidator {
 
    /** M38d: how long a player waits between two runs, in milliseconds; 0 when absent. A value that cannot be read is an error. */
    public static long cooldown(Section section, String where, Problems problems) {
-      Object raw = section.get("cooldown");
+      return duration(section, "cooldown", where, problems);
+   }
+
+   /** M43c: {@code once} and {@code max_times}: how often one player may use a command in all; 0 for no end. */
+   public static int maxTimes(Section section, String where, Problems problems) {
+      Object rawOnce = section.get("once");
+      Object rawMax = section.get("max_times");
+      Boolean once = rawOnce == null ? Boolean.FALSE : toBoolean(rawOnce);
+      if (once == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldOnceTrueFalseGot", "rawOnce", rawOnce), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_BOOLEAN, "once"));
+         return 0;
+      }
+
+      if (rawMax == null) {
+         return once ? 1 : 0;
+      }
+
+      if (once) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.onceMaxTimesCannotCombined"), Diagnostic.command(Diagnostic.Codes.TRIGGER_ONCE_AND_MAX_TIMES, "max_times"));
+         return 0;
+      }
+
+      String text = String.valueOf(rawMax).trim();
+      int most = com.bachcter.velocityconduit.triggers.TriggerFactory.MAX_TIMES_LIMIT;
+      if (!text.matches("\\d{1,9}") || Integer.parseInt(text) < 1 || Integer.parseInt(text) > most) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.fieldMaxTimesWholeNumber", "maxTimesLimit", most, "rawMax", rawMax), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_VALUE, "max_times"));
+         return 0;
+      }
+
+      return Integer.parseInt(text);
+   }
+
+   /** A length of time such as {@code 30s}, in milliseconds; 0 when absent. One that cannot be read is an error. */
+   public static long duration(Section section, String field, String where, Problems problems) {
+      Object raw = section.get(field);
       if (raw == null || raw instanceof String blank && blank.isBlank()) {
          return 0L;
       }
 
       java.time.Duration duration = DurationParser.parse(String.valueOf(raw));
       if (duration == null) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.invalidCooldownWriteNumberUnit", "raw", raw, "examples", DurationParser.EXAMPLES), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_DURATION, "cooldown"));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of(field.equals("cooldown") ? "diag.triggerFactory.invalidCooldownWriteNumberUnit" : "diag.commandValidator.durationUnreadable", "field", field, "raw", raw, "examples", DurationParser.EXAMPLES), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_DURATION, field));
          return 0L;
       }
 
       if (duration.isZero() || duration.toMillis() > DurationParser.MAX_COOLDOWN_MILLIS) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.cooldownAboveAtMostD", "raw", raw), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_DURATION, "cooldown"));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of(field.equals("cooldown") ? "diag.triggerFactory.cooldownAboveAtMostD" : "diag.commandValidator.durationOutside", "field", field, "raw", raw), Diagnostic.command(Diagnostic.Codes.FIELD_INVALID_DURATION, field));
          return 0L;
       }
 
       return duration.toMillis();
+   }
+
+   /**
+    * M43b: what a command or trigger says happens when it starts again before it is over.
+    *
+    * @param invalid goes with the problem, for the editors
+    * @return never null; {@link OneAtATime.Mode#TOGETHER} when it says nothing, and after an error
+    */
+   public static OneAtATime.Mode whileRunning(Section section, String where, Problems problems, Diagnostic invalid) {
+      Object raw = section.get(OneAtATime.FIELD);
+      if (raw == null || raw instanceof String blank && blank.isBlank()) {
+         return OneAtATime.Mode.TOGETHER;
+      }
+
+      OneAtATime.Mode mode = OneAtATime.Mode.of(String.valueOf(raw).trim());
+      if (mode == null) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.whileRunning", "raw", raw,
+            "hint", com.bachcter.velocityconduit.i18n.Hint.of(String.valueOf(raw), OneAtATime.Mode.ids(), "diag.hint.label.values")), invalid);
+         return OneAtATime.Mode.TOGETHER;
+      }
+
+      return mode;
    }
 
    public static String sound(Section section, String where, Problems problems) {
@@ -203,6 +267,17 @@ public final class CommandValidator {
       return sound;
    }
 
+   /** The {@code command} of a definition. A subcommand that takes nothing need not say it (M43c): its name stands above it already. */
+   public static String commandText(String name, Section section, String where, Problems problems) {
+      return !section.contains("command") && where.contains(" > subcommand ") ? "/" + name : text(section, "command", false, where, problems);
+   }
+
+   /** M43c: the word a line begins with, in small letters and without the '/'; {@code otherwise} when it has none. */
+   public static String firstWord(String command, String otherwise) {
+      String word = BRACKETS.matcher(command).replaceAll(" ").trim().replaceFirst("^/+", "").split("\\s+")[0];
+      return word.isEmpty() ? otherwise : word.toLowerCase(Locale.ROOT);
+   }
+
    /**
     * Parses the 'command' text, e.g. "/alert [message:greedy_string]". Only the [name:type] parts matter; the command
     * itself is registered under its key in the config. Returns null (with errors reported) if the parameters are invalid.
@@ -215,6 +290,10 @@ public final class CommandValidator {
       }
 
       String[] words = literals.isEmpty() ? new String[0] : literals.split("\\s+");
+      if (isWholeLine(words, name, where)) {
+         words = new String[] {name};
+      }
+
       if (words.length == 0 || !words[0].equalsIgnoreCase(name)) {
          problems.warn(
             where,
@@ -227,10 +306,43 @@ public final class CommandValidator {
          problems.warn(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.extraWordsAfterCommandName", "words", String.join(" ", Arrays.copyOfRange(words, 1, words.length))), Diagnostic.command(Diagnostic.Codes.COMMAND_EXTRA_WORDS, "command"));
       }
 
+      return problems.errors() > errorsBefore ? null : parseArguments(command, "command", where, problems);
+   }
+
+   /** M43c: a subcommand may be written with the words before it, as a player types it: {@code /island home set}. */
+   private static boolean isWholeLine(String[] words, String name, String where) {
+      String[] place = where.split(" > ");
+      int levels = 0;
+      while (levels < place.length && place[place.length - 1 - levels].startsWith("subcommand ")) {
+         levels++;
+      }
+
+      if (levels == 0 || words.length != levels + 1 || levels >= place.length) {
+         return false;
+      }
+
+      for (int i = 0; i < words.length; i++) {
+         String expected = place[place.length - words.length + i];
+         if (!words[i].equalsIgnoreCase(i == levels ? name : i == 0 ? expected : expected.substring("subcommand ".length()))) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   /**
+    * M43c: the {@code [name:type]} parts of a line.
+    *
+    * @param field the field they stand in
+    * @return null, with errors reported, when one of them is not right
+    */
+   public static List<CommandParameter> parseArguments(String command, String field, String where, Problems problems) {
+      int errorsBefore = problems.errors();
       long opening = command.chars().filter(character -> character == '[').count();
       long closing = command.chars().filter(character -> character == ']').count();
       if (opening != closing) {
-         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.unbalancedCommandText", "command", command), Diagnostic.command(Diagnostic.Codes.COMMAND_UNBALANCED_BRACKETS, "command"));
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.unbalancedCommandText", "command", command), Diagnostic.command(Diagnostic.Codes.COMMAND_UNBALANCED_BRACKETS, field));
          return null;
       }
 
@@ -239,15 +351,18 @@ public final class CommandValidator {
 
       while (matcher.find()) {
          String specification = matcher.group();
-         CommandParameter parameter = specification.indexOf('[', 1) >= 0 ? null : CommandParameter.from(specification);
-         if (parameter == null) {
+         CommandParameter.Read read = specification.indexOf('[', 1) >= 0 ? new CommandParameter.Read(null, null) : CommandParameter.read(specification);
+         CommandParameter parameter = read.parameter();
+         if (read.wrong() != null) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.argument.wrong", "specification", specification, "reason", read.wrong()), Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER, field));
+         } else if (parameter == null) {
             problems.error(
                where,
                com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidParameterExpectedNameType", "specification", specification, "types", String.join(", ", CommandParameter.TYPES)),
-               Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER, "command")
+               Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER, field)
             );
          } else if (!PARAMETER_NAME.matcher(parameter.name).matches()) {
-            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidParameterNameUseLetters", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER_NAME, "command"));
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.invalidParameterNameUseLetters", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_INVALID_PARAMETER_NAME, field));
          } else {
             parameters.add(parameter);
          }
@@ -259,15 +374,16 @@ public final class CommandValidator {
          CommandParameter parameter = parameters.get(index);
          boolean last = index == parameters.size() - 1;
          if (!seen.add(parameter.name.toLowerCase(Locale.ROOT))) {
-            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.duplicateParameterName", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_DUPLICATE_PARAMETER, "command"));
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.duplicateParameterName", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_DUPLICATE_PARAMETER, field));
          }
 
          if (parameter.baseType().equalsIgnoreCase("greedy_string") && !last) {
-            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.parameterGreedyStringLastParameter", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_PARAMETER_ORDER, "command"));
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.parameterGreedyStringLastParameter", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_PARAMETER_ORDER, field));
          }
 
-         if (parameter.isOptional() && !last) {
-            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.optionalParameterLastParameter", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_PARAMETER_ORDER, "command"));
+         // M43c: several may be left out, the last ones; before, only the very last
+         if (parameter.isOptional() && !last && !parameters.get(index + 1).isOptional()) {
+            problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.commandValidator.optionalParameterLastParameter", "parameter", parameter.name), Diagnostic.command(Diagnostic.Codes.COMMAND_PARAMETER_ORDER, field));
          }
       }
 

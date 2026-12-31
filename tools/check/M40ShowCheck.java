@@ -62,7 +62,7 @@ import net.kyori.adventure.title.Title;
 public final class M40ShowCheck {
    private static final RegistrySet REGISTRIES = RegistrySet.builtIns().build();
    /** All a viewer may ever be asked or sent. A call that is not in here fails the check. */
-   private static final Set<String> ALLOWED = Set.of("getUniqueId", "getUsername", "isActive", "getEffectiveLocale", "getPlayerSettings", "getCurrentServer", "getPing", "getProtocolVersion", "getClientBrand", "getVirtualHost",
+   private static final Set<String> ALLOWED = Set.of("stopSound", "getUniqueId", "getUsername", "isActive", "getEffectiveLocale", "getPlayerSettings", "getCurrentServer", "getPing", "getProtocolVersion", "getClientBrand", "getVirtualHost",
       "getRemoteAddress", "hashCode", "equals", "toString", "sendMessage", "showTitle", "sendTitlePart", "clearTitle", "resetTitle", "sendActionBar", "showBossBar", "hideBossBar", "playSound", "get", "getOrDefault", "pointers", "identity");
    private static int passed;
    private static int failed;
@@ -73,6 +73,7 @@ public final class M40ShowCheck {
    }
 
    public static void main(String[] args) throws Exception {
+      M1Runtime.installFakePlugin(); // a list of players asks the proxy who is there
       directory = Files.createTempDirectory("m40show");
       section("only what says it can be shown", M40ShowCheck::kinds);
       section("every action there is", M40ShowCheck::everyAction);
@@ -99,7 +100,7 @@ public final class M40ShowCheck {
             if (VisibleAction.class.isAssignableFrom(type) && !type.isInterface()) visible.add(type.getSimpleName());
          }
       }
-      check(visible.equals(new TreeSet<>(Set.of("ActionBarAction", "AnimationAction", "BossBarAction", "BroadcastAction", "ClearTitleAction", "MessageOtherPlayerAction", "MessageSelfAction", "SoundAction", "TitleAction"))), "the visible ones are " + visible);
+      check(visible.equals(new TreeSet<>(Set.of("ActionBarAction", "AnimationAction", "BossBarAction", "BroadcastAction", "ClearBossbarAction", "ClearChatAction", "ClearTitleAction", "FindPlayerAction", "ListPlayersAction", "MessageOtherPlayerAction", "MessageSelfAction", "ReplyAction", "SoundAction", "StopSoundAction", "TitleAction", "ToggleAction"))), "the visible ones are " + visible);
    }
 
    private static void everyAction() throws Exception {
@@ -123,9 +124,10 @@ public final class M40ShowCheck {
          if (plan.leftOut().stream().anyMatch(one -> one.type().equals(type.id()))) left.add(type.id());
          if (plan.steps().stream().anyMatch(one -> one.type().equals(type.id()))) shown.add(type.id());
       }
-      check(shown.equals(new TreeSet<>(Set.of("actionbar", "animation", "bossbar", "broadcast", "clear_title", "message", "sound", "title"))), "shown: " + shown);
+      check(shown.equals(new TreeSet<>(Set.of("actionbar", "animation", "bossbar", "broadcast", "clear_bossbar", "clear_chat", "clear_title", "message", "sound", "stop_sound", "title"))), "shown: " + shown);
       Set<String> all = actionTypes().stream().map(ActionTypeRegistry.Type::id).collect(Collectors.toCollection(TreeSet::new));
       all.removeAll(shown);
+      all.removeAll(Set.of("for_each", "repeat", "stop")); // M43d: of these the steps are what is in them
       check(left.equals(all), "left out: everything else " + left);
 
       ShowPlan chain = plan(DraftTarget.Kind.TRIGGER, "all:\n  on: join\n  actions: [{type: message, message: hi}]\n  then: [other]\n  on_failure: [{type: message, message: no}]\nother:\n  on: chain\n  actions: [{type: message, message: other}]\n", "all", "");
@@ -164,6 +166,7 @@ public final class M40ShowCheck {
       check(got.get("message_other_player").equals("[message Alex poked you!] []"), "message_other_player: the viewer reads it " + got.get("message_other_player"));
       check(got.get("server").equals("[message Welcome back to the lobby] [connect lobby]"), "server: the words, not the move " + got.get("server"));
       check(got.get("console_command").equals("[] [console_command send %player_name% lobby]"), "console_command: nothing " + got.get("console_command"));
+      check(got.get("find").contains("Alex") && got.get("toggle").split("message ").length == 3, "find: as if they looked for themselves; toggle: both its texts " + got.get("find") + got.get("toggle"));
       check(got.get("alias").equals("[] [player_command home %home%]"), "alias: nothing " + got.get("alias"));
       ShowPlan sound = plan(DraftTarget.Kind.COMMAND, "a:\n  type: sequence\n  command: /a\n  sound: entity.player.levelup\n  actions: [{type: message, message: one}, {delay: 1s}, {type: message, message: two}]\n", "a", "");
       Viewer viewer = new Viewer("Alex");

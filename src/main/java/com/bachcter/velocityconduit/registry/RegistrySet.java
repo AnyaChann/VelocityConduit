@@ -187,7 +187,8 @@ public final class RegistrySet {
 
       /** Freezes the set. Throws {@link IllegalStateException} on a duplicate id in any registry. */
       public RegistrySet build() {
-         return new RegistrySet(this.actions.build(), this.commands.build(), this.events.build(), this.triggerFields.build(), this.conditions.build(), this.slots.build(), this.placeholders.build());
+         ConditionRegistry conditions = this.conditions.build();
+         return new RegistrySet(this.actions.conditions(conditions).build(), this.commands.build(), this.events.build(), this.triggerFields.build(), conditions, this.slots.build(), this.placeholders.build());
       }
    }
 }

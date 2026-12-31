@@ -60,7 +60,7 @@ public final class DraftInspector {
    }
 
    /** M17c: how far a type is privileged, as the Wiki says it; derived from the same rule a save uses. */
-   public enum Privilege { NEVER, ALWAYS, ON_BACKEND, WHEN_REQUIRED }
+   public enum Privilege { NEVER, ALWAYS, ON_BACKEND, WHEN_REQUIRED, FOR_OTHERS }
 
    /**
     * M17c: whether an action or command of this type always needs the privileged handling, only when it runs on the
@@ -75,17 +75,34 @@ public final class DraftInspector {
          return Privilege.ON_BACKEND;
       }
 
-      return isPrivileged(type, "velocity", Boolean.TRUE) ? Privilege.WHEN_REQUIRED : Privilege.NEVER;
+      return isPrivileged(type, "velocity", Boolean.TRUE) ? Privilege.WHEN_REQUIRED : FOR_OTHERS.contains(type) ? Privilege.FOR_OTHERS : Privilege.NEVER;
+   }
+
+   /** M43d: harmless for the player who started it, not for somebody else: sending them away, and typing as them. */
+   private static final java.util.Set<String> FOR_OTHERS = java.util.Set.of("connect", "player_command");
+
+   private static boolean isForOthers(Object typeNode, Object whom) {
+      return typeNode != null && FOR_OTHERS.contains(com.bachcter.velocityconduit.actions.ActionTypeRegistry.normalise(String.valueOf(typeNode))) && isOthers(whom);
+   }
+
+   private static boolean isOthers(Object whom) {
+      return whom != null && !String.valueOf(whom).isBlank() && !String.valueOf(whom).trim().equalsIgnoreCase("player");
    }
 
    private static boolean walk(Object node) {
+      return walk(node, null);
+   }
+
+   /** @param whom M43d: the {@code players} of the {@code for_each} around it, or null */
+   private static boolean walk(Object node, Object whom) {
       if (node instanceof Section section) {
-         if (isPrivileged(section.get("type"), section.get("runs-on"), section.get("required"))) {
+         if (isPrivileged(section.get("type"), section.get("runs-on"), section.get("required")) || isForOthers(section.get("type"), whom) || isForOthers(section.get("type"), section.get("to"))) {
             return true;
          }
 
+         Object inside = isEach(section.get("type")) && isOthers(section.get("players")) ? section.get("players") : whom;
          for (Object key : section.getKeys()) {
-            if (key != null && walk(section.get(String.valueOf(key)))) {
+            if (key != null && walk(section.get(String.valueOf(key)), inside)) {
                return true;
             }
          }
@@ -95,7 +112,7 @@ public final class DraftInspector {
 
       if (node instanceof List<?> list) {
          for (Object item : list) {
-            if (walk(item)) {
+            if (walk(item, whom)) {
                return true;
             }
          }
@@ -104,18 +121,23 @@ public final class DraftInspector {
       }
 
       if (node instanceof Map<?, ?> map) {
-         if (isPrivileged(map.get("type"), map.get("runs-on"), map.get("required"))) {
+         if (isPrivileged(map.get("type"), map.get("runs-on"), map.get("required")) || isForOthers(map.get("type"), whom) || isForOthers(map.get("type"), map.get("to"))) {
             return true;
          }
 
+         Object inside = isEach(map.get("type")) && isOthers(map.get("players")) ? map.get("players") : whom;
          for (Object value : map.values()) {
-            if (walk(value)) {
+            if (walk(value, inside)) {
                return true;
             }
          }
       }
 
       return false;
+   }
+
+   private static boolean isEach(Object typeNode) {
+      return typeNode != null && com.bachcter.velocityconduit.actions.ActionTypeRegistry.normalise(String.valueOf(typeNode)).equals("for_each");
    }
 
    private static boolean isPrivileged(Object typeNode, Object runsOnNode, Object requiredNode) {
@@ -125,7 +147,9 @@ public final class DraftInspector {
 
       String type = String.valueOf(typeNode).trim().toLowerCase(Locale.ROOT);
       // M17F: kick removes a player from the network; transfer sends them to a host outside it.
-      if (type.equals("console_command") || type.equals("kick") || type.equals("transfer")) {
+      if (type.equals("console_command") || type.equals("kick") || type.equals("transfer")
+         // M43d: the console of a server behind, what a plugin there is told, and the proxy's list of servers
+         || type.equals("server_command") || type.equals("plugin_message") || type.equals("add_server") || type.equals("remove_server")) {
          return true;
       }
 

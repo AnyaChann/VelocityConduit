@@ -31,6 +31,8 @@ chain:
   max-depth: 100
   # max-runs: how many trigger runs one chain may make (1-100000), counting every call and every turn of a loop.
   #           This is what ends a loop that nothing else stops. When it is reached the rest of that branch is skipped.
+  #           0 is no limit: a loop then goes on until a condition ends it, the player leaves, or you switch its trigger
+  #           off. Give it a delay, for example 50ms or 1s; without one it makes 20 turns a second.
   max-runs: 100
   # retries / retry-delay: a called trigger that is refused because its conditions do not pass or it is on cooldown
   #                        is tried again this many times (0-100), this long apart (100ms-1h). A trigger that has used up

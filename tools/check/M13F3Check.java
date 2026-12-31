@@ -1,3 +1,4 @@
+import com.bachcter.velocityconduit.types.CommandFactory;
 import com.bachcter.velocityconduit.LoadReport;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.configs.ConfigManager;
@@ -452,7 +453,7 @@ public class M13F3Check {
 
       YamlDocument commands = DraftDocuments.load(commandFile);
       for (String name : commands.getSection("commands").getRoutesAsStrings(false)) {
-         String type = String.valueOf(commands.get("commands." + name + ".type"));
+         String type = CommandFactory.typeOf(commands.getSection("commands." + name)); // M43c: one with actions needs no type
          DraftSession session = f.browser.applyCommandForm(f.editor, DraftTarget.Kind.COMMAND, name, type, shown(f, name)).session();
          if (type.equals("sequence")) {
             noOpActions(f, DraftTarget.Kind.COMMAND, name, "command '" + name + "'");

@@ -98,10 +98,12 @@ A page shows the parts that a definition uses. Those that are optional and empty
 
 ## A command
 
-- **Command** holds the type, the line players type and the fields of the chosen type. A required field is marked with an asterisk. The aliases, the permission, the cooldown and the sound are under [More options](#more-options) until you use them.
+- **Command** holds the type, the line players type and the fields of the chosen type. A required field is marked with an asterisk. What can be typed after the name stands below it, a row for each argument: its name, its kind, and whether it may be left out. The aliases, the permission, the cooldown and all else a command can ask for are under [More options](#more-options) until you use them; see [Commands in depth](commands).
 - **Cooldown** makes the same player wait between two runs, such as `30s`, `10m` or `2h`. They are told how long is left. Each subcommand has its own, or none. Players with the permission `velocityconduit.cooldown.bypass` never wait, and a proxy restart clears every wait.
-- **Actions** is there for the type **Sequence** (`sequence`): add, edit, copy, reorder or remove actions; they run from top to bottom. For **Console steps** (`console_command`) it lists the steps, which run in order.
-- **Subcommands** holds one level of subcommands, each with its own type and fields. A command of any type can have them; while there are none, they are under **More options**.
+- **Actions** is there for the type **Sequence** (`sequence`): add, edit, copy, reorder or remove actions; they run from top to bottom. **Add action** opens a search: type what it should do, such as `sound` or `countdown`. For **Console steps** (`console_command`) it lists the steps, which run in order.
+- **Turn into actions**, beside the type, writes a short form such as a broadcast or a server shortcut as a list of actions, so that you can add a sound, a pause or a branch to it. It shows which lines change first.
+- **Other ways to type it**, under **More options**, adds a branch with arguments and actions of its own.
+- **Subcommands** holds commands below this one, up to eight levels deep, each with its own type, fields and actions. A command of any type can have them; while there are none, they are under **More options**.
 - A field that the chosen type does not use stays in the file and is listed on the page. It is used again when you change the type back.
 
 ## A trigger
@@ -117,6 +119,16 @@ The conditions of a trigger read as one sentence that begins with *Runs only if*
 Under them, **Would it run for** checks the conditions for a player who is online now. Nothing runs; each condition shows whether it holds.
 
 > Conditions are a gate. While they do not hold nothing runs, not even **On failure**.
+
+## Actions inside actions
+
+**Choose**, **By chance**, **Repeat**, **For each player** and **Wait until** hold actions of their own. They hang from the line as branches, each with its own **+** at the end. What comes after the branches is on the line again.
+
+- **Its condition or its weight** stands at the beginning of a branch; press it to change it. The buttons beside it move, copy and remove the branch, and **Another branch** adds one.
+- **An arrow** at the beginning folds a branch. Folded, it says how many actions are in it.
+- Open an action, and **For whom** and **Only if** stand below its fields. The funnel on its row sets **Only if** as well. Once set, both stand on the row.
+
+What each of them does, with examples: [Actions in depth](actions).
 
 ## Text tools
 
@@ -145,6 +157,7 @@ A placeholder in the address or the command of a link is not filled in, so Wedit
 - **Nothing else happens.** Commands, moves to another server, variables and the triggers it would start are left out and listed. Nothing is counted: no cooldown, no limit, no recent run.
 - It plays also when the definition is off, or its conditions would not let it run. To find out whether it would run, use [Try it](#dry-run).
 - A message to everyone is shown only to you.
+- Of several branches one is played: the first, or the one that comes most often. Choose another beside the screen. **Repeat** plays its first ten turns.
 - A wait is cut to 5 seconds, a boss bar or a title that stays longer goes away after 10, and an animation ends after a minute. The real time is shown beside it.
 - A value that only a real run knows, such as what somebody typed, stands as `<message>`.
 - **Stop** ends it in the game, and **Play it again** plays it once more. For a command with subcommands, choose which one to see.
@@ -224,12 +237,13 @@ It is fetched when you open the tab and when you press **Refresh**. The plugin k
 - **Players by server:** the servers with the most players first.
 - **Coming up:** what the clock starts next, and how often the others repeat. The times are in your own time zone. When a schedule is written in another one, its own time shows when you point at it.
 - **Ran lately:** each trigger with its runs, its failures and its last run. Its name opens its [recent runs](#recent-runs).
+- **Load in the last hour:** how long the plugin was at work, and the commands and triggers that were the most work. **Longest** is the longest it was busy in one go. **Waiting** counts the runs that are at a pause now. **Slowed down** marks a trigger that calls itself again and again without a pause: put a `delay` into it.
 
 As long as the page is open, the numbers follow by themselves every few seconds, and every row keeps its place. What needs attention is looked for when the page opens, after a change was loaded, and when you press **Check again**. It is about what is loaded, not about an open draft, and it changes nothing.
 
 A trigger that failed stays on the list until it is changed, or until it has run well for a day. The counts are in memory only: a proxy restart begins them again.
 
-From chat or the console, `/velocityconduit check` lists what needs attention.
+From chat or the console, `/velocityconduit check` lists what needs attention, and `/velocityconduit load` shows the load.
 
 ## The Wiki beside the editor
 

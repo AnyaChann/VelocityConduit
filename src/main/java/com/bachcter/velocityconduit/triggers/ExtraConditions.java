@@ -113,10 +113,27 @@ public final class ExtraConditions {
 
       ZoneId where = zone;
       Set<DayOfWeek> allowed = Set.copyOf(days);
-      return () -> {
-         ZonedDateTime now = ZonedDateTime.now(where == null ? clock : clock.withZone(where));
-         return inRange(now, from, to, allowed);
+      return new BooleanSupplier() {
+         /** M43b: a thousand players ask the same thing in the same second. */
+         private volatile Answer last;
+
+         @Override
+         public boolean getAsBoolean() {
+            Clock now = clock;
+            long second = Math.floorDiv(now.millis(), 1000L);
+            Answer known = this.last;
+            if (known == null || known.second() != second || known.clock() != now) {
+               known = new Answer(now, second, inRange(ZonedDateTime.now(where == null ? now : now.withZone(where)), from, to, allowed));
+               this.last = known;
+            }
+
+            return known.holds();
+         }
       };
+   }
+
+   /** What {@code time} said in one second of a clock. */
+   private record Answer(Clock clock, long second, boolean holds) {
    }
 
    /** Whether {@code now} falls in [from, to) on one of the days; a range past midnight belongs to its starting day. */
@@ -369,9 +386,30 @@ public final class ExtraConditions {
       String op = matcher.group(2) == null ? ">=" : matcher.group(2);
       int expected = matcher.group(3) == null ? 1 : Integer.parseInt(matcher.group(3));
       return () -> {
-         int players = serverPlayers.applyAsInt(server);
+         Map<String, Integer> counted = COUNTED.get();
+         int players = counted == null ? serverPlayers.applyAsInt(server) : counted.computeIfAbsent(server, serverPlayers::applyAsInt);
          return players >= 0 && compare(players, op, expected);
       };
+   }
+
+   /** M43b: the players of each server as counted by the look this thread is at; Velocity makes a list of them each time. */
+   private static final ThreadLocal<Map<String, Integer>> COUNTED = new ThreadLocal<>();
+
+   /** M43b: from here on this thread counts the players of a server once, for all who ask, until {@link #countEachTime}. */
+   static void countOnce() {
+      COUNTED.set(new java.util.HashMap<>());
+   }
+
+   /** M43b: time has gone by: what was counted is old. */
+   static void countAnew() {
+      Map<String, Integer> counted = COUNTED.get();
+      if (counted != null) {
+         counted.clear();
+      }
+   }
+
+   static void countEachTime() {
+      COUNTED.remove();
    }
 
    static Condition serverOnlineForPlayer(Object value, String at, Problems problems) {

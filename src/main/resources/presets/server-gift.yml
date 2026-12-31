@@ -1,0 +1,28 @@
+preset:
+  format: 1
+  name: Gift on a server
+  description: A command that gives each player something once, in the console of the server you name.
+  inputs:
+    server:
+      type: server
+      label: On which server?
+      default: survival
+    command:
+      type: text
+      label: Command that gives it
+      help: Run by the console of that server, without a slash. VelocityConduit has to be in its plugins folder too.
+      default: give %player_name% diamond 3
+
+commands:
+  gift:
+    command: /gift
+    once: true
+    conditions:
+      - server: ${server}
+    actions:
+      - type: server_command
+        server: ${server}
+        command: ${command}
+        wait: true
+      - type: message
+        message: <green>There you are. Have fun!

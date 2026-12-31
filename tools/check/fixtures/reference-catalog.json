@@ -53,6 +53,13 @@
           "kind": "multiline_text",
           "help": "text sent to the target player; needs a parameter named 'otherPlayer'",
           "formatted": true
+        },
+        {
+          "key": "sent",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "what the player who types it reads, so they see what they wrote",
+          "formatted": true
         }
       ],
       "capabilities": [],
@@ -69,6 +76,45 @@
           "required": true,
           "kind": "ordered_list",
           "help": "the ordered action list (see the action builder)",
+          "formatted": false
+        },
+        {
+          "key": "while-running",
+          "required": false,
+          "kind": "string",
+          "help": "what happens when the same player uses it again before it is over: together (default), skip, restart or queue",
+          "formatted": false,
+          "options": [
+            {
+              "value": "together",
+              "label": "Both run"
+            },
+            {
+              "value": "skip",
+              "label": "The new one is left out"
+            },
+            {
+              "value": "restart",
+              "label": "It starts over"
+            },
+            {
+              "value": "queue",
+              "label": "The new one waits its turn"
+            }
+          ]
+        },
+        {
+          "key": "on_failure",
+          "required": false,
+          "kind": "ordered_list",
+          "help": "what happens when an action cannot be done, such as a server that is off",
+          "formatted": false
+        },
+        {
+          "key": "on_error",
+          "required": false,
+          "kind": "ordered_list",
+          "help": "what happens when an action breaks",
           "formatted": false
         }
       ],
@@ -160,6 +206,169 @@
       "capabilities": [],
       "privileged": "never",
       "example": "h:\n  type: alias\n  command: /h [home:word?]\n  runs: \"home %home%\""
+    },
+    {
+      "id": "list",
+      "label": "List of players",
+      "description": "Shows who is online, in pages: everyone, the players of one server, or those with a permission such as the staff. Hidden players are left out.",
+      "fields": [
+        {
+          "key": "line",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "one player on the list; the placeholders in it are that player's",
+          "formatted": true
+        },
+        {
+          "key": "header",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "stands above the names; %list_count%, %list_page% and %list_pages% count them",
+          "formatted": true
+        },
+        {
+          "key": "empty",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "what is said when nobody is on the list",
+          "formatted": true
+        },
+        {
+          "key": "server",
+          "required": false,
+          "kind": "string_list",
+          "help": "only players on this server, or on one of several; without it, the whole network",
+          "formatted": false,
+          "suggest": "servers"
+        },
+        {
+          "key": "with_permission",
+          "required": false,
+          "kind": "string",
+          "help": "only players with this permission, such as staff.member",
+          "formatted": false
+        },
+        {
+          "key": "per_page",
+          "required": false,
+          "kind": "number",
+          "help": "how many names a page has (default 10)",
+          "formatted": false
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "staff:\n  type: list\n  command: /staff\n  with_permission: staff.member\n  header: \"<gold>Staff online: %list_count%\"\n  line: \"<gray>- <white>%player_name%</white> on %server_name%\"\n  empty: \"<gray>No staff member is online.\""
+    },
+    {
+      "id": "find",
+      "label": "Find a player",
+      "description": "Says on which server a player is. A hidden player counts as offline.",
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "what is said when the player is online; %found_player% and %found_server% say who and where",
+          "formatted": true
+        },
+        {
+          "key": "offline",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "what is said when they are not",
+          "formatted": true
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "find:\n  type: find\n  command: /find [who:player]\n  message: \"<gray><white>%found_player%</white> is on <green>%found_server%\"\n  offline: \"<red>%who% is not online.\""
+    },
+    {
+      "id": "reply",
+      "label": "Answer a message",
+      "description": "Sends a message to the player of the last private message, as /r does. Works together with 'Message another player'.",
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "text sent to the player of the last private message",
+          "formatted": true
+        },
+        {
+          "key": "sent",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "what the player who types it reads, so they see what they wrote",
+          "formatted": true
+        },
+        {
+          "key": "nobody",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "what is said when there is nobody to answer",
+          "formatted": true
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "r:\n  type: reply\n  command: /r [text:greedy_string]\n  message: \"<gray>[<white>%player_name%</white> to you] %text%\"\n  sent: \"<gray>[you to <white>%otherPlayer%</white>] %text%\""
+    },
+    {
+      "id": "toggle",
+      "label": "On and off",
+      "description": "Turns a player variable on and off each time it is typed, such as /alerts. A trigger can then ask for it in its conditions.",
+      "fields": [
+        {
+          "key": "variable",
+          "required": true,
+          "kind": "string",
+          "help": "the player variable it turns on and off; conditions and texts can read it",
+          "formatted": false
+        },
+        {
+          "key": "message_on",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "what is said when it is on now",
+          "formatted": true
+        },
+        {
+          "key": "message_off",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "what is said when it is off now",
+          "formatted": true
+        },
+        {
+          "key": "starts_on",
+          "required": false,
+          "kind": "boolean",
+          "help": "whether it is on for a player who has never used it (default: false)",
+          "formatted": false
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "alerts:\n  type: toggle\n  command: /alerts\n  variable: alerts\n  message_on: \"<green>You will see alerts.\"\n  message_off: \"<gray>You will not see alerts any more.\""
+    },
+    {
+      "id": "block",
+      "label": "Block a command",
+      "description": "Hides a command of the network, with its aliases: only players with the permission see it in the suggestions and can run it.",
+      "fields": [
+        {
+          "key": "message",
+          "required": false,
+          "kind": "multiline_text",
+          "help": "what is said to those who may not use it; without it, the game's own words about an unknown command",
+          "formatted": true
+        }
+      ],
+      "capabilities": [],
+      "privileged": "never",
+      "example": "plugins:\n  type: block\n  command: /plugins\n  aliases: [pl, \"?\", about, version]\n  permission: network.plugins"
     }
   ],
   "commonCommandFields": [
@@ -192,6 +401,55 @@
       "formatted": false
     },
     {
+      "key": "conditions",
+      "required": false,
+      "kind": "condition_tree",
+      "help": "what has to be true for the player, as in a trigger; otherwise nothing happens and they are told so",
+      "formatted": false
+    },
+    {
+      "key": "refused",
+      "required": false,
+      "kind": "multiline_text",
+      "help": "what the player is told when the conditions do not hold",
+      "formatted": true
+    },
+    {
+      "key": "missing",
+      "required": false,
+      "kind": "multiline_text",
+      "help": "what the player is told when an argument is missing; %usage% is how the command is typed. true says just that",
+      "formatted": true
+    },
+    {
+      "key": "once",
+      "required": false,
+      "kind": "boolean",
+      "help": "whether each player may use it once and never again",
+      "formatted": false
+    },
+    {
+      "key": "max_times",
+      "required": false,
+      "kind": "number",
+      "help": "how many times each player may use it in all",
+      "formatted": false
+    },
+    {
+      "key": "confirm",
+      "required": false,
+      "kind": "string",
+      "help": "asks the player to confirm, and how long they have for it, such as 15s",
+      "formatted": false
+    },
+    {
+      "key": "warmup",
+      "required": false,
+      "kind": "string",
+      "help": "how long the player waits before it runs, such as 3s; going to another server ends the wait",
+      "formatted": false
+    },
+    {
       "key": "sound",
       "required": false,
       "kind": "string",
@@ -204,6 +462,13 @@
       "kind": "boolean",
       "help": "whether the command is active (default: true)",
       "formatted": false
+    },
+    {
+      "key": "usages",
+      "required": false,
+      "kind": "ordered_list",
+      "help": "other ways to type the command, each with its own arguments, permission and actions",
+      "formatted": false
     }
   ],
   "actionTypes": [
@@ -213,7 +478,8 @@
       "description": "Sends a chat message to the player the action runs for.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -223,6 +489,10 @@
           "help": "text sent to the player",
           "formatted": true
         }
+      ],
+      "common": [
+        "to",
+        "if"
       ],
       "privileged": "never",
       "example": "- type: message\n  message: \"<green>Welcome back, %player_name%!\""
@@ -252,6 +522,9 @@
           "formatted": false
         }
       ],
+      "common": [
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: broadcast\n  message: \"<gold>%player_name% joined the network\"\n  view_permission: network.staff"
     },
@@ -261,7 +534,8 @@
       "description": "Shows a big title and a subtitle in the middle of the player's screen.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -300,6 +574,10 @@
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: title\n  title: \"<gold>Welcome\"\n  subtitle: \"<gray>to the network\"\n  stay: 60"
     },
@@ -309,7 +587,8 @@
       "description": "Shows a short line above the player's hotbar.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -320,6 +599,10 @@
           "formatted": true
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: actionbar\n  message: \"<aqua>Ping: %player_ping%ms\""
     },
@@ -329,7 +612,8 @@
       "description": "Shows a bar with a label at the top of the player's screen for a while.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -367,6 +651,10 @@
           "help": "how long the bar stays, e.g. 8s",
           "formatted": false
         }
+      ],
+      "common": [
+        "to",
+        "if"
       ],
       "privileged": "never",
       "example": "- type: bossbar\n  message: \"<yellow>The event starts soon\"\n  color: yellow\n  progress: 0.5\n  duration: 10s"
@@ -760,6 +1048,9 @@
           ]
         }
       ],
+      "common": [
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: animation\n  show: title\n  text: \"<gold><b>TOURNAMENT</b></gold>\"\n  in: unfold\n  while: shine\n  stay: 4s"
     },
@@ -769,7 +1060,8 @@
       "description": "Plays a Minecraft sound to the player.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -794,6 +1086,10 @@
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: sound\n  sound: entity.player.levelup\n  volume: 0.8\n  pitch: 1.2"
     },
@@ -803,7 +1099,8 @@
       "description": "Stores a value for the player under a name, adds to a number, or removes it. Conditions and placeholders can read it later.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -825,8 +1122,26 @@
           "required": false,
           "kind": "string",
           "help": "set (default), add or remove",
-          "formatted": false
+          "formatted": false,
+          "options": [
+            {
+              "value": "set",
+              "label": "Set"
+            },
+            {
+              "value": "add",
+              "label": "Add"
+            },
+            {
+              "value": "remove",
+              "label": "Remove"
+            }
+          ]
         }
+      ],
+      "common": [
+        "to",
+        "if"
       ],
       "privileged": "never",
       "example": "- type: set_var\n  name: visits\n  op: add\n  value: 1"
@@ -837,7 +1152,8 @@
       "description": "Sends the player to a backend server, or to one of several. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -871,7 +1187,12 @@
           "several": "server"
         }
       ],
-      "privileged": "never",
+      "common": [
+        "to",
+        "if",
+        "wait"
+      ],
+      "privileged": "for_others",
       "example": "- type: connect\n  server: [lobby-1, lobby-2]\n  pick: fewest"
     },
     {
@@ -880,7 +1201,8 @@
       "description": "Sets the text above and below the player list (Tab), or removes it. A side you leave out stays as it is.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -905,6 +1227,10 @@
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: tablist\n  header: \"<gold>My Network\"\n  footer: \"<gray>You are on %server_name%\""
     },
@@ -914,7 +1240,8 @@
       "description": "Removes the title the player sees now.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -925,6 +1252,10 @@
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
       "example": "- type: clear_title"
     },
@@ -934,7 +1265,8 @@
       "description": "Disconnects the player from the network with a message on their disconnect screen.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -945,6 +1277,10 @@
           "formatted": true
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "always",
       "example": "- type: kick\n  message: \"<red>The network is closed for maintenance\""
     },
@@ -954,7 +1290,8 @@
       "description": "Offers the player a resource pack. Their answer starts an 'A player answers a resource pack' trigger.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -986,6 +1323,10 @@
           "formatted": true
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "when_required",
       "example": "- type: resource_pack\n  url: \"https://example.com/packs/network.zip\"\n  hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12\n  prompt: \"<gold>Our pack adds the custom items\""
     },
@@ -995,7 +1336,8 @@
       "description": "Moves the player to a server outside this proxy (Minecraft 1.20.5 and newer). The other server must accept transfers.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -1013,8 +1355,65 @@
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "always",
       "example": "- type: transfer\n  host: play.example.net\n  port: 25565"
+    },
+    {
+      "id": "run_trigger",
+      "label": "Start a trigger",
+      "description": "Starts another trigger, one that listens to the chain event, for the same player.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "trigger",
+          "required": true,
+          "kind": "string",
+          "help": "the name of the trigger to start",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: run_trigger\n  trigger: show-rules"
+    },
+    {
+      "id": "run_random",
+      "label": "Start a random trigger",
+      "description": "Starts one of several triggers that listen to the chain event, picked at random each time; weights make some more likely.",
+      "scopes": [
+        "command",
+        "trigger"
+      ],
+      "fields": [
+        {
+          "key": "triggers",
+          "required": true,
+          "kind": "string_list",
+          "help": "two or more trigger names; one of them is started",
+          "formatted": false
+        },
+        {
+          "key": "weights",
+          "required": false,
+          "kind": "string_list",
+          "help": "one whole number per trigger: how likely each is (default: all equal)",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: run_random\n  triggers: [gift-coins, gift-key, gift-title]\n  weights: [6, 3, 1]"
     },
     {
       "id": "console_command",
@@ -1034,6 +1433,10 @@
           "formatted": false
         }
       ],
+      "common": [
+        "if",
+        "wait"
+      ],
       "privileged": "always",
       "example": "- type: console_command\n  command: \"send %player_name% lobby\""
     },
@@ -1043,7 +1446,8 @@
       "description": "Makes the player run a command, on the proxy or on the backend server they are on.",
       "scopes": [
         "command",
-        "trigger"
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
@@ -1061,53 +1465,680 @@
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if",
+        "wait"
+      ],
       "privileged": "on_backend",
       "example": "- type: player_command\n  command: \"spawn\"\n  runs-on: velocity"
     },
     {
-      "id": "run_trigger",
-      "label": "Start a trigger",
-      "description": "Starts another trigger, one that listens to the chain event, for the same player.",
+      "id": "stop_sound",
+      "label": "Stop a sound",
+      "description": "Stops one sound the player hears, or all of them.",
       "scopes": [
-        "trigger"
+        "command",
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
-          "key": "trigger",
-          "required": true,
+          "key": "sound",
+          "required": false,
           "kind": "string",
-          "help": "the name of the trigger to start",
+          "help": "Minecraft sound id of the one that stops; without it, every sound",
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
-      "example": "- type: run_trigger\n  trigger: show-rules"
+      "example": "- type: stop_sound\n  sound: music_disc.cat"
     },
     {
-      "id": "run_random",
-      "label": "Start a random trigger",
-      "description": "Starts one of several triggers that listen to the chain event, picked at random each time; weights make some more likely.",
+      "id": "clear_chat",
+      "label": "Clear the chat",
+      "description": "Pushes what stands in the player's chat out of sight with empty lines.",
       "scopes": [
-        "trigger"
+        "command",
+        "trigger",
+        "proxy_trigger"
       ],
       "fields": [
         {
-          "key": "triggers",
+          "key": "lines",
+          "required": false,
+          "kind": "number",
+          "help": "how many empty lines (default 100: as many as a client keeps)",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: clear_chat"
+    },
+    {
+      "id": "clear_bossbar",
+      "label": "Clear the boss bars",
+      "description": "Takes away the boss bars VelocityConduit shows the player, also those of animations.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: clear_bossbar"
+    },
+    {
+      "id": "suggestions",
+      "label": "Words for the chat",
+      "description": "Sets the words the player's chat offers with Tab, adds some, or takes some away (Minecraft 1.19.1 and newer).",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "words",
           "required": true,
           "kind": "string_list",
-          "help": "two or more trigger names; one of them is started",
+          "help": "words the chat offers with Tab (placeholders allowed)",
           "formatted": false
         },
         {
-          "key": "weights",
+          "key": "op",
           "required": false,
-          "kind": "string_list",
-          "help": "one whole number per trigger: how likely each is (default: all equal)",
+          "kind": "string",
+          "help": "set (default), add or remove",
+          "formatted": false,
+          "options": [
+            {
+              "value": "set",
+              "label": "Set"
+            },
+            {
+              "value": "add",
+              "label": "Add"
+            },
+            {
+              "value": "remove",
+              "label": "Remove"
+            }
+          ]
+        }
+      ],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: suggestions\n  words: [\":heart:\", \":star:\", \"gg\"]\n  op: add"
+    },
+    {
+      "id": "server_links",
+      "label": "Links in the pause menu",
+      "description": "Sets the links under 'Server Links' in the player's pause menu (Minecraft 1.21 and newer).",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "links",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "one link a line: Website | https://example.com. A label such as website, support, news or bug_report is shown in the player's language",
+          "formatted": true
+        }
+      ],
+      "common": [
+        "to",
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: server_links\n  links:\n    - \"website | https://example.com\"\n    - \"<aqua>Our Discord | https://example.com/discord\""
+    },
+    {
+      "id": "set_cookie",
+      "label": "Set a cookie",
+      "description": "Stores a short text in the player's game until they close it. After a transfer the other network can read it (Minecraft 1.20.5 and newer).",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "key",
+          "required": true,
+          "kind": "string",
+          "help": "the cookie's name, e.g. mynetwork:origin",
+          "formatted": false
+        },
+        {
+          "key": "value",
+          "required": true,
+          "kind": "string",
+          "help": "the text to store (placeholders allowed)",
           "formatted": false
         }
       ],
+      "common": [
+        "to",
+        "if"
+      ],
       "privileged": "never",
-      "example": "- type: run_random\n  triggers: [gift-coins, gift-key, gift-title]\n  weights: [6, 3, 1]"
+      "example": "- type: set_cookie\n  key: \"mynetwork:origin\"\n  value: \"%server_name%\""
+    },
+    {
+      "id": "set_global",
+      "label": "Set a network variable",
+      "description": "Stores a value for the whole network under a name, adds to a number, or removes it. Every text can show it with %global:name%.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "required": true,
+          "kind": "string",
+          "help": "the variable: lower case letters, digits and _",
+          "formatted": false
+        },
+        {
+          "key": "value",
+          "required": false,
+          "kind": "string",
+          "help": "the value to store, or the number to add (placeholders allowed)",
+          "formatted": false
+        },
+        {
+          "key": "op",
+          "required": false,
+          "kind": "string",
+          "help": "set (default), add or remove",
+          "formatted": false,
+          "options": [
+            {
+              "value": "set",
+              "label": "Set"
+            },
+            {
+              "value": "add",
+              "label": "Add"
+            },
+            {
+              "value": "remove",
+              "label": "Remove"
+            }
+          ]
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: set_global\n  name: total_votes\n  op: add\n  value: 1"
+    },
+    {
+      "id": "log",
+      "label": "Write to a log",
+      "description": "Writes a line to the proxy's console, or with the date and time into a file of its own.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "message",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "the line to write (placeholders allowed)",
+          "formatted": false
+        },
+        {
+          "key": "file",
+          "required": false,
+          "kind": "string",
+          "help": "a file of its own, logs/NAME.log in the plugin's folder; without it, the console",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: log\n  message: \"%player_name% asked for help on %server_name%\"\n  file: help"
+    },
+    {
+      "id": "server_command",
+      "label": "Command on a server",
+      "description": "Runs a command on the console of a server behind the proxy. VelocityConduit has to be in that server's plugins folder too (Paper, Folia, Spigot and their forks).",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "command",
+          "required": true,
+          "kind": "string",
+          "help": "console command text (no leading '/')",
+          "formatted": false
+        },
+        {
+          "key": "server",
+          "required": false,
+          "kind": "string",
+          "help": "the server that runs it (placeholders allowed); without it, the one the player is on",
+          "formatted": false,
+          "suggest": "servers"
+        }
+      ],
+      "common": [
+        "if",
+        "wait"
+      ],
+      "privileged": "always",
+      "example": "- type: server_command\n  server: survival\n  command: \"give %player_name% diamond 3\""
+    },
+    {
+      "id": "plugin_message",
+      "label": "Message to a plugin",
+      "description": "Sends a plugin message to a server behind the proxy, for a plugin there that listens to its channel.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "channel",
+          "required": true,
+          "kind": "string",
+          "help": "the channel the other plugin listens to, e.g. myplugin:main",
+          "formatted": false
+        },
+        {
+          "key": "data",
+          "required": true,
+          "kind": "multiline_text",
+          "help": "what is sent: each line is one text (placeholders allowed)",
+          "formatted": false
+        },
+        {
+          "key": "server",
+          "required": false,
+          "kind": "string",
+          "help": "the server it goes to; somebody has to be there. Without it, the one the player is on",
+          "formatted": false,
+          "suggest": "servers"
+        },
+        {
+          "key": "format",
+          "required": false,
+          "kind": "string",
+          "help": "texts (default): each line as a plugin reads it with readUTF; raw: the text as it is",
+          "formatted": false,
+          "options": [
+            {
+              "value": "texts",
+              "label": "One text for each line"
+            },
+            {
+              "value": "raw",
+              "label": "The text as it is"
+            }
+          ]
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "always",
+      "example": "- type: plugin_message\n  channel: \"myplugin:main\"\n  data:\n    - open-menu\n    - \"%player_name%\""
+    },
+    {
+      "id": "add_server",
+      "label": "Add a server",
+      "description": "Makes a server known to the proxy until it restarts. velocity.toml stays as it is.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "required": true,
+          "kind": "string",
+          "help": "the server's name on the proxy (placeholders allowed)",
+          "formatted": false
+        },
+        {
+          "key": "address",
+          "required": true,
+          "kind": "string",
+          "help": "its address and port, e.g. 10.0.0.5:25566",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "always",
+      "example": "- type: add_server\n  name: event\n  address: \"10.0.0.5:25566\""
+    },
+    {
+      "id": "remove_server",
+      "label": "Remove a server",
+      "description": "Makes the proxy forget a server until it restarts. Players who are on it stay there. velocity.toml stays as it is.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "name",
+          "required": true,
+          "kind": "string",
+          "help": "the server's name on the proxy (placeholders allowed)",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "always",
+      "example": "- type: remove_server\n  name: event"
+    },
+    {
+      "id": "choose",
+      "label": "Choose",
+      "description": "Looks at conditions and runs one of several lists of actions: the first whose conditions hold.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "branches",
+          "required": true,
+          "kind": "branches",
+          "help": "each with if (conditions) and actions; the first one whose conditions hold runs",
+          "formatted": false
+        },
+        {
+          "key": "else",
+          "required": false,
+          "kind": "actions",
+          "help": "actions that run when none of them does",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: choose\n  branches:\n    - if:\n        - permission: network.vip\n      actions:\n        - type: message\n          message: \"<gold>Welcome back, VIP!\"\n  else:\n    - type: message\n      message: \"<gray>Welcome back!\""
+    },
+    {
+      "id": "random",
+      "label": "By chance",
+      "description": "Runs one of several lists of actions, drawn anew each time.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "branches",
+          "required": true,
+          "kind": "branches",
+          "help": "each with actions and a weight (default 1): one of them runs, one with twice the weight twice as often",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: random\n  branches:\n    - weight: 9\n      actions:\n        - type: message\n          message: \"<gray>Nothing this time.\"\n    - weight: 1\n      actions:\n        - type: message\n          message: \"<gold>You have won!\""
+    },
+    {
+      "id": "repeat",
+      "label": "Repeat",
+      "description": "Runs a list of actions again and again: so many times, as long as conditions hold, or for good.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "times",
+          "required": false,
+          "kind": "number",
+          "help": "how often: a number, or an argument that holds one; without it, for good",
+          "formatted": false
+        },
+        {
+          "key": "while",
+          "required": false,
+          "kind": "condition_tree",
+          "help": "conditions: it goes on as long as they hold",
+          "formatted": false
+        },
+        {
+          "key": "every",
+          "required": false,
+          "kind": "string",
+          "help": "the pause between two turns, e.g. 1s",
+          "formatted": false
+        },
+        {
+          "key": "actions",
+          "required": true,
+          "kind": "actions",
+          "help": "what runs in every turn; its texts can use %turn% and %turns_left%",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: repeat\n  times: 3\n  every: 1s\n  actions:\n    - type: title\n      title: \"<gold>%turns_left%\""
+    },
+    {
+      "id": "for_each",
+      "label": "For each player",
+      "description": "Runs a list of actions once for each of several players, with their own name, server and variables.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "players",
+          "required": true,
+          "kind": "string",
+          "help": "for whom: everyone, server, server:NAME, permission:NODE, or an argument that holds a player's name",
+          "formatted": false,
+          "suggest": "recipients",
+          "options": [
+            {
+              "value": "everyone",
+              "label": "Everybody"
+            },
+            {
+              "value": "server",
+              "label": "Everybody on their server"
+            }
+          ]
+        },
+        {
+          "key": "matching",
+          "required": false,
+          "kind": "condition_tree",
+          "help": "conditions: only those players for whom they hold",
+          "formatted": false
+        },
+        {
+          "key": "every",
+          "required": false,
+          "kind": "string",
+          "help": "the pause before the next player begins, e.g. 1s (default: all at once)",
+          "formatted": false
+        },
+        {
+          "key": "actions",
+          "required": true,
+          "kind": "actions",
+          "help": "what runs for each of them, as if they had started it; %started_by% is who did",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: for_each\n  players: everyone\n  matching:\n    - permission: network.staff\n  actions:\n    - type: message\n      message: \"<yellow>%player_name%, %started_by% needs you\""
+    },
+    {
+      "id": "wait_for",
+      "label": "Wait until",
+      "description": "Goes on once conditions hold, for example when the player has reached another server.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "until",
+          "required": true,
+          "kind": "condition_tree",
+          "help": "conditions: the next action waits until they hold",
+          "formatted": false
+        },
+        {
+          "key": "within",
+          "required": false,
+          "kind": "string",
+          "help": "how long it waits at most, e.g. 30s; then the list ends (default: however long it takes)",
+          "formatted": false
+        },
+        {
+          "key": "otherwise",
+          "required": false,
+          "kind": "actions",
+          "help": "actions that run when that time is over",
+          "formatted": false
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: wait_for\n  until:\n    - server: survival\n  within: 30s\n  otherwise:\n    - type: message\n      message: \"<red>That took too long.\""
+    },
+    {
+      "id": "stop",
+      "label": "Stop",
+      "description": "Ends here: nothing after it runs. Inside a repeat it can end only the repeat or the turn.",
+      "scopes": [
+        "command",
+        "trigger",
+        "proxy_trigger"
+      ],
+      "fields": [
+        {
+          "key": "what",
+          "required": false,
+          "kind": "string",
+          "help": "all (default), repeat for the repeat it stands in, or turn for this turn of it",
+          "formatted": false,
+          "options": [
+            {
+              "value": "all",
+              "label": "Everything"
+            },
+            {
+              "value": "repeat",
+              "label": "This repeat"
+            },
+            {
+              "value": "turn",
+              "label": "This turn"
+            }
+          ]
+        }
+      ],
+      "common": [
+        "if"
+      ],
+      "privileged": "never",
+      "example": "- type: stop"
+    }
+  ],
+  "commonActionFields": [
+    {
+      "key": "to",
+      "required": false,
+      "kind": "string",
+      "help": "who it is for: player (default), server, everyone, server:NAME, permission:NODE, or an argument that holds a player's name",
+      "formatted": false,
+      "suggest": "recipients",
+      "options": [
+        {
+          "value": "player",
+          "label": "Only this player"
+        },
+        {
+          "value": "server",
+          "label": "Everybody on their server"
+        },
+        {
+          "value": "everyone",
+          "label": "Everybody"
+        }
+      ]
+    },
+    {
+      "key": "if",
+      "required": false,
+      "kind": "condition_tree",
+      "help": "conditions, as a trigger has them: when they do not hold, this action is left out",
+      "formatted": false
+    },
+    {
+      "key": "wait",
+      "required": false,
+      "kind": "boolean",
+      "help": "the next action waits until this one is done (true or false; default false)",
+      "formatted": false
     }
   ],
   "events": [
@@ -1123,6 +2154,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1144,6 +2176,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1167,6 +2200,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1191,6 +2225,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1214,6 +2249,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1235,6 +2271,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1259,6 +2296,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1280,6 +2318,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1301,6 +2340,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1325,6 +2365,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1351,6 +2392,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1376,6 +2418,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1399,6 +2442,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1422,6 +2466,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1440,6 +2485,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1459,6 +2505,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1478,6 +2525,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1495,6 +2543,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1512,6 +2561,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1535,6 +2585,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "proxy_conditions",
         "then",
@@ -1557,6 +2608,7 @@
         "at",
         "days",
         "timezone",
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1577,6 +2629,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1599,6 +2652,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1620,6 +2674,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1646,6 +2701,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1669,6 +2725,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1691,6 +2748,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1717,6 +2775,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1741,6 +2800,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1762,6 +2822,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1788,6 +2849,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1817,6 +2879,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1838,6 +2901,7 @@
       "note": "",
       "context": "proxy",
       "settings": [
+        "while-running",
         "proxy_conditions",
         "on_failure",
         "on_error"
@@ -1864,6 +2928,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1888,6 +2953,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -1912,6 +2978,7 @@
         "once",
         "max_times",
         "cooldown",
+        "while-running",
         "conditions",
         "then",
         "on_failure",
@@ -2435,6 +3502,18 @@
       "parameterised": true,
       "requires": "",
       "example": "message: \"You have been here %var:visits% times\""
+    },
+    {
+      "id": "global",
+      "token": "%global:<argument>%",
+      "scope": "proxy",
+      "topic": "network",
+      "label": "One of the network's variables",
+      "sample": "42",
+      "description": "a variable of the network, set by set_global, written %global:record%",
+      "parameterised": true,
+      "requires": "",
+      "example": "message: \"The record is %global:record%\""
     },
     {
       "id": "time",

@@ -65,6 +65,17 @@ const COMMANDS = '#vc-workspace=' + encodeURIComponent('{"kind":"commands"}');
 async function toList(pg) {
   if (await pg.locator('#detail-back').isVisible().catch(() => false)) { await pg.click('#detail-back'); await pg.waitForTimeout(500); }
 }
+// The plus on the line, then the kind of action in its search
+async function openAdd(pg, type) {
+  await pg.evaluate(id => {
+    document.querySelector('#action-add > .act-plus').click();
+    const find = document.querySelector('#action-add .pick-input');
+    find.value = id;
+    find.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#action-add .pick-item[data-id="' + id + '"]').click();
+  }, type || 'message');
+  await pg.waitForSelector('#action-add .act-form');
+}
 async function openFoldIn(pg, id) {
   if (!(await pg.evaluate(i => !!(document.getElementById(i) || {}).open, id))) await pg.click('#' + id + ' > summary');
 }
@@ -246,17 +257,15 @@ waitForServer(function () { (async () => {
   await page.click('#action-slot-tab-on_failure');
   await page.waitForFunction(() => /On failure \(0\)/.test(document.querySelector('#action-editor h3')?.textContent || ''));
   check(await page.locator('#action-slot-tab-on_failure').getAttribute('aria-pressed') === 'true' && await page.locator('#action-slot-tab-actions').getAttribute('aria-pressed') === 'false', 'switching tabs moves the pressed state');
-  check(/No actions yet/.test(await page.locator('#action-editor').innerText()), 'an absent handler list is shown empty');
+  check(await page.locator('#action-editor .block').count() === 0 && /Add action/.test(await page.locator('#action-add').innerText()), 'an absent handler list is shown empty, and says what can be added');
 
   // add a message action to on_failure through the real form
-  check(await page.evaluate(() => document.getElementById('action-add-fold') && !document.getElementById('action-add-fold').open), 'the Add action form starts folded behind one button');
-  await openFold('action-add-fold');
-  const typeSelect = page.locator('#action-editor select').first();
-  await typeSelect.selectOption('message').catch(() => {});
+  check(await page.locator('#action-add > .act-plus').isVisible() && !await page.locator('#action-add .act-form').count(), 'the form of a new action starts behind one button');
+  await openAdd(page);
   const messageField = page.locator('#action-fields input, #action-fields textarea').first();
   await messageField.fill('handler says hi');
   const before = requests.length;
-  await page.locator('#action-editor button:has-text("Add action"), #action-editor button.primary').first().click();
+  await page.locator('#action-editor .action-submit').click();
   await page.waitForFunction(() => /On failure \(1\)/.test(document.querySelector('#action-editor h3')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const post = requests.slice(before).find(r => r.url.endsWith('/actions'));
   check(post && JSON.parse(post.body).slot === 'on_failure' && typeof JSON.parse(post.body).revision === 'number', 'the add request names the on_failure slot and carries the Draft revision', post && post.body);
@@ -373,13 +382,13 @@ waitForServer(function () { (async () => {
   check(await page.inputValue('#step-command') === '' && await page.locator('#step-command.unsaved-input').count() === 0, 'a submitted step form is reset, its text does not come back as unsaved');
 
   // subcommand rename in place
-  await page.locator('#nested-subcommands li.block').first().locator('button[aria-label^="Edit"]').click();
-  await page.waitForSelector('#sub-name');
-  await page.fill('#sub-name', 'fast');
-  await page.locator('#nested-subcommands button:has-text("Save subcommand")').click();
+  await page.locator('#nested-subcommands .way > .way-head > .way-open').first().click();
+  await page.waitForSelector('#part-name');
+  await page.fill('#part-name', 'fast');
+  await page.locator('#part-name').blur();
   await page.waitForSelector('#sub-row-fast');
   check(await page.locator('#sub-row-quick').count() === 0, 'a subcommand is renamed in place');
-  check(/Not used here, kept in the file: Aliases/.test(await page.locator('#sub-row-fast').innerText()), 'its ignored aliases are named as not used here, kept in the file', await page.locator('#sub-row-fast').innerText());
+  check(await page.locator('#sub-row-fast .act-chip[title^="Aliases"]').count() === 1, 'its aliases stand beside its name', await page.locator('#sub-row-fast').innerText());
   const guarded = requests.filter(r => /\/(steps|subcommands)$/.test(r.url)).every(r => typeof JSON.parse(r.body).revision === 'number');
   check(guarded, 'every step and subcommand write carries the Draft revision');
 
@@ -483,7 +492,7 @@ waitForServer(function () { (async () => {
   await page.waitForFunction(() => document.documentElement.lang === 'vi' && /Điều kiện/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(await page.locator('.tab[data-kind="commands"]').innerText() === 'Lệnh' && await page.locator('.wiki-nav-group').first().innerText() !== 'GETTING STARTED', 'switching to Vietnamese relabels the shell and the open Wiki page');
   check(requests.length === postsBeforeLocale, 'switching language sends nothing to the server', JSON.stringify(requests.slice(postsBeforeLocale).map(r => r.url.replace(base, '') + ' ' + r.body)));
-  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(key => key !== 'vc-weditor-all-parts'))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
+  check(await page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(key => !['vc-weditor-all-parts', 'vc-weditor-chosen-actions'].includes(key)))) === '["vc-weditor-locale"]' && await page.evaluate(() => localStorage.getItem('vc-weditor-locale')) === 'vi', 'only the language code is stored in the browser');
   await page.click('.wiki-nav-item[data-wiki-page="text-formats"]');
   await page.waitForFunction(() => /Định dạng tin nhắn/.test((document.querySelector('#wiki-article h2') || {}).textContent || ''));
   check(true, 'Vietnamese Wiki pages load from the bundle');
@@ -789,11 +798,10 @@ waitForServer(function () { (async () => {
       await toList(lp);
       await lp.locator('#list').getByText('welcome', { exact: true }).first().click();
       await lp.waitForSelector('#detail h2:has-text("welcome")');
-      await openFoldIn(lp, 'action-add-fold');
-      await lp.waitForSelector('#action-form .type-hint, .add-form .type-hint');
-      const hint = await lp.locator('.add-form .type-hint').first().innerText();
-      const hintParts = await lp.evaluate(() => { const box = document.querySelector('.add-form .type-hint'), code = box.querySelector('code'); return { id: code ? code.textContent : '', words: box.firstChild.textContent }; });
-      check(hintParts.id === 'message' && /^[A-Z].{20,}\.$/.test(hintParts.words) && /In the Wiki/.test(hint), 'under the action type picker: what the type does, its name in the YAML, and a link to the Wiki', hint);
+      await openAdd(lp);
+      const hint = await lp.locator('#action-add .act-about').first().innerText();
+      const hintParts = await lp.evaluate(() => { const box = document.querySelector('#action-add .act-about'), code = box.querySelector('code'); return { id: code ? code.textContent : '', words: box.firstChild.textContent }; });
+      check(hintParts.id === 'message' && /^[A-Z].{20,}\.$/.test(hintParts.words) && /In the Wiki/.test(hint), 'under the name of the new action: what it does, its name in the YAML, and a link to the Wiki', hint);
       await lp.click('.tab[data-kind="triggers"]');
       await toList(lp);
       await lp.locator('#list').getByText('on-join', { exact: true }).first().click();
@@ -1673,8 +1681,8 @@ waitForServer(function () { (async () => {
     // Typed text that is not in the draft yet: Back asks first; Keep editing stays (history included), Discard goes.
     await np.goForward(); await np.waitForSelector('#detail h2:has-text("broadcast")'); await settle();
     // (a command's own fields save themselves when they are left; the text of a new action waits for its Add button)
-    await openFoldIn(np, 'action-add-fold');
-    const field = np.locator('#action-add-fold #action-field-message');
+    await openAdd(np);
+    const field = np.locator('#action-add #action-field-message');
     await field.fill('typed but not saved'); await field.blur();
     await np.goBack(); await settle();
     const asked = await at();
@@ -2568,7 +2576,12 @@ waitForServer(function () { (async () => {
     await gp.waitForTimeout(1500);
     await gp.waitForSelector('#trigger-event-chips .event-chip[data-event="join"]');
 
-    // M37: the blank event stands alone and needs a condition; swapped in and out again through its chip
+    // M37: the blank event stands alone and needs a condition; swapped in and out again through its chip. It gets one here:
+    // what the condition editor's checks above added went with the draft they threw away.
+    const itsConditions = gp.locator('#trigger-settings details.trigger-settings-advanced[data-flow-group="Only when"]');
+    if (!(await itsConditions.evaluate(d => d.open))) await itsConditions.locator('> summary').click();
+    await gp.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
+    await gp.waitForTimeout(900);
     await gp.locator('#trigger-event-chips .event-chip[data-event="join"] .event-chip-pick').click();
     await gp.fill('#trigger-event-search', 'blank');
     const blankRows = await gp.locator('#trigger-events .event-row:visible').evaluateAll(rows => rows.map(r => r.dataset.event));
@@ -2583,7 +2596,6 @@ waitForServer(function () { (async () => {
         free: boxes.filter(b => !b.disabled).map(b => b.value), groups: Array.from(document.querySelectorAll('#detail [data-flow-group]')).filter(g => g.offsetParent).map(g => g.getAttribute('data-flow-group')) };
     });
     check(/become true/.test(blank.note) && blank.open && !/optional/i.test(blank.title), 'M37: with the blank event a note says when it runs, and Only when is open and not optional', JSON.stringify(blank));
-    // on-join got its condition from the condition editor's checks above; after-welcome has none
     check(/^Runs only if /.test(blank.says), 'M37: the condition it already had stays and is summed up as before', blank.says);
     check(blank.free.join() === 'conditions_met' && await gp.locator('#trigger-events-toggle').isHidden(), 'M37: every other event is locked beside it, and "Add event" is not offered', blank.free.join(','));
     check(blank.groups.indexOf('Timing') < 0 && blank.groups.indexOf('Event details') < 0 && blank.groups.indexOf('Per-player limits') >= 0, 'M37: it has the per-player limits, no event details and no timing', blank.groups.join(','));
@@ -3099,9 +3111,12 @@ waitForServer(function () { (async () => {
 
     // Yes / No fields are lists with words, and "Not set" where the file says nothing
     await openIt(ep, 'commands', 'reload_all');
-    await ep.locator('#nested-subcommands li.block').first().locator('.block-open').click();
-    await ep.waitForSelector('#sub-name');
-    const yesNo = await ep.evaluate(() => { const field = document.getElementById('sub-field-enabled'); return { tag: field.tagName, options: Array.from(field.options || []).map(o => o.textContent), message: document.getElementById('sub-field-message') ? document.getElementById('sub-field-message').tagName : '' }; });
+    await ep.locator('#nested-subcommands .way > .way-head > .way-open').first().click();
+    await ep.waitForSelector('#part-name');
+    await ep.locator('[data-part-link="more"]').click();
+    await ep.locator('[data-part-link="enabled"]').click();
+    await ep.waitForSelector('#part-field-enabled', { state: 'attached' });
+    const yesNo = await ep.evaluate(() => { const field = document.getElementById('part-field-enabled'); return { tag: field.tagName, options: Array.from(field.options || []).map(o => o.textContent), message: document.getElementById('part-field-message') ? document.getElementById('part-field-message').tagName : '' }; });
     check(yesNo.tag === 'SELECT' && yesNo.options.join() === 'Not set,Yes,No', 'M36e: a true/false field is a list of words, with "Not set" where the file says nothing', JSON.stringify(yesNo));
 
     // The texts of one row stand on one line, the code font beside the page's own font included
@@ -3199,9 +3214,10 @@ waitForServer(function () { (async () => {
     await tp.locator('#step-menu-1-list [role=menuitem]', { hasText: 'Move down' }).tap();
     await tp.waitForFunction(first => (document.querySelector('#nested-steps li.block .step-key') || {}).textContent !== first, stepsBefore[0], { timeout: 4000 }).catch(() => {});
     const stepsAfter = await keysOf();
-    await tp.tap('#sub-menu-1');
-    const subItems = await tp.locator('#sub-menu-1-list [role=menuitem]').count();
-    const subTools = await tp.locator('#nested-subcommands li.block').first().locator('.block-controls button:not(:disabled)').count(); // the buttons a wide window shows
+    const subMenu = await tp.evaluate(() => document.querySelector('#nested-subcommands .way > .way-head .block-menu button').id);
+    await tp.locator('#' + subMenu).tap();
+    const subItems = await tp.locator('#' + subMenu + '-list [role=menuitem]').count();
+    const subTools = await tp.locator('#nested-subcommands .way').first().locator('.block-controls button:not(:disabled)').count(); // the buttons a wide window shows
     await tp.keyboard.press('Escape');
     check(JSON.stringify(stepItems) === '["Move down","Copy","Remove"]' && stepsAfter.join() === [stepsBefore[1], stepsBefore[0]].concat(stepsBefore.slice(2)).join() && subItems > 0 && subItems === subTools,
       'M36e: on a phone a step and a subcommand have the menu an action has, and it works', JSON.stringify([stepItems, stepsBefore, stepsAfter, subItems, subTools]));

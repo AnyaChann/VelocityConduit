@@ -332,6 +332,8 @@ public class M1Runtime {
       setField(plugin, "dataDirectory", newDataDirectory());
       VelocityConduit.instance = plugin;
       setField(plugin, "configManager", new ConfigManager(plugin));
+      // M43b: what waits goes by the clock of this check
+      com.bachcter.velocityconduit.actions.Later.use((delay, task) -> queue.add(new Task(now + delay, sequence++, task)), () -> now);
    }
 
    /** A fresh, empty data directory, removed with everything in it when the check ends. */

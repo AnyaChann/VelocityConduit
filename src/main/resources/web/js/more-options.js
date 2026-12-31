@@ -24,7 +24,8 @@ function holdsValue(value) {
 
 // When someone would want a part: its own sentence, else what the server says it is for (a type another plugin added).
 function partWhy(key, help) {
-  return i18nLookup("ui.optionWhy." + String(key).replace(/-/g, "_")) || capitalFirst(tx(String(help || "")).replace(/^optional:\s*/i, ""));
+  var type = state.kind === "commands" && state.detail && state.detail.form && state.detail.form.type;
+  return (type && i18nLookup("ui.optionWhy." + type + "_" + String(key).replace(/-/g, "_"))) || i18nLookup("ui.optionWhy." + String(key).replace(/-/g, "_")) || capitalFirst(tx(String(help || "")).replace(/^optional:\s*/i, ""));
 }
 
 // The optional parts of the open definition: { id, name, why, nodes, used, open }. "open" makes a part ready to be filled in;
@@ -79,17 +80,25 @@ function optionalTriggerParts(trigger) {
 function optionalCommandParts(form) {
   var parts = [];
   (form.fields || []).forEach(function (spec) {
-    var control = spec.required ? null : document.getElementById("field-" + spec.key);
+    var control = spec.required ? null : document.getElementById((spec.kind === "CONDITION_TREE" ? "trigger-field-" : "field-") + spec.key);
     var box = control && control.closest(".field-control");
     if (!box || spec.several) return; // which one first: it comes and goes with the list it is about (watchSeveral)
-    parts.push({ id: spec.key, name: fieldLabel(spec), why: partWhy(spec.key, spec.help), nodes: [box, box.previousElementSibling], used: holdsValue(spec.value) || control.value !== "", open: function () { } });
+    parts.push({ id: spec.key, name: fieldLabel(spec), why: partWhy(spec.key, spec.help), nodes: [box, box.previousElementSibling], used: holdsValue(spec.value) || !!control.value,
+      open: function () { var add = spec.kind === "CONDITION_TREE" && !holdsValue(spec.tree) && box.querySelector(".trigger-condition-actions .add-link"); if (add) add.click(); } });
+  });
+  var here = treeHere() && tree.parts, slots = commandSlots().filter(function (slot) { return readsSlot(state.detail.form, slot); });
+  if (!here || here.ways) parts.push({ id: "usages", name: t("ui.way.others"), why: partWhy("usages", ""), nodes: [], waiting: !here, used: !!here && partHasUsages(""), open: function () { addUsage(""); } });
+  slots.forEach(function (slot) {
+    var node = document.getElementById("way-" + slot.key.replace(/_/g, "-"));
+    parts.push({ id: slot.key, name: tx(slot.label), why: partWhy(slot.key, slot.help), nodes: node ? [node] : [], waiting: !here, used: !!node, open: function () { showHandler("", slot.key); } });
   });
   var stage = document.getElementById("sub-fold");
-  if (stage) {
+  if (stage && here && !here.ways && !partChildren("").length) stage.hidden = true; // a command that only blocks another has nothing below it
+  else if (stage) {
     var subs = flowStore().subs;
     parts.push({
       id: "subcommands", name: t(STAGE_KINDS.subs.kicker), why: partWhy("subcommands", ""), nodes: [stage], waiting: !subs,
-      used: !!subs && (subs.length > 0 || flowStore().subsOdd) || !!nestedState.subEdit, open: function () { stageSetOpen(stage, true); }
+      used: !!subs && (subs.length > 0 || flowStore().subsOdd), open: function () { stageSetOpen(stage, true); }
     });
   }
   return parts;
@@ -169,6 +178,7 @@ function bringOut(id) {
   part.open();
   renderFlow();
   var place = part.nodes[0];
+  if (!place) return; // it is drawn by now, with the focus in it
   // a list of actions is brought out by its tab, which is what says where the page is now
   var control = place.matches("button") ? place : Array.prototype.filter.call(place.querySelectorAll("input, textarea, button:not(.stage-head), summary"), function (one) {
     return !one.disabled && !(one.matches("summary") && one.parentNode === place) && one.getClientRects().length > 0;

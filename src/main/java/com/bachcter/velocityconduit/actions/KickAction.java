@@ -33,7 +33,7 @@ public final class KickAction implements OutcomeAction {
 
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
-      Player player = context.player();
+      Player player = context.receiver();
       if (player == null || !player.isActive()) {
          return CompletableFuture.completedFuture(ActionOutcome.failure(Text.of("runtime.kick.noPlayer")));
       }
@@ -41,5 +41,10 @@ public final class KickAction implements OutcomeAction {
       Component reason = this.message == null ? Component.translatable(DEFAULT_KEY) : context.shown(this.message, this.parameters);
       player.disconnect(reason);
       return CompletableFuture.completedFuture(ActionOutcome.success());
+   }
+
+   @Override
+   public boolean isHeavy() {
+      return true;
    }
 }

@@ -210,10 +210,10 @@ public class M4Check {
       load(unknown, doc("  a:\n    on: join\n    actions:\n      - type: run_trigger\n        trigger: b\n        delay_after: 2\n", trig("b", "chain")));
       check(has(unknown, Problems.Level.WARN, "unknown field 'delay_after'") && !unknown.hasErrors(), "run_trigger warns about an unknown field " + describe(unknown));
 
-      // run_trigger needs a chain, so typed commands (sequence) cannot use it
+      // M43d: a typed command starts a chain of its own with run_trigger
       Problems command = new Problems();
       List<Object> entries = List.of(Map.of("type", "run_trigger", "trigger", "x"));
-      check(ActionParser.parse("cmd", entries, List.of(), "commands/c.yml > go", command) == null && has(command, Problems.Level.ERROR, "only available in triggers"), "a command's actions cannot use run_trigger " + describe(command));
+      check(ActionParser.parse("cmd", entries, List.of(), "commands/c.yml > go", command) != null && !command.hasErrors(), "a command's actions can use run_trigger " + describe(command));
       Problems commandOk = new Problems();
       check(ActionParser.parse("cmd", List.of(Map.of("type", "message", "message", "hi")), List.of(), "commands/c.yml > go", commandOk) != null && commandOk.size() == 0, "a command's actions are parsed as before");
 
@@ -294,7 +294,7 @@ public class M4Check {
       expectWarning("a run_trigger action names its step", 1, "triggers/t1.yml > a > action 2", doc("  a:\n    on: join\n    actions:\n" + MSG + "      - type: run_trigger\n        trigger: ghost\n"));
       expectWarning("a disabled trigger", 1, "which is disabled", doc(trig("a", "join", "off"), "  off:\n    on: chain\n    enabled: false\n    actions:\n" + MSG));
       expectWarning("a trigger without chain in its on", 2, "does not listen to 'chain'", doc(trig("a", "join", "b"), trig("b", "join")));
-      expectWarning("a trigger nobody calls", 2, "only listens to 'chain', but no trigger calls it", doc(trig("a", "join"), trig("lonely", "chain")));
+      expectWarning("a trigger nobody calls", 2, "only listens to 'chain', but no trigger and no command calls it", doc(trig("a", "join"), trig("lonely", "chain")));
 
       Problems broken = new Problems();
       TriggerSet set = load(broken, doc(trig("a", "join", "bad"), "  bad:\n    on: nope\n    actions:\n" + MSG));
@@ -346,7 +346,8 @@ public class M4Check {
       expectBad("max-depth with a fraction", "chain:\n  max-depth: 2.5\n", "chain.max-depth", DEFAULTS);
       expectBad("max-depth true", "chain:\n  max-depth: true\n", "chain.max-depth", DEFAULTS);
       expectBad("max-depth as a list", "chain:\n  max-depth: [1, 2]\n", "chain.max-depth", DEFAULTS);
-      expectBad("max-runs 0", "chain:\n  max-runs: 0\n", "chain.max-runs", DEFAULTS);
+      expectSetting("max-runs 0 is no limit", "chain:\n  max-runs: 0\n", new ChainSettings(100, ChainSettings.NO_LIMIT, 3, 1000L));
+      expectBad("max-runs -1", "chain:\n  max-runs: -1\n", "chain.max-runs", DEFAULTS);
       expectBad("max-runs 100001", "chain:\n  max-runs: 100001\n", "chain.max-runs", DEFAULTS);
       expectBad("retries -1", "chain:\n  retries: -1\n", "chain.retries", DEFAULTS);
       expectBad("retries 101", "chain:\n  retries: 101\n", "chain.retries", DEFAULTS);
@@ -362,7 +363,7 @@ public class M4Check {
       check(kept.equals(new ChainSettings(100, 50, 1, 3000L)) && partial.errors() == 1, "a wrong value does not spoil the others " + kept + " " + describe(partial));
 
       Problems several = new Problems();
-      parse("chain:\n  max-depth: 0\n  max-runs: 0\n  retries: 999\n  retry-delay: x\n", several);
+      parse("chain:\n  max-depth: 0\n  max-runs: -1\n  retries: 999\n  retry-delay: x\n", several);
       check(several.errors() == 4, "every wrong value is reported (4) " + describe(several));
 
       Problems unknownKey = new Problems();

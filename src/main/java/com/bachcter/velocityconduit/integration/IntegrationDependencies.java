@@ -12,6 +12,7 @@ import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.bachcter.velocityconduit.util.Diagnostic;
 import com.bachcter.velocityconduit.util.Problems;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -58,17 +59,14 @@ public final class IntegrationDependencies {
 
             String where = source.file() + " > " + key;
             Set<String> reported = new LinkedHashSet<>();
-            for (String name : new String[] {"conditions", "proxy_conditions"}) {
-               Object conditions = definition.get(name);
-               if (conditions != null) {
-                  collectLeaves(conditions, leafNeeds, (leaf, value, integration) -> {
-                     // M38c: 'vanished: false' is true of everyone without a vanish plugin, so there is nothing to warn about
-                     IntegrationState state = view.apply(integration).map(IntegrationReport::state).orElse(IntegrationState.ABSENT);
-                     if (!VanishIntegration.worksWithout(leaf, value, state)) {
-                        report(true, leaf, integration, where, view, reported, problems);
-                     }
-                  });
-               }
+            for (Object conditions : conditionsOf(definition)) {
+               collectLeaves(conditions, leafNeeds, (leaf, value, integration) -> {
+                  // M38c: 'vanished: false' is true of everyone without a vanish plugin, so there is nothing to warn about
+                  IntegrationState state = view.apply(integration).map(IntegrationReport::state).orElse(IntegrationState.ABSENT);
+                  if (!VanishIntegration.worksWithout(leaf, value, state)) {
+                     report(true, leaf, integration, where, view, reported, problems);
+                  }
+               });
             }
 
             collectPlaceholders(definition, set.placeholders(), (placeholder, integration) -> report(false, placeholder, integration, where, view, reported, problems));
@@ -111,6 +109,35 @@ public final class IntegrationDependencies {
             problems.warn(trigger.file() + " > " + trigger.name(),
                Text.of(key, "event", type.id, "integration", name, "id", event.requires()), Diagnostic.trigger(code, "on"));
          }
+      }
+   }
+
+   /** The conditions of a definition, and M43c of its subcommands and usages. */
+   public static List<Object> conditionsOf(Section definition) {
+      return conditions(definition, new ArrayList<>());
+   }
+
+   private static List<Object> conditions(Object node, List<Object> found) {
+      if (node instanceof Section section) {
+         for (String key : section.getRoutesAsStrings(false)) {
+            into(key, section.get(key), found);
+         }
+      } else if (node instanceof Map<?, ?> map) {
+         map.forEach((key, value) -> into(String.valueOf(key), value, found));
+      }
+
+      return found;
+   }
+
+   private static void into(String key, Object value, List<Object> found) {
+      if (key.equals("conditions") || key.equals("proxy_conditions")) {
+         if (value != null) {
+            found.add(value);
+         }
+      } else if (key.equals("subcommands") && value instanceof Section children) {
+         children.getRoutesAsStrings(false).forEach(child -> conditions(children.get(child), found));
+      } else if (key.equals("usages") && value instanceof List<?> usages) {
+         usages.forEach(usage -> conditions(usage, found));
       }
    }
 

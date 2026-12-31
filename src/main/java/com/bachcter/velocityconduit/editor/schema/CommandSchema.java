@@ -47,7 +47,7 @@ public final class CommandSchema {
          }
       }
 
-      return key != null && key.equals(TYPE) ? FieldKind.STRING : FieldKind.RAW;
+      return key != null && (key.equals(TYPE) || key.equals(CommandTypeRegistry.ARGUMENTS.key())) ? FieldKind.STRING : FieldKind.RAW;
    }
 
    /** The full form for a type: {@code type}, the common fields, then the type-specific fields. */
@@ -57,6 +57,39 @@ public final class CommandSchema {
       fields.addAll(registry.commonFields());
       fields.addAll(typeSpecific(registry, type));
       return new NodeSpec(normalise(type), fields);
+   }
+
+   /** M43c: the same for one of the {@code usages} of a command: what can be typed stands in {@code arguments}, and some fields are the command's alone. */
+   public static NodeSpec form(CommandTypeRegistry registry, String type, boolean usage) {
+      if (!usage) {
+         return form(registry, type);
+      }
+
+      List<FieldSpec> fields = new ArrayList<>();
+      for (FieldSpec field : form(registry, type).fields()) {
+         if (field.key().equals("command")) {
+            fields.add(CommandTypeRegistry.ARGUMENTS);
+         } else if (!CommandTypeRegistry.OF_THE_COMMAND.contains(field.key())) {
+            fields.add(field);
+         }
+      }
+
+      return new NodeSpec(normalise(type), fields);
+   }
+
+   public static Set<String> allKnownKeys(CommandTypeRegistry registry, boolean usage) {
+      Set<String> keys = allKnownKeys(registry);
+      if (usage) {
+         keys.remove("command");
+         keys.removeAll(CommandTypeRegistry.OF_THE_COMMAND);
+         keys.add(CommandTypeRegistry.ARGUMENTS.key());
+      }
+
+      return keys;
+   }
+
+   public static boolean isAllowed(CommandTypeRegistry registry, String type, String key, boolean usage) {
+      return key != null && (key.equals(TYPE) || form(registry, normalise(type), usage).keys().contains(key));
    }
 
    /** Every key the editor knows for a command, in any type. Everything else is foreign and preserved. */

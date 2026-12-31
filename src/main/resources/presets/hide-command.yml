@@ -1,0 +1,19 @@
+preset:
+  format: 1
+  name: Hide a command
+  description: A command of the network that only staff see in the suggestions and can run, such as /plugins.
+  inputs:
+    command:
+      type: text
+      label: The command to hide
+      default: /plugins
+    permission:
+      type: permission
+      label: Who may still use it
+      default: network.staff
+
+commands:
+  hide-plugins:
+    type: block
+    command: ${command}
+    permission: ${permission}

@@ -1,6 +1,8 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.editor.schema.ActionSchema;
+import com.bachcter.velocityconduit.types.CommandFactory;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -64,7 +66,7 @@ public final class FlowMap {
 
       boolean enabled = DefinitionCatalog.isEnabled(section);
       if (kind == DraftTarget.Kind.COMMAND) {
-         return new Flow(kind, name, enabled, commandStages(section), List.of(), List.of(), true);
+         return new Flow(kind, name, enabled, commandStages(name, section), List.of(), List.of(), true);
       }
 
       List<Stage> stages = triggerStages(section);
@@ -75,14 +77,38 @@ public final class FlowMap {
 
    // ---- commands -------------------------------------------------------------------------------------
 
-   private static List<Stage> commandStages(Section section) {
-      List<Stage> stages = new ArrayList<>();
-      String type = DefinitionCatalog.commandType(section);
+   private static List<Stage> commandStages(String name, Section section) {
       String command = text(section.get("command"));
-      stages.add(new Stage(StageKind.PLAYER, command.isEmpty() ? List.of() : List.of("/" + command.replaceFirst("^/+", "")), 0));
+      List<Stage> stages = new ArrayList<>();
+      wayStages(section, command.isEmpty() ? "" : "/" + command.replaceFirst("^/+", ""), stages);
+      // M43c: the other ways to type it, and what is below it, each with what it does
+      for (String part : CommandParts.all(section)) {
+         Section one = CommandParts.section(section, part);
+         if (one != null && DefinitionCatalog.isEnabled(one)) {
+            String own = text(one.get(CommandParts.usage(part) > 0 ? CommandFactory.ARGUMENTS : "command"));
+            int arguments = own.indexOf('[');
+            String line = "/" + name + CommandParts.names(part).stream().map(word -> " " + word).reduce("", String::concat);
+            wayStages(one, arguments < 0 ? line : line + " " + own.substring(arguments), stages);
+         }
+      }
+
+      return stages;
+   }
+
+   private static void wayStages(Section section, String typed, List<Stage> stages) {
+      String type = DefinitionCatalog.commandType(section);
+      Object actions = section.get("actions");
+      if (!section.contains("type") && !(actions instanceof List<?>) && (section.contains(CommandFactory.USAGES) || section.isSection("subcommands"))) {
+         return; // it only holds others
+      }
+
+      stages.add(new Stage(StageKind.PLAYER, typed.isEmpty() ? List.of() : List.of(typed), 0));
+      List<String> check = checks(section, new String[] {"conditions"}, new String[] {"cooldown", "max_times", "once", "confirm", "warmup"});
+      if (!check.isEmpty()) {
+         stages.add(stage(StageKind.CHECK, check));
+      }
 
       List<String> items = new ArrayList<>();
-      Object actions = section.get("actions");
       if (actions instanceof List<?>) {
          items.addAll(actionLines(actions));
       } else if (section.isSection("to-run")) {
@@ -97,7 +123,47 @@ public final class FlowMap {
       }
 
       stages.add(stage(StageKind.RUN, items));
-      return stages;
+      handlers(section, stages);
+   }
+
+   /** What is asked before it runs. */
+   private static List<String> checks(Section section, String[] conditions, String[] limits) {
+      List<String> check = new ArrayList<>();
+      for (String key : conditions) {
+         Object raw = section.get(key);
+         if (raw == null) {
+            continue;
+         }
+
+         List<ConditionTree> tree = ConditionTree.fromList(raw);
+         String described = tree == null ? "?" : tree.isEmpty() ? "" : ConditionTree.describe(tree);
+         if (!described.isEmpty()) {
+            check.add(described);
+         }
+      }
+
+      for (String key : limits) {
+         String value = text(section.get(key));
+         if (!value.isEmpty() && !value.equalsIgnoreCase("false") && !value.equals("0")) {
+            check.add(key + (value.equalsIgnoreCase("true") ? "" : " " + value));
+         }
+      }
+
+      String again = text(section.get(OneAtATime.FIELD));
+      if (!again.isEmpty() && OneAtATime.Mode.of(again) != OneAtATime.Mode.TOGETHER) {
+         check.add(OneAtATime.FIELD + " " + again);
+      }
+
+      return check;
+   }
+
+   private static void handlers(Section section, List<Stage> stages) {
+      for (var extra : new Object[][] {{"on_failure", StageKind.FAILURE}, {"on_error", StageKind.ERROR}}) {
+         Object raw = section.get((String)extra[0]);
+         if (raw instanceof List<?> list && !list.isEmpty()) {
+            stages.add(stage((StageKind)extra[1], actionLines(raw)));
+         }
+      }
    }
 
    // ---- triggers -------------------------------------------------------------------------------------
@@ -115,37 +181,9 @@ public final class FlowMap {
 
       stages.add(stage(StageKind.WHEN, when));
 
-      List<String> check = new ArrayList<>();
-      for (String key : new String[] {"conditions", "proxy_conditions"}) {
-         Object raw = section.get(key);
-         if (raw == null) {
-            continue;
-         }
-
-         List<ConditionTree> tree = ConditionTree.fromList(raw);
-         String described = tree == null ? "?" : tree.isEmpty() ? "" : ConditionTree.describe(tree);
-         if (!described.isEmpty()) {
-            check.add(described);
-         }
-      }
-
-      for (String key : new String[] {"cooldown", "max_times", "once"}) {
-         String value = text(section.get(key));
-         if (!value.isEmpty() && !value.equalsIgnoreCase("false") && !value.equals("0")) {
-            check.add(key + (value.equalsIgnoreCase("true") ? "" : " " + value));
-         }
-      }
-
-      stages.add(stage(StageKind.CHECK, check));
+      stages.add(stage(StageKind.CHECK, checks(section, new String[] {"conditions", "proxy_conditions"}, new String[] {"cooldown", "max_times", "once"})));
       stages.add(stage(StageKind.RUN, actionLines(section.get("actions"))));
-
-      for (var extra : new Object[][] {{"on_failure", StageKind.FAILURE}, {"on_error", StageKind.ERROR}}) {
-         Object raw = section.get((String)extra[0]);
-         if (raw instanceof List<?> list && !list.isEmpty()) {
-            stages.add(stage((StageKind)extra[1], actionLines(raw)));
-         }
-      }
-
+      handlers(section, stages);
       return stages;
    }
 
@@ -161,16 +199,11 @@ public final class FlowMap {
          links.add(new Link(target, "then", 0, Block.NONE));
       }
 
-      List<Map<String, Object>> entries = entries(section.get("actions"));
-      for (int index = 0; index < entries.size(); index++) {
-         Map<String, Object> entry = entries.get(index);
-         if ("run_trigger".equals(ActionLists.typeOf(entry))) {
-            String target = text(entry.get("trigger"));
-            if (!target.isEmpty()) {
-               links.add(new Link(target, "action", index + 1, Block.NONE));
-            }
-         }
-      }
+      ActionLists.everyEntry(section.get("actions"), (number, entry) -> {
+         String type = ActionSchema.normalise(text(entry.get("type")));
+         List<String> targets = type.equals("run_trigger") ? List.of(text(entry.get("trigger"))) : type.equals("run_random") ? listOf(entry.get("triggers")) : List.of();
+         targets.stream().filter(target -> !target.isEmpty()).forEach(target -> links.add(new Link(target, "action", number, Block.NONE)));
+      });
 
       return links;
    }

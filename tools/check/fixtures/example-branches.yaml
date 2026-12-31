@@ -1,0 +1,57 @@
+# M43d: actions that hold lists of actions, for the mock server (VC_MOCK_PARTS=1) and web-branches-acceptance.cjs.
+commands:
+  gift:
+    type: sequence
+    command: /gift
+    actions:
+    - type: message
+      message: "<gray>Let us see what is in it..."
+    - type: choose
+      branches:
+      - if:
+        - permission: network.vip
+        actions:
+        - type: title
+          title: "<gold>Thank you, %player_name%!"
+          subtitle: "<gray>VIPs get two gifts a day"
+        - type: random
+          branches:
+          - weight: 9
+            actions:
+            - type: message
+              message: "<gray>A cookie. Enjoy it."
+          - weight: 1
+            actions:
+            - type: broadcast
+              message: "<gold>%player_name% has won the big prize!"
+            - type: server_command
+              command: give %player_name% diamond 5
+      - if:
+        - server: [lobby, survival]
+        actions:
+        - type: message
+          message: "<green>Here is your gift."
+      else:
+      - type: message
+        message: "<red>Go to the lobby first."
+    - type: sound
+      sound: entity.player.levelup
+      to: server
+      if:
+      - permission: network.vip
+triggers:
+  countdown:
+    on: [schedule]
+    at: ["20:00"]
+    actions:
+    - type: repeat
+      times: 3
+      every: 1s
+      actions:
+      - type: broadcast
+        message: "<yellow>The event begins in %turns_left%"
+    - type: for_each
+      players: permission:network.staff
+      actions:
+      - type: message
+        message: "<yellow>%player_name%, it is time."

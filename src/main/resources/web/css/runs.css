@@ -169,6 +169,8 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--
 .dryrun-mark.is-pass { --ic: var(--ic-tick); }
 .dryrun-mark.is-fail { --ic: var(--ic-cross); }
 .dryrun-mark.is-unsure { --ic: var(--ic-question); }
+.dryrun-mark.is-plain { background: none; }
+.dryrun-mark.is-plain::before { box-sizing: border-box; width: 10px; height: 10px; border: 2px solid var(--line-strong); border-radius: 50%; background: none; -webkit-mask: none; mask: none; }
 .dryrun-body-lines { padding: 12px 16px; }
 .dryrun-body-lines h4 { margin: 16px 0 4px; font-size: 13px; font-weight: 600; }
 .dryrun-checks, .dryrun-steps { list-style: none; margin: 0; padding: 0; }
@@ -209,6 +211,20 @@ p.dependency-empty { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--
 .dryrun-called { margin: 0 0 8px 34px; padding-left: 0; border-left: 0; }
 .dryrun-called.is-deep { margin-left: 0; padding-left: 0; border-left: 0; }
 .dryrun-steps > .dryrun-check { padding-left: calc(10px + var(--no-w, 20px)); }
+/* the lists inside an action hang from its number, and what is in them has none */
+.dryrun-branches { margin: 0; padding: 0; list-style: none; }
+.dryrun-branches > li { position: relative; }
+.dryrun-branch { align-items: center; min-height: 32px; padding: 2px 0; }
+.dryrun-branch > .dryrun-mark { align-self: center; }
+.dryrun-branch > .dryrun-text { flex: 1 1 0; min-width: 0; margin: 0; line-height: 20px; overflow-wrap: anywhere; }
+.dryrun-branch .way-key { color: var(--accent-fg); }
+.dryrun-branch strong { font-weight: 600; }
+.dryrun-branch.is-off :is(.way-key, strong) { color: var(--muted); font-weight: 500; }
+.dryrun-branches .dryrun-called { margin-left: 30px; }
+.dryrun-branches .dryrun-step + .dryrun-called { margin-left: 0; }
+.dryrun-why { margin: -4px 0 4px 30px; color: var(--muted); font-size: 13px; line-height: 20px; }
+.dryrun-branches .dryrun-steps > li + li { border: 0; }
+.dryrun-branches .dryrun-steps > .dryrun-check { padding-left: 0; }
 .dryrun-empty { margin: 4px 0; font-size: 13.5px; color: var(--muted); }
 .dryrun-notes { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .dryrun-notes li { padding: 2px 0; }
@@ -360,4 +376,5 @@ span.flow-more { cursor: default; }
 .dryrun-body-lines > .wire { z-index: -1; }
 @media (max-width: 820px) {
   .dryrun-step-line, .dryrun-step-line + .dryrun-step-tag { padding-left: calc(46px + var(--no-w, 20px)); }
+  .dryrun-branches .dryrun-step > .dryrun-step-line, .dryrun-branches .dryrun-step-line + .dryrun-step-tag { padding-left: 30px; }
 }

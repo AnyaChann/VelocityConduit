@@ -162,7 +162,7 @@ final class ShowRoutes {
 
       EditorBrowser.Showing showing;
       try {
-         showing = this.owner.browser.showing(actor, kind, name, body.get("part") == null ? "" : String.valueOf(body.get("part")));
+         showing = this.owner.browser.showing(actor, kind, name, body.get("part") == null ? "" : String.valueOf(body.get("part")), taken(body.get("choices")));
       } catch (ShowPlan.NotShown error) {
          this.owner.error(exchange, 422, error.text());
          return;
@@ -189,6 +189,19 @@ final class ShowRoutes {
       this.owner.send(exchange, 200, answer(viewer.map(Player::getUsername).orElse(null), showing), null);
    }
 
+   /** Which branches are asked for: the place of an action, and the number of its branch from 0. What is no such thing is left aside. */
+   private static Map<String, Integer> taken(Object raw) {
+      Map<String, Integer> out = new LinkedHashMap<>();
+      if (raw instanceof Map<?, ?> map) {
+         map.forEach((at, one) -> {
+            if (one instanceof Number number) {
+               out.put(String.valueOf(at), number.intValue());
+            }
+         });
+      }
+      return out;
+   }
+
    /** With {@code values}, what the run itself puts into its texts: null stands for the player who sees it. */
    private static Map<String, Object> answer(String player, EditorBrowser.Showing showing) {
       ShowPlan plan = showing.plan();
@@ -208,6 +221,9 @@ final class ShowRoutes {
          // how long it takes in a real run, when the preview makes it shorter
          row.put("really", step.cut() ? step.millis() : null);
          row.put("fields", step.fields());
+         if (!step.values().isEmpty()) {
+            row.put("values", step.values());
+         }
          steps.add(row);
       }
       out.put("steps", steps);
@@ -216,9 +232,29 @@ final class ShowRoutes {
          Map<String, Object> row = new LinkedHashMap<>();
          row.put("type", one.type());
          row.put("line", one.line());
+         if (one.branches() > 0) {
+            row.put("branches", one.branches());
+         }
          leftOut.add(row);
       }
       out.put("leftOut", leftOut);
+      List<Map<String, Object>> choices = new ArrayList<>();
+      for (ShowPlan.Choice choice : plan.choices()) {
+         List<Map<String, Object>> branches = new ArrayList<>();
+         for (ShowPlan.Branch branch : choice.branches()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("key", branch.key());
+            if (branch.conditions() != null) {
+               row.put("conditions", EditorBrowser.webValue(branch.conditions()));
+            }
+            if (branch.weight() != null) {
+               row.put("weight", branch.weight());
+            }
+            branches.add(row);
+         }
+         choices.add(Map.of("at", choice.at(), "type", choice.type(), "taken", choice.taken(), "branches", branches));
+      }
+      out.put("choices", choices);
       out.put("examples", plan.examples());
       out.put("values", plan.filled());
       return out;

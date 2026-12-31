@@ -86,6 +86,11 @@ What to write:
      marks that field.
    - If the type owns an action list or numbered steps, add `.withCapabilities(Capability.ACTION_LIST)` or
      `STEP_LIST`. The editors show the block editor or the step list from that; they never compare type ids.
+   - `usages`, `subcommands`, the arguments, `conditions`, `confirm`, `warmup`, `once` and `missing` are common to every type:
+     `CommandFactory` reads them, and `CommandUse` asks them before `this.action` runs. Your class gets what was typed as
+     placeholders, with the defaults filled in.
+   - A new kind of argument is a value of `ArgumentType.Kind`. Its place in the list says which kind gets a word that fits
+     several; put the more exact one first.
 
 You get for free: the type in the Chat and web type pickers, its fields with help text and the right controls,
 inactive-field preservation when the type changes, subcommands, validation messages on the right field, and parity
@@ -96,8 +101,8 @@ Also check:
 - If the command runs commands with full trust (like `console_command`), add it to `editor/DraftInspector`. That class
   keeps a deliberate, fail-closed list of privileged types: Apply then needs the console confirmation.
 - `FlowPreview` describes command types for the dry-run preview; a type with special flow (steps) needs a line there.
-- The files a new server gets (`default-commands.yaml`, `default-triggers.yaml`) hold one command, `/showcase`, no trigger,
-  and one more example each in a comment. Whatever else helps a beginner is a preset. `M1Check` and `M38aDefaultsCheck`
+- The files a new server gets (`default-commands.yaml`, `default-triggers.yaml`) hold examples of what is special about the
+  plugin; those that others would see are switched off. Whatever else helps a beginner is a preset. `M1Check` and `M38aDefaultsCheck`
   load all of it, the comments too, and fail on a warning.
 - Both files are kept in the editor's own format, so the first edit made in Weditor changes only the edited lines. Write
   block lists (`- item`), not `[a, b]`; quotes only where the editor puts them. `DefaultsFormatCheck` fails when a file is
@@ -140,15 +145,28 @@ What to write:
      `command`, `trigger`, …). `renderable` is true when the preview can show the result statically and false for
      anything that runs something (it is then shown as NOT_SIMULATED).
    - **Show me:** an action that only shows something implements `VisibleAction` instead of `Action`: `show(context)` sends it
-     to `context.player()` and nobody else, changes nothing, and returns what takes it away again, or null. *Show me* leaves
+     to `context.receiver()` and nobody else, changes nothing, and returns what takes it away again, or null. *Show me* leaves
      out every action that does not, so do this only for what a player sees or hears. `M40ShowCheck` tries each of them.
    - **Handler:** turns the YAML fields into an `Action`, or reports problems and returns null. Put the parsing next to
      the others in `ActionParser`, using `requiredText`, `optionalText` and `duration`, and pass `at` so diagnostics
      land on the field.
 
+   - **For others (`to`, M43d):** `.addressed()` gives the type the field `to`. The action then acts on `context.receiver()`, who
+     gets it, while `context.player()` stays the one the list runs for and the one its texts are about. It is called once for
+     each receiver. If doing it to somebody else is a matter of trust, add the type to `FOR_OTHERS` in `DraftInspector`.
+   - **For the next one to wait (`wait`, M43d):** `.awaited()` gives it the field `wait`; the action is an `OutcomeAction`, and
+     the list goes on when its stage is complete. `if` comes with every type and needs nothing.
+   - **An action that holds actions (M43d)** implements `FlowAction`: `lists()` names its lists, and `begin(context)` gives a
+     `Flow` whose `next()` says what runs now, or in how long to ask again. It never waits itself, so it holds no thread. Its
+     fields are of the kind `ACTIONS` or `BRANCHES`, read with `ActionParser.inner`, and it is registered in `FlowParser`. Weditor,
+     the chat editor, *Try it* and *Show me* read the kinds of the fields; how a branch looks is in `web/js/branches.js`.
+
    - **Optional parts (M40d):** an optional field of a command, and an optional group of a trigger's settings, waits under
      *More options* in Weditor while it is empty. The line beside it is `ui.optionWhy.<key>` in both language files
      (`M40SimpleCheck` asks for it); a type that comes from an add-on shows its help text instead.
+
+   - **In the search of Weditor (M43c):** *Add action* lists the types in groups. Give yours a group and an icon in `web/js/pick.js`;
+     one without stands in the last group. The words people look for are `ui.pick.find.<type>` in both language files.
 
 You get for free: the action in every list it is allowed in (and only those: primary, `on_failure`, `on_error`, proxy
 triggers), the add/edit form in Chat and web, the format check, the summary, the rendered preview, unknown-key
@@ -242,7 +260,7 @@ against mixing a proxy-wide event with others, the condition builder, Chat editi
    editor shows it and when the parser accepts it.
 2. `editor/TriggerSchema`: add the key to `Field` and give it a presentation in `presentation(...)`: label, control
    kind, placeholder, help and **group**. Use an existing group (`Event details`, `Timing`, `Per-player limits`,
-   `Only when`, `After it runs`) or add one to `GROUP_ORDER` and `groupHelp`.
+   `Only when`, `If it is still running`, `After it runs`) or add one to `GROUP_ORDER` and `groupHelp`.
 3. `triggers/TriggerFactory` and `Trigger`: parse it and use it at runtime.
 
 `M13F5Check` requires the editor and the parser to agree for every event combination, and `M13F5Check.groupHelp`

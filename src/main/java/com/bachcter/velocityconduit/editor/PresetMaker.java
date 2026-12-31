@@ -58,6 +58,8 @@ public final class PresetMaker {
       }
    }
 
+   /** What holds conditions: of a trigger or command, of an action (M43d), and the groups of them. */
+   private static final Set<String> CONDITIONS = Set.of("conditions", "proxy_conditions", "any", "all", "not", "if", "while", "until", "matching");
    private final DraftValidator.Context context;
 
    PresetMaker(DraftValidator.Context context) {
@@ -125,19 +127,24 @@ public final class PresetMaker {
    private static void walk(Object value, String key, int step, Finder finder) {
       if (value instanceof Map<?, ?> nested) {
          nested.forEach((name, item) -> {
-            if (!name.equals("aliases")) walk(item, String.valueOf(name), step, finder);
+            if (!name.equals("aliases")) walk(item, meaning(nested, name), step, finder);
          });
       } else if (value instanceof List<?> list && servers(key, list) != null) {
          finder.found(PresetFile.InputType.SERVERS, servers(key, list), step);
       } else if (value instanceof List<?> list) {
          boolean actions = key.equals("actions") || key.equals("on_failure") || key.equals("on_error");
-         for (int index = 0; index < list.size(); index++) walk(list.get(index), key, actions ? index + 1 : step, finder);
+         for (int index = 0; index < list.size(); index++) walk(list.get(index), key, actions && step == 0 ? index + 1 : step, finder);
       } else if (value != null) {
          PresetFile.InputType type = typeOf(key);
          String text = String.valueOf(value);
          // Only what can be given back as an answer can be asked for: one line, of the right shape.
          if (type != null && text.equals(text.trim()) && PresetFile.problem(new PresetFile.Input("x", type, "x", "", "", List.of()), text) == null) finder.found(type, text, step);
       }
+   }
+
+   /** M43d: the {@code to} of an action is for whom it is, that of a trigger a server. */
+   private static String meaning(Map<?, ?> around, Object key) {
+      return key.equals(ActionTypeRegistry.TO) && around.get("type") != null ? "" : String.valueOf(key);
    }
 
    /** Several servers in one place are one question; null for any other list. */
@@ -152,7 +159,7 @@ public final class PresetMaker {
    private static PresetFile.InputType typeOf(String key) {
       return switch (key) {
          case "server", "from", "to" -> PresetFile.InputType.SERVER;
-         case "delay", "every", "cooldown" -> PresetFile.InputType.DURATION;
+         case "delay", "every", "cooldown", "within" -> PresetFile.InputType.DURATION;
          case "at" -> PresetFile.InputType.TIME;
          case "message", "title", "subtitle" -> PresetFile.InputType.TEXT;
          default -> key.endsWith("permission") ? PresetFile.InputType.PERMISSION : null;
@@ -229,7 +236,7 @@ public final class PresetMaker {
       if (value instanceof Map<?, ?> nested) {
          Map<String, Object> out = new LinkedHashMap<>();
          nested.forEach((name, item) -> {
-            if (!name.equals("enabled") && !name.equals("aliases")) out.put(String.valueOf(name), mark(item, String.valueOf(name), marks));
+            if (!name.equals("enabled") && !name.equals("aliases")) out.put(String.valueOf(name), mark(item, meaning(nested, name), marks));
          });
          return out;
       }
@@ -270,7 +277,7 @@ public final class PresetMaker {
       if (value instanceof Map<?, ?> nested) {
          nested.forEach((rawName, item) -> {
             String name = String.valueOf(rawName);
-            if (key.equals("conditions") || key.equals("proxy_conditions") || key.equals("any") || key.equals("all") || key.equals("not")) {
+            if (CONDITIONS.contains(key)) {
                for (ConditionRegistry.Scope scope : ConditionRegistry.Scope.values()) {
                   ConditionRegistry.Leaf leaf = registries.conditions().find(scope, name);
                   if (leaf != null) out.add(leaf.requires());

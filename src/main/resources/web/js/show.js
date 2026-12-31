@@ -99,6 +99,8 @@ function screenPlay(steps) {
       });
     },
     clear_title: function () { add(0, function (scene) { scene.title = scene.subtitle = null; }); },
+    clear_chat: function () { add(0, function (scene) { scene.chat = []; }); },
+    clear_bossbar: function () { add(0, function (scene) { scene.bars = []; }); },
     sound: function (f) { sounds.push([now, f.sound, number(f.pitch, 1), number(f.volume, 1)]); },
     bossbar: function (f, step) {
       var bar = Object.assign({ color: animWord(f.color) || "white", overlay: animWord(f.overlay), progress: number(f.progress, 1) }, row(f.message));
@@ -146,6 +148,15 @@ function screenPlay(steps) {
   };
 }
 
+function showTurn(step) {
+  if (!step.values) return step;
+  var fields = {};
+  Object.keys(step.fields).forEach(function (key) {
+    fields[key] = String(step.fields[key]).replace(/%([a-z0-9_]+)%/gi, function (all, id) { return step.values[id] === undefined ? all : step.values[id]; });
+  });
+  return Object.assign({}, step, { fields: fields });
+}
+
 // ---- the dialog ------------------------------------------------------------------------------------------------------------
 function showPath(kind, name) { return "/api/" + kind + "/" + encodeURIComponent(name) + "/show"; }
 
@@ -182,6 +193,7 @@ function showInGame(kind, name, body, wanted, again) {
 function openShow(kind, name, who, got) {
   var self = who.you, people = who.players, player = self || (people.some(function (one) { return one.name === state.showTo; }) ? state.showTo : "");
   var play = screenPlay([]), rows = [], order = [], list = null, reached = -1; // order: the steps by the time they begin; reached: how many of them have
+  var taken = {}; // which branch to look at, by the place of its action
   var game = "", ask = 0, ends = 0, says = el("p", { class: "anim-hint", role: "status" }), keys = el("div", { class: "show-keys" }); // game: what is on for `player`
   closeShow();
   var ui = presetFrame("show-overlay", function () {
@@ -201,14 +213,15 @@ function openShow(kind, name, who, got) {
   ui.setFoot([]);
 
   function load(answer) {
-    got = answer;
+    // what a repeat knows of its turn stands in the texts of that turn
+    got = Object.assign({}, answer, { sent: answer.sent || answer.steps, steps: (answer.sent || answer.steps).map(showTurn) });
     ANIM_RUN = got.values;
     ANIM_SAMPLES.player_name = player || "Steve";
     play = screenPlay(got.steps);
     order = play.begins.map(function (begin, at) { return at; }).sort(function (a, b) { return play.begins[a] - play.begins[b] || a - b; });
     reached = -1;
     side.textContent = "";
-    [partGroup(), stepGroup(), leftGroup(), gameGroup(), noteGroup()].forEach(function (one) { if (one) side.appendChild(one); });
+    [partGroup(), branchGroup(), stepGroup(), leftGroup(), gameGroup(), noteGroup()].forEach(function (one) { if (one) side.appendChild(one); });
     decorateSelects(side.querySelectorAll("select"));
     marks();
     deck.refresh();
@@ -242,21 +255,43 @@ function openShow(kind, name, who, got) {
     if (!got.parts.length) return null;
     var part = el("select", { id: "show-part", "aria-label": t("ui.show.part") }, [""].concat(got.parts).map(function (one) { return el("option", { value: one, text: "/" + name + (one ? " " + one : ""), selected: one === got.part }); }));
     part.addEventListener("change", function () {
-      var mark = ++ask;
-      api(showPath(kind, name), { method: "POST", body: { part: part.value, simulate: true } }).then(function (answer) {
-        if (mark !== ask || !ui.isOpen()) return;
-        if (game === "plays" && !self) stop();
-        game = "";
-        load(answer); begin();
-        document.getElementById("show-part-control").focus({ preventScroll: true });
-      }).catch(function (error) {
-        if (!ui.isOpen()) return;
-        part.value = got.part;
-        if (part._selectUiSync) part._selectUiSync();
-        ui.say(error);
-      });
+      other(part, part.value, {}, got.part);
     });
     return group(t("ui.show.part"), [part]);
+  }
+  function other(select, part, branches, was) { // something else of the same definition; was: what the field goes back to
+    var mark = ++ask;
+    api(showPath(kind, name), { method: "POST", body: { part: part, choices: branches, simulate: true } }).then(function (answer) {
+      if (mark !== ask || !ui.isOpen()) return;
+      if (game === "plays" && !self) stop();
+      game = "";
+      taken = branches;
+      load(answer); begin();
+      (document.getElementById(select.id + "-control") || document.getElementById("show-play")).focus({ preventScroll: true });
+    }).catch(function (error) {
+      if (!ui.isOpen()) return;
+      select.value = was;
+      if (select._selectUiSync) select._selectUiSync();
+      ui.say(error);
+    });
+  }
+  // One field for each action of which one branch is played. Those inside a branch are there while that branch is
+  function branchGroup() {
+    if (!(got.choices || []).length) return null;
+    return group(t("ui.show.branch"), got.choices.map(function (choice, at) {
+      var all = choice.branches.reduce(function (sum, one) { return sum + Number(one.weight || 0); }, 0);
+      var pick = el("select", { id: "show-branch-" + at, "aria-label": t("ui.show.branchOf", { number: choice.at.split(".").filter(function (one) { return /^\d+$/.test(one); }).join("."), action: actionTypeWords(choice.type) }) }, choice.branches.map(function (one, number) {
+        var words = one.weight ? shareWords(Number(one.weight) / all) : one.key === "else" ? t("ui.branch.else") : capitalFirst(conditionSays(one.conditions, { player: true }, true) || t("ui.dryRun.branch", { number: number + 1 }));
+        return el("option", { value: String(number), text: words, selected: number === choice.taken });
+      }));
+      pick.addEventListener("change", function () {
+        var next = {};
+        got.choices.forEach(function (one) { if (one.at.indexOf(choice.at + ".") !== 0) next[one.at] = one.taken; });
+        next[choice.at] = Number(pick.value);
+        other(pick, got.part, next, String(choice.taken));
+      });
+      return pick;
+    }));
   }
   function stepWords(step) {
     if (step.wait) return t("ui.show.wait", { time: overviewSpan(Math.max(1000, step.wait)) });
@@ -274,8 +309,9 @@ function openShow(kind, name, who, got) {
     return group(t("ui.show.steps"), [rows.length ? list : hint(t("ui.show.nothing"))]);
   }
   function leftGroup() {
-    return !got.leftOut.length ? null : group(t("ui.show.leftOut"), [hint(t("ui.show.leftOutWhy")), el("ul", { class: "show-left-list" }, got.leftOut.map(function (one) {
-      return el("li", null, [el("span", { text: actionTypeWords(one.type) }), one.line ? el("code", { text: one.line }) : null]);
+    var left = got.leftOut.filter(function (one) { return !one.branches || one.type === "wait_for"; }); // ids: looks only. The other branches are in the fields above
+    return !left.length ? null : group(t("ui.show.leftOut"), [hint(t("ui.show.leftOutWhy")), el("ul", { class: "show-left-list" }, left.map(function (one) {
+      return el("li", null, [el("span", { text: actionTypeWords(one.type) + (one.branches ? ": " + t("ui.branch.late") : "") }), one.line ? el("code", { text: one.line }) : null]);
     }))]);
   }
   function noteGroup() {
@@ -315,9 +351,9 @@ function openShow(kind, name, who, got) {
     if (!self) state.showTo = to;
     game = "plays";
     drawGame(); deck.seek(0);
-    showInGame(kind, name, { player: to, part: got.part }, function () { return mark === ask; }).then(function (sent) {
+    showInGame(kind, name, { player: to, part: got.part, choices: taken }, function () { return mark === ask; }).then(function (sent) {
       if (mark !== ask || !sent) return;
-      if (JSON.stringify(sent.steps) !== JSON.stringify(got.steps)) load(sent); // somebody else has changed it meanwhile
+      if (JSON.stringify(sent.steps) !== JSON.stringify(got.sent)) load(sent); // somebody else has changed it meanwhile
       ends = setTimeout(function () { game = "over"; drawGame(); }, play.lasts);
       go();
     }).catch(function (error) {

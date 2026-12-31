@@ -32,14 +32,14 @@ public final class TitleAction implements VisibleAction {
       Component titleText = this.title == null ? Component.empty() : context.shown(this.title, this.parameters);
       Component subtitleText = this.subtitle == null ? Component.empty() : context.shown(this.subtitle, this.parameters);
       Title.Times times = Title.Times.times(ticks(this.fadeInTicks), ticks(this.stayTicks), ticks(this.fadeOutTicks));
-      Animations.all().plain(context.player(), Place.TITLE, this.shownMillis());
-      context.player().showTitle(Title.title(titleText, subtitleText, times));
+      Animations.all().plain(context.receiver(), Place.TITLE, this.shownMillis());
+      context.receiver().showTitle(Title.title(titleText, subtitleText, times));
    }
 
    @Override
    public Runnable show(ExecutionContext context) {
       this.run(context);
-      return context.player()::clearTitle;
+      return context.receiver()::clearTitle;
    }
 
    @Override

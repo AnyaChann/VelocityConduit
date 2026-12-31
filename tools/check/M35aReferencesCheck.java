@@ -61,6 +61,7 @@ public class M35aReferencesCheck {
       root.then(debug);
       root.then(new IntegrationsCommand(null, List::of, () -> null).build());
       root.then(new com.bachcter.velocityconduit.commands.CheckCommand(() -> null, List::of, null).build());
+      root.then(new com.bachcter.velocityconduit.commands.LoadCommand(() -> null).build());
       root.then(new StateCommand(null, null, List::of).build());
       root.then(new HistoryCommand(null, null, null, List::of).build());
       root.then(new AuthCommand(null, null).build());
@@ -185,7 +186,8 @@ public class M35aReferencesCheck {
             commands++;
             List<String> words = new ArrayList<>(List.of(m.group(1).trim().split("\\s+")));
             words.remove(0);
-            String why = resolve(root, words);
+            // M43d: typed on the console of a server behind, whose half of the plugin has this one command
+            String why = words.equals(List.of("pair")) ? null : resolve(root, words);
             if (why != null) {
                wrongCommands.add(page.getKey() + ": `" + m.group(1) + "`: " + why);
             }

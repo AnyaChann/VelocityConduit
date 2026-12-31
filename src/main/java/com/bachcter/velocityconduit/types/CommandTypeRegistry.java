@@ -104,9 +104,23 @@ public final class CommandTypeRegistry {
       FieldSpec.optional("aliases", "extra names the command also answers to (comma separated)").of(FieldKind.STRING_LIST),
       FieldSpec.optional("permission", "permission a player needs to run the command"),
       FieldSpec.optional("cooldown", "how long the same player waits before running it again, such as 30s, 10m or 2h"),
+      // M43c: what is asked before it runs
+      FieldSpec.optional("conditions", "what has to be true for the player, as in a trigger; otherwise nothing happens and they are told so").of(FieldKind.CONDITION_TREE),
+      FieldSpec.optional("refused", "what the player is told when the conditions do not hold").of(FieldKind.MULTILINE_TEXT).playerText(),
+      FieldSpec.optional("missing", "what the player is told when an argument is missing; %usage% is how the command is typed. true says just that").of(FieldKind.MULTILINE_TEXT).playerText(),
+      FieldSpec.optional("once", "whether each player may use it once and never again").of(FieldKind.BOOLEAN),
+      FieldSpec.optional("max_times", "how many times each player may use it in all").of(FieldKind.NUMBER),
+      FieldSpec.optional("confirm", "asks the player to confirm, and how long they have for it, such as 15s"),
+      FieldSpec.optional("warmup", "how long the player waits before it runs, such as 3s; going to another server ends the wait"),
       FieldSpec.optional("sound", "sound played for the player after the command runs"),
-      FieldSpec.optional("enabled", "whether the command is active (default: true)").of(FieldKind.BOOLEAN)
+      FieldSpec.optional("enabled", "whether the command is active (default: true)").of(FieldKind.BOOLEAN),
+      FieldSpec.optional("usages", "other ways to type the command, each with its own arguments, permission and actions").of(FieldKind.ORDERED_LIST)
    );
+
+   /** M43c: what can be typed after the command's name, in one of its {@code usages}. */
+   public static final FieldSpec ARGUMENTS = FieldSpec.required("arguments", "what is typed after the command's name, such as [place:choice(shop,arena)]; empty for nothing");
+   /** M43c: the common fields a usage does not have. */
+   public static final Set<String> OF_THE_COMMAND = Set.of("aliases", "usages");
 
    private final Map<String, Type> types;
    private final List<String> messageOrder;

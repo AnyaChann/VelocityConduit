@@ -3,6 +3,7 @@ package com.bachcter.velocityconduit.web;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.bachcter.velocityconduit.backend.ServerLines;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.types.CommandTypeRegistry;
 import com.bachcter.velocityconduit.i18n.LanguageCatalog;
@@ -968,6 +969,36 @@ public final class WebServer {
       this.send(exchange, 200, body, null);
    }
 
+   /** M43d: whether a server ({@code ?name=}) takes commands from this proxy, or what is in the way; for whoever writes one. */
+   private void handleServer(HttpExchange exchange, EditorActor actor) throws IOException {
+      if (!EditorPermission.canEdit(actor)) {
+         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         return;
+      }
+
+      String name = parseQuery(exchange.getRequestURI().getRawQuery()).get("name");
+      ServerLines lines = ServerLines.all();
+      Map<String, Object> body = new LinkedHashMap<>();
+      if (name == null || !this.live.servers().contains(name)) {
+         body.put("state", "NO_SERVER");
+      } else {
+         ServerLines.Answer answer = null;
+         try {
+            answer = lines == null ? null : lines.look(name).toCompletableFuture().get(2_500L, java.util.concurrent.TimeUnit.MILLISECONDS);
+         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            answer = new ServerLines.Answer(ServerLines.State.UNREACHABLE, "");
+         }
+         com.bachcter.velocityconduit.i18n.Text said = lines == null || answer == null
+            ? com.bachcter.velocityconduit.i18n.Text.of("runtime.serverCommand.oldProxy") : com.bachcter.velocityconduit.actions.ServerCommandAction.reason(name, "", answer);
+         body.put("state", answer == null ? "OLD_PROXY" : answer.state().name());
+         body.put("message", said.english());
+         body.put("text", said.toJson());
+      }
+      this.send(exchange, 200, body, null);
+   }
+
    private void handleHistory(HttpExchange exchange, EditorActor actor) throws IOException {
       if (!EditorPermission.canBrowse(actor)) {
          this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
@@ -1195,6 +1226,18 @@ public final class WebServer {
          lines.add(row);
       }
       out.put("lines", lines);
+      List<Map<String, Object>> ways = new ArrayList<>();
+      for (var way : rendered.trace().ways()) {
+         Map<String, Object> row = new LinkedHashMap<>();
+         row.put("part", way.part());
+         row.put("line", way.line());
+         row.put("permission", way.permission());
+         row.put("takes", way.takes());
+         row.put("values", way.values());
+         row.put("why", way.why() == null ? null : way.why().toJson());
+         ways.add(row);
+      }
+      out.put("ways", ways);
       List<Map<String, Object>> notes = new ArrayList<>();
       for (com.bachcter.velocityconduit.i18n.Text note : rendered.trace().noteTexts()) {
          Map<String, Object> row = new LinkedHashMap<>();
@@ -1566,6 +1609,12 @@ public final class WebServer {
       if (path.equals("/api/live")) {
          this.requireMethod(exchange, method, "GET");
          this.handleLive(exchange, actor);
+         return;
+      }
+
+      if (path.equals("/api/live/server")) {
+         this.requireMethod(exchange, method, "GET");
+         this.handleServer(exchange, actor);
          return;
       }
 

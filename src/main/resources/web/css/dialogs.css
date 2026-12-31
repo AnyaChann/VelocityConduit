@@ -216,6 +216,11 @@
   box-shadow: 0 20px 60px rgba(var(--shadow-rgb), .55);
   animation: vc-pop .2s cubic-bezier(.2, .7, .3, 1) both;
 }
+/* a short form as a list of actions: the lines that go and come, without a frame, up to the dialog's edges */
+.confirm-dialog.full-form-dialog { width: min(100%, 640px); }
+.full-form { max-height: min(46vh, 420px); margin: 14px -24px 0; padding: 6px 0; overflow: auto; font-size: 12.5px; line-height: 1.6; background: var(--bg); }
+.full-form .diff-line { min-width: max-content; padding: 0 24px; }
+.confirm-dialog .full-form-different { margin-top: 14px; color: var(--text); font-weight: 600; }
 .confirm-dialog h2 { margin: 0 0 8px; font-size: 17px; font-weight: 650; }
 .confirm-dialog p { margin: 0; line-height: 1.55; color: var(--muted); }
 .confirm-points { margin: 0; padding-left: 18px; line-height: 1.55; color: var(--muted); }

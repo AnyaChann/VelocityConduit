@@ -216,6 +216,10 @@ public final class M17ReferenceCheck {
    private static final String GIFTS = "triggers:\n" + String.join("", java.util.stream.Stream.of("gift-coins", "gift-key", "gift-title")
       .map(name -> "  " + name + ":\n    on: chain\n    actions:\n      - type: message\n        message: \"" + name + "\"\n").toList());
 
+   private static String chainsOf(String action) {
+      return "run_trigger".equals(action) ? SHOW_RULES : "run_random".equals(action) ? GIFTS : null;
+   }
+
    private static void examples(RegistrySet set) throws Exception {
       section("examples: each one loads through the parsers and editor validation without a problem");
       for (String id : set.commands().ids()) {
@@ -227,10 +231,10 @@ public final class M17ReferenceCheck {
          String item = indent(type.example(), 6);
          if (type.scopes().contains(ActionTypeRegistry.Scope.COMMAND)) {
             validate(set, "action type " + id, DraftTarget.Kind.COMMAND,
-               "commands:\n  example:\n    type: sequence\n    command: /example\n    actions:\n" + item + "\n", null);
+               "commands:\n  example:\n    type: sequence\n    command: /example\n    actions:\n" + item + "\n", chainsOf(id));
          } else {
             validate(set, "action type " + id, DraftTarget.Kind.TRIGGER,
-               "triggers:\n  example:\n    on: join\n    actions:\n" + item + "\n", "run_trigger".equals(id) ? SHOW_RULES : "run_random".equals(id) ? GIFTS : null);
+               "triggers:\n  example:\n    on: join\n    actions:\n" + item + "\n", chainsOf(id));
          }
       }
 

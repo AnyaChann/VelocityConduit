@@ -229,7 +229,12 @@ public class M8cCheck {
    }
 
    private static String commandSample(String type) {
-      String commandLine = type.equals("message_other_player") ? "/alpha [otherPlayer:player]" : "/alpha";
+      String commandLine = switch (type) {
+         case "message_other_player" -> "/alpha [otherPlayer:player]";
+         case "find" -> "/alpha [who:player]";
+         case "reply" -> "/alpha [text:greedy_string]";
+         default -> "/alpha";
+      };
       String common = "  command: " + commandLine + "\n"
          + "  aliases: [a]\n"
          + "  permission: vc.alpha\n"
@@ -242,6 +247,11 @@ public class M8cCheck {
          case "console_command" -> "  to-run:\n    1:\n      executes-on: console\n      runs-on: velocity\n      command: say hi\n";
          case "server" -> "  server: lobby\n  message: hello\n";
          case "alias" -> "  runs: home\n";
+         case "list" -> "  line: hello\n  header: hi\n  empty: none\n  server: [lobby]\n  with_permission: vc.staff\n  per_page: 5\n";
+         case "find" -> "  message: hello\n  offline: gone\n";
+         case "reply" -> "  message: hello\n  sent: sent\n  nobody: none\n";
+         case "toggle" -> "  variable: alerts\n  message_on: on\n  message_off: off\n  starts_on: true\n".replace(": on\n", ": yes it is\n").replace(": off\n", ": no it is not\n");
+         case "block" -> "  message: hello\n";
          default -> "";
       };
       return "alpha:\n  type: " + type + "\n" + common + body;
@@ -250,7 +260,7 @@ public class M8cCheck {
    private static void actionSchemaDrift() throws Exception {
       List<String> offered = ActionSchema.types(RegistrySet.builtIns().build().actions(), ActionTypeRegistry.Scope.COMMAND);
       check(offered.contains("message") && offered.contains("delay"), "a command sequence offers the player actions and delay");
-      check(!offered.contains("run_trigger") && !offered.contains("run_random"), "a command sequence does not offer the chain actions (trigger-only)");
+      check(offered.contains("run_trigger") && offered.contains("run_random"), "M43d: a command sequence offers the chain actions");
       check(offered.contains("console_command") && offered.contains("player_command"), "it offers console_command and player_command");
 
       for (String type : offered) {
@@ -265,7 +275,7 @@ public class M8cCheck {
       check(mentions(smuggled, "unknown field 'view_permission'"), "the parser refuses a field the schema does not allow for the type");
 
       Problems chain = parseCommand("alpha", sequenceSample("- type: run_trigger\n  trigger: other\n"));
-      check(chain.hasErrors(), "the parser rejects 'run_trigger' inside a command sequence (it needs a chain)");
+      check(!chain.hasErrors(), "and the parser takes 'run_trigger' there");
       for (String commandAction : List.of("console_command", "player_command")) {
          Problems problems = parseCommand("alpha", sequenceSample("- type: " + commandAction + "\n  command: say hi\n"));
          check(!problems.hasErrors(), "the parser accepts '" + commandAction + "' inside a command sequence " + problems.entries());
@@ -510,8 +520,8 @@ public class M8cCheck {
 
       check(expectMessage(() -> browser.addAction(actor, DraftTarget.Kind.COMMAND, "beta", "message", Map.of("message", "x"))).contains("sequence"),
          "adding an action to a non-sequence command is refused");
-      check(expectMessage(() -> browser.addAction(actor, DraftTarget.Kind.COMMAND, "alpha", "run_trigger", Map.of("trigger", "t"))).contains("not a valid action type"),
-         "a trigger-only action type is refused inside a command sequence");
+      check(expectMessage(() -> browser.addAction(actor, DraftTarget.Kind.COMMAND, "alpha", "teleport", Map.of("trigger", "t"))).contains("not a valid action type"),
+         "an action type that does not exist is refused inside a command sequence");
       check(expectMessage(() -> browser.addAction(actor, DraftTarget.Kind.COMMAND, "alpha", "title", Map.of("message", "x"))).contains("not valid for a title"),
          "a field of another action type is refused");
       check(expectMessage(() -> browser.deleteAction(actor, DraftTarget.Kind.COMMAND, "alpha", 9)).contains("no action at position"),

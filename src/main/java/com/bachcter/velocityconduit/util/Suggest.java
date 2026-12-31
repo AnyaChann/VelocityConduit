@@ -32,4 +32,31 @@ public final class Suggest {
    public static CompletableFuture<Suggestions> players(SuggestionsBuilder builder, ProxyServer proxy) {
       return names(builder, proxy.getAllPlayers().stream().map(Player::getUsername));
    }
+
+   /** M43c: the same for a command everybody may type: without those a vanish plugin hides. */
+   public static CompletableFuture<Suggestions> visiblePlayers(SuggestionsBuilder builder, ProxyServer proxy) {
+      return names(builder, visible(proxy));
+   }
+
+   /** M43c: players who have been here, online or not. Those who are not only from the third letter on: there may be a hundred thousand. */
+   public static CompletableFuture<Suggestions> knownPlayers(SuggestionsBuilder builder, ProxyServer proxy) {
+      String typed = builder.getRemaining();
+      com.bachcter.velocityconduit.state.StateStore store = com.bachcter.velocityconduit.state.PlayerVars.store();
+      if (typed.length() < 3 || store == null) {
+         return names(builder, visible(proxy));
+      }
+
+      return CompletableFuture.supplyAsync(() -> names(builder, Stream.concat(visible(proxy), store.namesFrom(typed, MOST).stream())).join());
+   }
+
+   private static Stream<String> visible(ProxyServer proxy) {
+      return proxy.getAllPlayers().stream().filter(player -> !HiddenPlayers.hides(player)).map(Player::getUsername);
+   }
+
+   /** M43c: words in the order somebody wrote them. */
+   public static CompletableFuture<Suggestions> inOrder(SuggestionsBuilder builder, java.util.List<String> words) {
+      String typed = builder.getRemaining();
+      words.stream().filter(word -> word.regionMatches(true, 0, typed, 0, typed.length())).limit(MOST).forEach(builder::suggest);
+      return builder.buildFuture();
+   }
 }

@@ -6,7 +6,7 @@
 
     <groupId>com.bachcter</groupId>
     <artifactId>velocity-conduit</artifactId>
-    <version>1.13.2</version>
+    <version>1.14.0</version>
     <packaging>jar</packaging>
     <name>VelocityConduit</name>
     <licenses>
@@ -79,6 +79,33 @@
             <artifactId>maintenance-api-proxy</artifactId>
             <version>5.0.0</version>
             <scope>provided</scope>
+        </dependency>
+        <!-- M43d: for the part on a server behind (package backend): the same jar in that server's plugins runs the
+             proxy's server_command. 1.20.4 is the newest API in Java 17 bytecode; nothing of it is packed. -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>1.20.4-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- named by one method of the API above; the compiler wants to see it -->
+        <dependency>
+            <groupId>net.md-5</groupId>
+            <artifactId>bungeecord-chat</artifactId>
+            <version>1.20-R0.2</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
 

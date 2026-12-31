@@ -1,6 +1,8 @@
 package com.bachcter.velocityconduit.web;
 
 import com.bachcter.velocityconduit.VelocityConduit;
+import com.bachcter.velocityconduit.actions.LoadBook;
+import com.bachcter.velocityconduit.actions.LoadNow;
 import com.bachcter.velocityconduit.editor.CheckUp;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.EditorActor;
@@ -29,6 +31,9 @@ final class OverviewRoutes {
    static final String PAGE = "/api/overview";
    /** Asked for by the open page itself, so it is no sign that someone is there: it renews nothing (see {@link WebServer}). */
    static final String LIVE = "/api/overview/live";
+   /** So many commands and triggers are named with the work they were; the rest is one number. What was slowed down
+    * is named too, up to as many again. */
+   private static final int LOAD_ROWS = 25;
 
    private final WebServer owner;
    private volatile OverviewFacts facts = OverviewFacts.NONE;
@@ -145,6 +150,52 @@ final class OverviewRoutes {
       runs.put("triggers", ran);
       runs.put("needsLook", needsLook);
       out.put("runs", runs);
+      out.put("load", load(this.facts.load()));
+      return out;
+   }
+
+   /** M43b: what kept the plugin busy in the last hour. Times are microseconds. */
+   private static Map<String, Object> load(LoadNow load) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("covered", load.covered());
+      out.put("busy", load.nanos() / 1000L);
+      out.put("waiting", load.waiting());
+      out.put("behind", load.isHeldUp() ? load.clock().behind() : 0);
+      out.put("slow", load.clock().slow());
+      List<Map<String, Object>> rows = new ArrayList<>();
+      long runs = 0L, busy = 0L, longest = 0L;
+      for (int at = 0; at < load.lines().size(); at++) {
+         LoadNow.Row one = load.lines().get(at);
+         LoadBook.Line line = one.line();
+         if (at >= LOAD_ROWS && (line.slowed() == 0L || rows.size() >= 2 * LOAD_ROWS)) {
+            runs += line.runs();
+            busy += line.nanos();
+            longest = Math.max(longest, line.longest());
+            continue;
+         }
+
+         Map<String, Object> row = numbers(line.runs(), line.nanos(), line.longest());
+         row.put("kind", line.kind() == LoadBook.Kind.COMMAND ? "commands" : "triggers");
+         row.put("name", line.name());
+         row.put("open", one.loaded() ? one.definition() : null);
+         row.put("waiting", line.waiting());
+         row.put("slowed", line.slowed());
+         rows.add(row);
+      }
+
+      out.put("rows", rows);
+      Map<String, Object> rest = numbers(runs, busy, longest);
+      rest.put("count", load.lines().size() - rows.size());
+      out.put("rest", rest);
+      out.put("look", load.look() == null ? null : numbers(load.look().runs(), load.look().nanos(), load.look().longest()));
+      return out;
+   }
+
+   private static Map<String, Object> numbers(long runs, long nanos, long longest) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("runs", runs);
+      out.put("busy", nanos / 1000L);
+      out.put("longest", longest / 1000L);
       return out;
    }
 

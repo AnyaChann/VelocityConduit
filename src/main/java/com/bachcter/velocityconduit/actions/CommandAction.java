@@ -64,7 +64,7 @@ public final class CommandAction implements OutcomeAction {
          return CompletableFuture.completedFuture(ActionOutcome.success());
       }
 
-      Player player = context.player();
+      Player player = context.receiver();
       ProxyServer proxy = VelocityConduit.instance.getProxy();
 
       try {
@@ -92,6 +92,11 @@ public final class CommandAction implements OutcomeAction {
             ActionOutcome.error(Text.of("runtime.commandFailed", "command", line), throwable)
          );
       }
+   }
+
+   @Override
+   public boolean isHeavy() {
+      return true;
    }
 
    private static String withoutSlash(String line) {

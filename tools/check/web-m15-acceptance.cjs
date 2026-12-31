@@ -371,15 +371,16 @@ waitForServer(function () { (async function () {
   await page.waitForTimeout(500);
   await cleanSlate();
   await openDefinition("commands", "broadcast");
-  await page.waitForSelector("#action-add-fold");
-  await openFold("action-add-fold");
+  await page.waitForSelector("#action-add > .act-plus");
+  await page.click("#action-add > .act-plus");
+  await page.click("#action-add .pick-item[data-id='message']");
   await typeUnsaved("#action-fields #action-field-message", "add-form-text");
   await reloadTo("broadcast", "#action-block-1");
   await page.waitForSelector("#recovery-banner", { timeout: 6000 }).catch(function () {});
   await page.click("#recovery-restore");
   await page.waitForFunction(function () { var n = document.querySelector("#action-fields #action-field-message"); return n && n.value === "add-form-text"; }, null, { timeout: 5000 }).catch(function () {});
   check((await page.inputValue("#action-fields #action-field-message")) === "add-form-text", "text typed into the Add action form is restored");
-  check(await page.evaluate(function () { return !!document.getElementById("action-add-fold").open; }), "the Add action fold is open again");
+  check(await page.evaluate(function () { return !!document.querySelector("#action-add.is-form #action-field-message"); }), "the form of the new action is open again");
   await cleanSlate();
 
   // ---- 17. the Configs tab ----

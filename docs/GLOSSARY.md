@@ -11,6 +11,12 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | --- | --- | --- | --- |
 | command | lệnh | everywhere | |
 | subcommand | lệnh con | chat editor, Weditor, Wiki | sub-command |
+| way to type a command (`usages`) | cách gõ | Weditor, Wiki | cú pháp |
+| branch | nhánh | one of the lists of `choose` and `random`, and one way to type a command, in Weditor | case |
+| weight | trọng số | how often a branch of `random` is drawn, compared with the others | chance |
+| turn (`%turn%`) | vòng | one time through the actions of `repeat`. A *run* (*lần chạy*) is the whole list | round, iteration |
+| network variable (`set_global`) | biến của mạng | a value kept for everybody; a *player variable* belongs to one | global |
+| argument (`[name:type]`) | đối số | Weditor, Wiki | tham số |
 | trigger | trigger | everywhere (kept in English) | bộ kích hoạt |
 | action | hành động | everywhere | |
 | condition | điều kiện | everywhere | |
@@ -42,6 +48,7 @@ The Vietnamese column was fixed by the owner on 2026-12-21: **old tone-mark styl
 | Overview | Tổng quan | Weditor's first page. The Wiki's first page is *First steps* (*Những bước đầu tiên*) | dashboard, bảng điều khiển |
 | start page | trang bắt đầu | *What do you want to do?*, on the Overview of a new server and beside the list while nothing is open. A word for the documents; the page itself only asks | welcome page |
 | check-up | kiểm tra | `/vc check`; in Weditor what it finds is on the Overview | |
+| load | mức tải | what the plugin was busy with in the last hour: `/vc load`, and *Load in the last hour* on the Overview. *Work* (*làm việc*) is the time it took, *waiting* (*đang chờ*) a run at a pause | performance, lag |
 | needs attention | cần xử lý | what the Overview lists first: problems and suggestions | |
 | recent runs | lần chạy gần đây | Weditor's list of what a trigger decided | |
 | ran / skipped / failed / stopped | đã chạy / bỏ qua / lỗi / dừng | `/vc history` and Recent runs, in the same words | |

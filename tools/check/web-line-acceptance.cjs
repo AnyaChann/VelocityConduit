@@ -172,7 +172,7 @@ function lookAtLine() {
       var a = line.points[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (var far = 6; far < long - 6; far += 9) {
         var X = a[0] + (b[0] - a[0]) * far / long, Y = a[1] + (b[1] - a[1]) * far / long, top = Y > bar + 4 && Y < innerHeight - 70 && document.elementFromPoint(X, Y), one = top && top.closest("button, input, textarea, select, a, summary");
-        if (!one || one.closest(".add-fold, .detail-head .switch, #detail-back")) continue;
+        if (!one || one.closest(".act-plus, .detail-head .switch, #detail-back")) continue;
         var box = one.getBoundingClientRect();
         if (X > box.left + 3 && X < box.right - 3 && Y > box.top + 1 && Y < box.bottom - 2) { wrong.push(line.of + " goes over " + (one.id || one.className)); return; }
       }
@@ -885,7 +885,7 @@ function states(how) {
     overview: [], "a dry run": ["navShowDefinitions('triggers', 'on-join')", "showDetailTab('try', true)", "document.getElementById('dryrun-run').click()"], open: ["navShowDefinitions('triggers', 'after-welcome')"], scrolled: ["window.scrollTo(0, 300)"], "the end of a page": END, tabs: ["window.scrollTo(0, 0)", "showDetailTab('links', true)"], yaml: ["showDetailTab('does', true)", "showDoesView(true, true)"],
     "the end of its YAML": ["navShowDefinitions('commands', 'showcase')", "showDoesView(true, true)"].concat(END), "back from there": ["window.scrollTo(0, 0)", "navShowDefinitions('triggers', 'after-welcome')", "showDoesView(true, true)"],
     typing: [press("#yaml-edit")], off: [press("#yaml-cancel"), "showDoesView(false, true)", "navShowDefinitions('triggers', 'welcome-kit')"], actions: ["navShowDefinitions('commands', 'showcase')"],
-    "what runs after": ["navShowDefinitions('triggers', 'on-join')", "document.querySelector('#stages .add-fold').scrollIntoView({ block: 'center' })"], // the line goes on after the plus sign, and stays lit
+    "what runs after": ["navShowDefinitions('triggers', 'on-join')", "document.querySelector('#action-add > .act-plus').scrollIntoView({ block: 'center' })"], // the line goes on after the plus sign, and stays lit
     "a scrolled list": small ? ["navShowDefinitions('triggers')", "window.scrollTo(0, 173)"] : ["document.getElementById('list').scrollTop = 53"],
     search: ["window.scrollTo(0, 0); document.getElementById('list').scrollTop = 0", press(LIST_SEARCH), "document.querySelector('#list-head input').value = 'a'; document.querySelector('#list-head input').dispatchEvent(new Event('input', { bubbles: true }))"],
     backups: ["openBackups({})", press(".backups-kind:not(.active)")], "a search of files": [press(FILE_SEARCH)], wiki: ["showHelp()"], "a search in the Wiki": [WIKI_SEARCH],
@@ -955,7 +955,7 @@ async function runningAt(how) {
   var id = "a new colour at " + how.scale * 100 + " %, " + how.width, browser = await display(how);
   try {
     var page = await openPage(browser, Object.assign({ moves: true, theme: "dark" }, how)), empty = await (await browser.newContext()).newPage();
-    for (var step of how.steps) { await page.evaluate(step); await page.waitForTimeout(700); }
+    await go(page, how.steps);
     var got = await pixels.running(page, empty, how.level, [0, 80, 150, 260, 420, 600, 820, 1100, 1500, 1900, 2400]);
     check(got.ran > 15 && got.worst.count < 60, id + ": while it runs the line covers what it covers at rest, no more and no less", got);
     check(!page.wrong.length, id + ": no script errors", page.wrong);

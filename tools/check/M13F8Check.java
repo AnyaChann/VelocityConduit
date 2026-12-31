@@ -121,10 +121,7 @@ public class M13F8Check {
          "an action problem inside a child is addressed through the child and drops the index of the top-level list");
 
       Problems aliases = children("cc:\n  type: message_self\n  command: /cc\n  message: hi\n  subcommands:\n    help:\n      type: message_self\n      command: /cc help\n      message: m\n      aliases: [h]\n");
-      Problems.Entry ignored = find(aliases, "aliases are not supported on subcommands");
-      check(ignored != null && "subcommands.help.aliases".equals(path(ignored)) && Diagnostic.Codes.SUBCOMMAND_ALIASES_IGNORED.equals(ignored.diagnostic().code()),
-         "the ignored-alias warning points at the child's aliases");
-      check(ignored != null && ignored.message().equals("aliases are not supported on subcommands; ignored"), "with its text unchanged");
+      check(aliases.entries().isEmpty(), "M43c: a subcommand may have aliases");
 
       Problems badName = children("cc:\n  type: message_self\n  command: /cc\n  message: hi\n  subcommands:\n    'bad name':\n      type: message_self\n      command: /cc x\n      message: m\n");
       check("subcommands.bad name".equals(path(find(badName, "invalid subcommand name"))), "an invalid child name is addressed by the stored key");

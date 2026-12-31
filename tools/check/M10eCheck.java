@@ -789,8 +789,8 @@ public class M10eCheck {
              "the Explorer uses distinct command/trigger SVG icons and accessible contextual actions");
          check(!app.contains("add-definition") && !app.contains("add-file"),
             "contextual Explorer actions replace the top-bar Add YAML / Add command buttons");
-          check(app.split("placeholder: fieldPlaceholder\\(spec\\)", -1).length - 1 == 3 && !app.contains("field-help"),
-             "the command, subcommand and action forms take their placeholder from one helper, without duplicate helper text");
+          check(app.split("placeholder: fieldPlaceholder\\(spec\\)", -1).length - 1 == 4 && !app.contains("field-help"),
+             "the command, subcommand and action forms and those of actions inside others take their placeholder from one helper, without duplicate helper text");
           check(app.contains("function decorateSelect(select, size, labels)")
                 && app.contains("select._selectUiSync = sync")
                 && app.contains("Array.prototype.forEach.call(select.options, function (option, index)")
@@ -827,7 +827,7 @@ public class M10eCheck {
          check(app.contains("id: \"action-preview\"") && uiText(app, "Preview (draft)")
                && app.contains("actionPreviewFromList")
                && app.contains("result: item.result ||") && app.contains("previewMode: item.previewMode ||")
-               && app.contains("previewHost.appendChild(actionPreviewFromList(resp.actions))"),
+               && app.contains("host.appendChild(state.kind === \"commands\" ? commandPreview() : actionPreviewFromList(tree.alist))"),
             "editable definitions keep a draft preview visible and preserve shared preview semantics");
          check(app.contains("/enabled") && app.contains("id: \"enabled-toggle\"")
                 && app.contains("setDefinitionEnabled(!d.enabled)")
@@ -916,16 +916,16 @@ public class M10eCheck {
                && dirtyCheck.contains("syncUnsavedInputMarker(marked[i])")
                && !dirtyCheck.contains("input.value !== input.defaultValue"),
             "discard prompts re-check marked controls against current values to ignore stale dirty markers");
-         int carryStart = app.indexOf("function captureActionFormDraft()");
-         int carryEnd = app.indexOf("// Render the field inputs", carryStart);
+         int carryStart = app.indexOf("function captureActionFormForRedraw()");
+         int carryEnd = app.indexOf("function restoreActionForm(", carryStart);
          String carryCheck = carryStart >= 0 && carryEnd > carryStart ? app.substring(carryStart, carryEnd) : "";
-         check(carryCheck.contains("var dirtyFields = document.querySelectorAll")
-               && carryCheck.contains("if (!dirtyFields.length && !selectDirty) return null;"),
+         check(carryCheck.contains("input.getAttribute(\"data-unsaved-input\") === \"true\") changed = true;")
+               && carryCheck.contains("if (tree.at.index === null && !changed) return null;"),
             "untouched Add-action defaults are not carried across redraws as unsaved user input");
          check(app.contains("function isCurrentDetail()")
                && app.contains("actionSeq === state.actionSeq")
                && app.contains("detailSeq === state.detailSeq")
-               && app.contains("its response must not overwrite another tab's DOM"),
+               && app.contains("if (!isCurrentDetail()) return;"),
             "late action requests cannot populate a different or newer definition's editor");
          check(app.contains("updateActionFormValidity") && uiText(app, "Required: ")
                && app.contains("props[\"aria-required\"]"),

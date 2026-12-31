@@ -320,6 +320,12 @@ exports.differ = async function (empty, one, other, soft) {
 exports.running = async function (page, empty, level, times) {
   await wear(page, ALONE + TRYOUT);
   var rest = await shoot(page), worst = { count: 0 };
+  for (var tries = 0; tries < 20; tries++) { // at rest: on a slow computer the steps before may still be on their way
+    await page.waitForTimeout(300);
+    var again = await shoot(page), same = again === rest;
+    rest = again;
+    if (same) break;
+  }
   await page.evaluate(function (level) {
     var own = setPower;
     window.setPower = function () {};
@@ -330,14 +336,18 @@ exports.running = async function (page, empty, level, times) {
   }, level);
   for (var time of times) {
     await page.evaluate(function (time) { held.forEach(function (one) { one.currentTime = time; }); }, time);
-    await page.waitForTimeout(50);
-    var now = await shoot(page), got = await empty.evaluate(async function (two) {
+    var got = await against(50);
+    if (got.count >= 60) got = await against(300); // a slow computer may not have painted it yet: what is really wrong is so the second time as well
+    if (got.count > worst.count) { worst = got; worst.time = time; }
+  }
+  async function against(wait) {
+    await page.waitForTimeout(wait);
+    return empty.evaluate(async function (two) {
       async function load(data) { var image = new Image(); image.src = "data:image/png;base64," + data; await image.decode(); var canvas = document.createElement("canvas"); canvas.width = image.width; canvas.height = image.height; var ink = canvas.getContext("2d"); ink.drawImage(image, 0, 0); return ink.getImageData(0, 0, image.width, image.height); }
       var a = await load(two[0]), b = await load(two[1]), count = 0, most = 0, at = [];
       for (var i = 0; i < a.data.length; i += 4) { var far = Math.abs(a.data[i] - b.data[i]); if (far > most) most = far; if (far > 60) { count++; if (at.length < 6) at.push([(i / 4) % a.width, Math.floor(i / 4 / a.width), a.data[i], b.data[i]]); } }
       return { count: count, most: most, at: at };
-    }, [rest, now]);
-    if (got.count > worst.count) { worst = got; worst.time = time; }
+    }, [rest, await shoot(page)]);
   }
   var ran = await page.evaluate(function () { var many = held.length; if (current) current.finish(); window.setPower = powerOf; return many; });
   await wear(page, "");

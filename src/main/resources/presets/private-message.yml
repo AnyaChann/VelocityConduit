@@ -1,7 +1,7 @@
 preset:
   format: 1
   name: Private message
-  description: One player writes to another, on any server.
+  description: One player writes to another, on any server, and answers with /r.
   inputs:
     sound:
       type: text
@@ -13,4 +13,12 @@ commands:
     type: message_other_player
     command: /msg [otherPlayer:player] [message:greedy_string]
     message: <gray>%player_name% <dark_gray>→</dark_gray> <white>%message%
+    sent: <gray>you <dark_gray>→</dark_gray> %otherPlayer%<dark_gray>:</dark_gray> <white>%message%
+    sound: ${sound}
+  r:
+    type: reply
+    command: /r [message:greedy_string]
+    message: <gray>%player_name% <dark_gray>→</dark_gray> <white>%message%
+    sent: <gray>you <dark_gray>→</dark_gray> %otherPlayer%<dark_gray>:</dark_gray> <white>%message%
+    nobody: <gray>There is nobody to answer.
     sound: ${sound}

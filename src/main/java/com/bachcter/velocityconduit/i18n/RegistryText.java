@@ -141,6 +141,8 @@ public final class RegistryText {
             if (common == null || !common.equals(field.help())) {
                put(out, "registry.command." + type + "." + field.key() + ".help", field.help());
             }
+
+            field.offer().options().forEach((value, label) -> put(out, "registry.option." + field.key() + "." + value, label));
          }
       }
 

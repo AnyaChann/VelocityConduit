@@ -631,9 +631,9 @@ public class ConfigManager {
    }
 
    /**
-    * Reads the 'chain' section of config.yaml: max-depth (1-32), max-runs (1-500), retries (0-10) and retry-delay
-    * (100ms-5m). Anything missing keeps its default; a value that is present but wrong is an error, and that one
-    * setting then falls back to its default (the caller decides whether the load is cancelled).
+    * Reads the 'chain' section of config.yaml: max-depth, max-runs, retries and retry-delay, within the limits in
+    * {@link ChainSettings}. Anything missing keeps its default; a value that is present but wrong is an error, and that
+    * one setting then falls back to its default (the caller decides whether the load is cancelled).
     */
    public static ChainSettings parseChain(Section config, Problems problems) {
       ChainSettings defaults = ChainSettings.DEFAULTS;
@@ -654,7 +654,7 @@ public class ConfigManager {
       }
 
       int maxDepth = chainNumber(section, "max-depth", 1, ChainSettings.MAX_DEPTH_LIMIT, defaults.maxDepth(), problems);
-      int maxRuns = chainNumber(section, "max-runs", 1, ChainSettings.MAX_RUNS_LIMIT, defaults.maxRuns(), problems);
+      int maxRuns = chainNumber(section, "max-runs", ChainSettings.NO_LIMIT, ChainSettings.MAX_RUNS_LIMIT, defaults.maxRuns(), problems);
       int retries = chainNumber(section, "retries", 0, ChainSettings.MAX_RETRIES_LIMIT, defaults.retries(), problems);
       long retryDelay = defaults.retryDelayMillis();
       Object rawDelay = section.get("retry-delay");

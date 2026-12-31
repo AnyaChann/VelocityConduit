@@ -163,6 +163,8 @@ public final class Animations {
       } else if (animation.to() == Audience.SERVER && server(player) != null) {
          String server = server(player);
          audience = one -> server.equals(server(one)) && allowed.test(one);
+      } else if (animation.to() == Audience.CHOSEN) {
+         audience = animation.chosen().meant(context).and(allowed);
       }
       List<Player> viewers = audience != null ? this.online.get().stream().filter(audience).toList() : player != null && player.isActive() && allowed.test(player) ? List.of(player) : List.of();
       return this.begin(animation, animation.id(), animation.busy(), new RunWords(context, parameters, animation.texts()), audience, viewers);
@@ -192,7 +194,7 @@ public final class Animations {
 
          long now = this.now();
          int places = animation.places();
-         boolean here = audience != null && animation.to() == Audience.SERVER;
+         boolean here = audience != null && (animation.to() == Audience.SERVER || animation.to() == Audience.CHOSEN && animation.chosen().who() == com.bachcter.velocityconduit.actions.Recipients.Who.SERVER);
          AnimationSession main = new AnimationSession(this, animation, id, busy, words, scene, now, audience, here);
          Map<Long, AnimationSession> later = new TreeMap<>();
          for (Player viewer : viewers) {

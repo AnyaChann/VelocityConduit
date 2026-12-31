@@ -231,6 +231,7 @@ public final class M40StartCheck {
                looked++;
                Set<String> named = commandsIn(String.join("\n", said));
                named.removeAll(own);
+               named.remove("server"); // Velocity's own
                if (!named.isEmpty()) lost.add(id + " " + named);
             }
          }

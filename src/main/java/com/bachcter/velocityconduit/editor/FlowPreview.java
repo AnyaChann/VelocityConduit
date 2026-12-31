@@ -3,6 +3,8 @@ package com.bachcter.velocityconduit.editor;
 import com.bachcter.velocityconduit.actions.Action;
 import com.bachcter.velocityconduit.actions.ActionNames;
 import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.FlowAction;
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.CommandAction;
 import com.bachcter.velocityconduit.actions.RunTriggerAction;
@@ -16,6 +18,7 @@ import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.bachcter.velocityconduit.types.BaseCommand;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import com.bachcter.velocityconduit.types.CommandType;
+import com.bachcter.velocityconduit.types.CommandWays;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
@@ -167,21 +170,45 @@ public final class FlowPreview {
          lines.add(new Line(0, Text.of("preview.flow.arguments", "list", String.join(", ", params))));
       }
 
-      List<Map<String, Object>> entries = ActionLists.readList(section == null ? null : section.get("actions"));
+      addWay(lines, 0, command, section, section, warnings);
+      return new Preview(DraftTarget.Kind.COMMAND, command.name, target.sourceName(), revision, true, lines, warnings);
+   }
+
+   /** What happens when a command is typed one way, then the other ways and what is below it. @param whole the whole command as it is written */
+   private static void addWay(List<Line> lines, int depth, BaseCommand command, Section whole, Section section, List<Text> warnings) {
+      CommandType type = command.type;
       Action action = command.action();
-      if (action instanceof ActionSequence sequence) {
-         lines.add(new Line(0, Text.of("preview.flow.actions")));
-         addSteps(lines, 1, sequence, entries, warnings);
+      if (action instanceof ActionSequence sequence && command.acts()) {
+         lines.add(new Line(depth, Text.of("preview.flow.actions")));
+         addSteps(lines, depth + 1, sequence, entries(section, "actions"), warnings);
+         if (command.rules().onFailure() != null) {
+            lines.add(new Line(depth, Text.of("preview.flow.onFailure")));
+            addSteps(lines, depth + 1, command.rules().onFailure(), entries(section, "on_failure"), warnings);
+         }
+
+         if (command.rules().onError() != null) {
+            lines.add(new Line(depth, Text.of("preview.flow.onError")));
+            addSteps(lines, depth + 1, command.rules().onError(), entries(section, "on_error"), warnings);
+         }
       } else if (type == CommandType.CONSOLE_COMMAND) {
-         lines.add(new Line(0, Text.of("preview.flow.toRunSteps")));
-         addConsoleSteps(lines, 1, section, warnings);
-      } else if (action != null) {
-         lines.add(new Line(0, Text.of("preview.flow.action", "name", type == null ? ActionNames.describe(action) : type.getType().toLowerCase(Locale.ROOT)), Result.NOT_SIMULATED));
-      } else {
-         lines.add(new Line(0, Text.of("preview.flow.noAction")));
+         lines.add(new Line(depth, Text.of("preview.flow.toRunSteps")));
+         addConsoleSteps(lines, depth + 1, section, warnings);
+      } else if (action != null && command.acts()) {
+         lines.add(new Line(depth, Text.of("preview.flow.action", "name", type == null ? ActionNames.describe(action) : type.getType().toLowerCase(Locale.ROOT)), Result.NOT_SIMULATED));
+      } else if (command.usages().isEmpty() && command.children().isEmpty()) {
+         lines.add(new Line(depth, Text.of("preview.flow.noAction")));
       }
 
-      return new Preview(DraftTarget.Kind.COMMAND, command.name, target.sourceName(), revision, true, lines, warnings);
+      for (List<BaseCommand> below : List.of(command.usages(), command.children())) {
+         for (BaseCommand one : below) {
+            lines.add(new Line(depth, Text.of("preview.flow.commandWay", "usage", CommandWays.line(one, "/" + one.path()))));
+            addWay(lines, depth + 1, one, whole, whole == null ? null : CommandParts.section(whole, CommandParts.of(one)), warnings);
+         }
+      }
+   }
+
+   private static List<Map<String, Object>> entries(Section section, String key) {
+      return ActionLists.readList(section == null ? null : section.get(key));
    }
 
    // ---- trigger --------------------------------------------------------------------------------------
@@ -242,6 +269,10 @@ public final class FlowPreview {
 
       if (trigger.maxTimes() > 0) {
          parts.add("max_times " + trigger.maxTimes());
+      }
+
+      if (trigger.whileRunning() != OneAtATime.Mode.TOGETHER) {
+         parts.add(OneAtATime.FIELD + " " + trigger.whileRunning().id);
       }
 
       if (!parts.isEmpty()) {
@@ -316,6 +347,24 @@ public final class FlowPreview {
             String detail = entry == null ? "" : ActionLists.describe(entry);
             lines.add(new Line(depth, Text.of("preview.flow.stepAction", "number", index + 1, "name", ActionNames.describe(action) + (detail == null || detail.isBlank() ? "" : " " + detail))));
          }
+
+         if (step.to() != null) {
+            lines.add(new Line(depth + 1, Text.of("preview.dry.to", "who", step.to().text())));
+         }
+
+         if (step.check() != null) {
+            List<ConditionTree> shape = entry == null ? null : ConditionTree.fromList(entry.get("if"));
+            lines.add(new Line(depth + 1, Text.of("preview.dry.maybe", "shape", shape == null ? "?" : ConditionTree.describe(shape)), Result.UNKNOWN));
+         }
+
+         if (action instanceof FlowAction flow) {
+            for (FlowAction.Part part : flow.parts()) {
+               Object raw = part.key().equals("branches") && entry != null ? ActionLists.branch(entry, part.number()).get("if") : null;
+               List<ConditionTree> shape = raw == null ? null : ConditionTree.fromList(raw);
+               lines.add(new Line(depth + 1, DryRun.partText(flow, part, shape == null ? "" : ConditionTree.describe(shape))));
+               addSteps(lines, depth + 2, part.list(), entry == null ? List.of() : ActionLists.inside(entry, part.key(), part.number()), warnings);
+            }
+         }
       }
    }
 
@@ -348,10 +397,11 @@ public final class FlowPreview {
          return;
       }
 
-      lines.add(new Line(0, Text.of("preview.flow.chain", "maxDepth", chain.maxDepth(), "maxRuns", chain.maxRuns())));
+      lines.add(new Line(0, chain.isEndless() ? Text.of("preview.flow.chainEndless", "maxDepth", chain.maxDepth())
+         : Text.of("preview.flow.chain", "maxDepth", chain.maxDepth(), "maxRuns", chain.maxRuns())));
       Set<String> visited = new LinkedHashSet<>();
       visited.add(key(root.name()));
-      int[] budget = {chain.maxRuns()};
+      int[] budget = {chain.isEndless() ? Integer.MAX_VALUE : chain.maxRuns()};
       walkChain(lines, set, root.name(), 1, chain, visited, budget, warnings, 1);
    }
 
@@ -414,20 +464,7 @@ public final class FlowPreview {
    }
 
    private static List<RunTriggerAction> calls(Trigger trigger) {
-      List<RunTriggerAction> result = new ArrayList<>();
-      if (trigger.actions() == null) {
-         return result;
-      }
-
-      for (ActionSequence.Step step : trigger.actions().steps()) {
-         if (step.action() instanceof RunTriggerAction call) {
-            result.add(call);
-         } else if (step.action() instanceof com.bachcter.velocityconduit.actions.RunRandomAction random) {
-            result.addAll(random.choices());
-         }
-      }
-
-      return result;
+      return trigger.actions() == null ? List.of() : trigger.actions().calls();
    }
 
    // ---- helpers --------------------------------------------------------------------------------------

@@ -220,18 +220,35 @@ function renderCommandDryRunForm(d, body) {
   ]);
   var run = withIcon(el("button", { type: "button", id: "dryrun-run", class: "primary btn-sm", text: t("ui.dryRun.run") }), "play");
   var result = el("div", { id: "dryrun-result", class: "dryrun-result", "aria-live": "polite" });
-  function submit() {
+  // M43c: with several ways to type it, which one takes the line, told while it is typed
+  var ways = el("div", { class: "try-host", role: "status" }), asked = 0, asking = null;
+  function askWays() {
+    var turn = ++asked, request = asRequest();
+    api("/api/commands/" + encodeURIComponent(d.name) + "/dryrun", { method: "POST", body: request }).then(function (resp) {
+      if (turn === asked && ways.isConnected) drawWays(ways, resp && resp.ways, request.permissions);
+    }).catch(function () { /* the button says what is wrong */ });
+  }
+  function askSoon() { clearTimeout(asking); asking = setTimeout(askWays, 250); }
+  line.addEventListener("input", askSoon);
+  grid.addEventListener("change", askSoon);
+  function asRequest() {
     var request = {};
     if (line.value.trim()) request.line = line.value.trim();
     if (player.value.trim()) request.player = player.value.trim();
     if (server.value.trim()) request.server = server.value.trim();
     var nodes = permissions.value();
     if (nodes) request.permissions = nodes;
-    var seq = ++dryRunSeq;
+    return request;
+  }
+  function submit() {
+    var request = asRequest();
+    clearTimeout(asking);
+    var seq = ++dryRunSeq, turn = ++asked;
     run.disabled = true;
     result.textContent = "";
     result.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.running") }));
     api("/api/commands/" + encodeURIComponent(d.name) + "/dryrun", { method: "POST", body: request }).then(function (resp) {
+      if (turn === asked && ways.isConnected) drawWays(ways, resp && resp.ways, request.permissions);
       if (seq === dryRunSeq && result.isConnected) renderDryRunResult(result, resp || {}, true);
     }, function (error) {
       if (seq !== dryRunSeq || !result.isConnected) return;
@@ -247,8 +264,24 @@ function renderCommandDryRunForm(d, body) {
   body.appendChild(grid);
   body.appendChild(players);
   body.appendChild(servers);
+  body.appendChild(ways);
   body.appendChild(el("div", { class: "dryrun-actions" }, [run]));
   body.appendChild(result);
+  if (waysCount() > 1) askWays();
+}
+
+// Every way to type it, the one that takes the line marked, and why each other one does not
+function drawWays(host, ways, permissions) {
+  host.textContent = "";
+  if (!Array.isArray(ways) || ways.length < 2) return;
+  host.appendChild(el("ol", { class: "try-ways" }, ways.map(function (way) {
+    var denied = !way.takes && way.permission && Array.isArray(permissions) && permissions.indexOf(way.permission) < 0 && permissions.indexOf("*") < 0 && way.why && way.why.key === "preview.dry.way.other";
+    var values = way.values || {};
+    return el("li", { class: "try-way" + (way.takes ? " is-taken" : "") }, [el("span", { class: "try-dot", "aria-hidden": "true" }), typedLine(way), el("span", { class: "try-words" }, way.takes
+      ? [el("span", { class: "try-takes", text: t("ui.try.takes") })].concat(Object.keys(values).map(function (name) { return el("span", { class: "try-value" }, [el("span", { text: name + " = " }), el("b", { text: values[name] })]); }))
+      : [el("span", { class: "try-why", text: denied ? t("ui.try.denied", { permission: way.permission }) : way.why ? renderServerText(way.why) || "" : "" })])]);
+  })));
+  if (!ways.some(function (way) { return way.takes; })) host.appendChild(el("p", { class: "try-said muted small", text: t("ui.try.nobody") }));
 }
 
 // ---- the result ----
@@ -297,7 +330,7 @@ var DRY_RUN_CHECKS = {
   "preview.dry.eventMissing": function () { return t("ui.dryRun.check.noEvent"); },
   "preview.dry.eventChain": function () { return t("ui.dryRun.check.chain"); },
   "preview.dry.conditions": function (p, line, block) {
-    var words = conditionWords(state.detail && state.detail.trigger, block.proxy ? "proxy_conditions" : "conditions", line.conditions);
+    var words = conditionWords(state.detail && (state.detail.trigger || state.detail.form), block.proxy ? "proxy_conditions" : "conditions", line.conditions);
     if (!words && line.state === "PASS") return "";
     var values = { conditions: words || p("shape") };
     return line.state === "PASS" ? t("ui.dryRun.check.conditionsMet", values)
@@ -337,7 +370,33 @@ var DRY_RUN_OUTCOMES = {
   "preview.chain.stoppedRuns": function (p) { return t("ui.dryRun.after.runs", { max: p("maxRuns") }); },
   "preview.dry.cycle": function (p) { return t("ui.dryRun.after.loop", { name: p("target") }); },
   "preview.dry.remainingStopped": function () { return t("ui.dryRun.after.stopped"); },
-  "preview.dry.remainingUnknown": function () { return t("ui.dryRun.after.unknown"); }
+  "preview.dry.remainingUnknown": function () { return t("ui.dryRun.after.unknown"); },
+  "preview.dry.remainingEnded": function () { return t("ui.dryRun.after.ended"); },
+  "preview.dry.mayEnd": function () { return t("ui.dryRun.after.mayEnd"); },
+  "preview.dry.forGood": function () { return t("ui.dryRun.after.forGood"); },
+  "preview.dry.leftOut": function (p, line) { return t("ui.dryRun.after.leftOut", { conditions: dryRunSays(line) || p("shape") }); },
+  "preview.dry.maybe": function (p, line) { return t("ui.dryRun.after.onlyIf", { conditions: dryRunSays(line) || p("shape") }); },
+  "preview.dry.branch.waits": function (p, line) { return t("ui.dryRun.after.waits", { conditions: dryRunSays(line) || "\u2026" }); },
+  "preview.dry.branch.already": function (p, line) { return t("ui.dryRun.after.already", { conditions: dryRunSays(line) || "\u2026" }); }
+};
+
+function dryRunSays(line) { return conditionSays(line.conditions, { player: true }, true); }
+
+// The lists inside an action: the first word of each, and what follows it.
+var DRY_RUN_BRANCHES = {
+  "preview.dry.branch.if": function (p, line) { return [t("ui.branch.if"), dryRunSays(line) || p("shape")]; },
+  "preview.dry.branch.chance": function (p) { return ["", shareWords(Number(p("percent")) / 100)]; },
+  "preview.dry.branch.else": function () { return [t("ui.branch.else")]; },
+  "preview.dry.branch.otherwise": function (p) { return [t("ui.branch.late"), p("within")]; },
+  "preview.dry.branch.times": function (p) { return ["", /^\d+$/.test(p("times")) ? tn("ui.branch.says.times", Number(p("times"))) : t("ui.branch.says.timesOf", { times: p("times") })]; },
+  "preview.dry.branch.while": function (p, line) { return ["", t("ui.branch.says.while", { conditions: dryRunSays(line) || "\u2026" })]; },
+  "preview.dry.branch.forGood": function () { return ["", t("ui.branch.says.forGood")]; },
+  "preview.dry.branch.every": function (p, line) {
+    var what = line.text.params.what, inner = { conditions: line.conditions, text: what }, say = what && DRY_RUN_BRANCHES[what.key];
+    var words = say ? say(function (name) { return dryRunParam(inner, name); }, inner) : [];
+    return ["", [words[1], t("ui.branch.says.every", { every: p("every") })].filter(Boolean).join(", ")];
+  },
+  "preview.dry.branch.each": function (p, line) { return [t("ui.branch.eachPlayer"), whomWords(p("who")) + (line.conditions ? ", " + t("ui.branch.says.matching", { conditions: conditionSays(line.conditions, { player: true }, false) || "\u2026" }) : "")]; }
 };
 
 // The rows of a command that is not a list of actions: the icon (an action's effect or type, or who runs it), the words
@@ -362,16 +421,22 @@ var DRY_RUN_EFFECTS = {
 
 // The flat trace as blocks: one for the definition, and one inside the row of each trigger it calls. In a block the
 // checks sit at its depth, what adds to a check one deeper, and once the actions begin the rows are one deeper.
+// M43d: a list inside an action is a block as well, whose rows are one deeper than the line that names it.
 function dryRunBlocks(lines) {
   function block(depth) { return { depth: depth, proxy: false, acting: false, checks: [], steps: [], limits: false }; }
   var root = block(0), open = [root];
   (Array.isArray(lines) ? lines : []).forEach(function (line) {
     var key = line.text && line.text.key ? String(line.text.key) : "";
     var depth = Math.max(0, Number(line.depth) || 0);
-    while (open.length > 1 && depth < open[open.length - 1].depth) open.pop();
+    while (open.length > 1 && (open[open.length - 1].branch ? depth <= open[open.length - 1].depth : depth < open[open.length - 1].depth)) open.pop();
     var here = open[open.length - 1], step = here.steps[here.steps.length - 1], check = here.checks[here.checks.length - 1];
     if (step && depth > here.depth + 1) {
-      if (key === "preview.flow.triggerHeader") { step.called = block(depth); open.push(step.called); } else step.after.push({ line: line, key: key });
+      if (key === "preview.flow.triggerHeader") { step.called = block(depth); open.push(step.called); }
+      else if (DRY_RUN_BRANCHES[key]) {
+        var branch = Object.assign(block(depth), { branch: { line: line, key: key }, acting: true, proxy: here.proxy });
+        step.branches.push(branch); open.push(branch);
+      } else if (key === "preview.dry.to") step.to = dryRunParam(line, "who");
+      else step.after.push({ line: line, key: key, late: step.branches.length > 0 });
       return;
     }
     if (key === "preview.dry.actions") here.acting = true;
@@ -380,7 +445,7 @@ function dryRunBlocks(lines) {
     if (key === "preview.dry.cmd.cooldown") root.cooldown = dryRunParam(line, "cooldown");
     if (DRY_RUN_SILENT[key]) return;
     if (here.acting && depth > here.depth) {
-      if (key !== "preview.none") here.steps.push({ line: line, key: key, called: null, after: [] });
+      if (key !== "preview.none") here.steps.push({ line: line, key: key, called: null, branches: [], after: [] });
     } else if (check && (depth > here.depth || DRY_RUN_DETAILS[key])) check.details.push({ line: line, key: key });
     else here.checks.push({ line: line, key: key, details: [] });
   });
@@ -389,6 +454,7 @@ function dryRunBlocks(lines) {
 
 function dryRunMark(stateName) {
   var look = stateName === "PASS" ? "pass" : stateName === "FAIL" ? "fail" : "unsure";
+  if (stateName === "INFO") return el("span", { class: "dryrun-mark is-plain", "aria-hidden": "true" }); // there is nothing to pass or fail
   var words = look === "pass" ? t("ui.dryRun.state.pass") : look === "fail" ? t("ui.dryRun.state.fail") : t("ui.dryRun.state.unknown");
   return el("span", { class: "dryrun-mark is-" + look, role: "img", "aria-label": words, title: words });
 }
@@ -428,6 +494,14 @@ var DRY_RUN_FIRST = 100, dryRunRoom = 0;
 // Lists inside one another are set in further only this deep, or a long chain would run out of the window.
 var DRY_RUN_INDENTS = 6;
 
+// A list inside an action: what it is, and what would run in it. One that is not reached has no rows
+function dryRunBranch(block, level) {
+  var line = block.branch.line, words = DRY_RUN_BRANCHES[block.branch.key](function (name) { return dryRunParam(line, name); }, line);
+  var row = el("div", { class: "dryrun-check dryrun-branch" + (line.state === "FAIL" ? " is-off" : "") }, [dryRunMark(line.state),
+    el("p", { class: "dryrun-text" }, [words[0] ? el("span", { class: "way-key", text: words[0] }) : null, words[0] && words[1] ? " " : null, words[1] ? el("strong", { text: words[0] ? words[1] : capitalFirst(words[1]) }) : null])]);
+  return el("li", {}, [row, line.state === "FAIL" ? null : el("div", { class: "dryrun-called" }, [dryRunSteps(block, level + 1)])]);
+}
+
 function dryRunSteps(block, level) {
   level = level || 0;
   if (!block.acting) return null;
@@ -443,17 +517,26 @@ function dryRunSteps(block, level) {
       : DRY_RUN_EFFECTS[step.key] ? dryRunWords(DRY_RUN_EFFECTS, step, block) : { words: dryRunServerWords(step.line) };
     var refused = step.line.state === "FAIL";
     var row = el("div", { class: "dryrun-step" + (shown.effect ? " effect-" + cls(shown.effect) : ""), "data-action-type": shown.type || null }, [
-      stepBadge(dryRunParam(step.line, "number") || index + 1, {}),
-      refused ? dryRunMark("FAIL") : el("span", { class: "block-icon" + (shown.who ? " who-" + cls(shown.who) : ""), "aria-hidden": "true" }),
+      block.branch ? null : stepBadge(dryRunParam(step.line, "number") || index + 1, {}),
+      refused ? dryRunMark("FAIL") : shown.type ? typeIcon(shown.type) : el("span", { class: "block-icon" + (shown.who ? " who-" + cls(shown.who) : ""), "aria-hidden": "true" }),
       el("span", { class: "dryrun-step-words" + (shown.line ? "" : " is-alone"), text: shown.words }),
       shown.line ? el("span", { class: "dryrun-step-line mono", title: shown.line, text: shown.line }) : null,
       shown.where ? el("span", { class: "dryrun-step-tag", text: shown.where }) : null,
+      step.to ? el("span", { class: "dryrun-step-tag", title: t("ui.whom.title"), text: whomWords(step.to) }) : null,
       step.line.state === "NOT_SIMULATED" ? el("span", { class: "dryrun-step-tag", title: t("ui.dryRun.notSimulatedHint"), text: t("ui.dryRun.state.notSimulated") }) : null
     ]);
-    var under = step.after.map(function (outcome) { return dryRunCheckRow(outcome.line.state, dryRunWords(DRY_RUN_OUTCOMES, outcome, block)); });
-    var called = under.length ? [el("ul", { class: "dryrun-checks" }, under)] : step.called ? [dryRunChecks(step.called), dryRunSteps(step.called, level + 1)].filter(Boolean) : [];
+    var said = [false, true].map(function (late) { // before its branches, and after them
+      var rows = step.after.filter(function (outcome) { return outcome.late === late; }).map(function (outcome) {
+        var words = dryRunWords(DRY_RUN_OUTCOMES, outcome, block);
+        // the row above it has the cross already
+        return outcome.key === "preview.dry.leftOut" ? el("li", { class: "dryrun-why", text: words }) : dryRunCheckRow(outcome.line.state, words);
+      });
+      return rows.length ? el("ul", { class: "dryrun-checks" }, rows) : null;
+    });
+    var called = [said[0]].concat(step.called ? [dryRunChecks(step.called), dryRunSteps(step.called, level + 1)] : [],
+      step.branches.length ? [el("ul", { class: "dryrun-branches" }, step.branches.map(function (one) { return dryRunBranch(one, level); }))] : [], [said[1]]).filter(Boolean);
     return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" + (level >= (isCompactLayout() ? 3 : DRY_RUN_INDENTS) ? " is-deep" : "") }, called) : null]);
-  }).filter(Boolean)), block.steps.length);
+  }).filter(Boolean)), block.branch ? 0 : block.steps.length);
 }
 
 // isCommand: the source line names a command instead of a trigger (M31).
@@ -465,7 +548,7 @@ function renderDryRunResult(result, resp, isCommand, whole) {
   var root = dryRunBlocks(resp.lines);
   var body = [dryRunChecks(root)];
   var count = 0;
-  (function add(block) { block.steps.forEach(function (step) { count++; if (step.called) add(step.called); }); })(root);
+  (function add(block) { block.steps.forEach(function (step) { count++; if (step.called) add(step.called); step.branches.forEach(add); }); })(root);
   dryRunRoom = whole || count <= DRY_RUN_FIRST * 1.5 ? count : DRY_RUN_FIRST;
   var steps = dryRunSteps(root);
   if (steps) body.push(el("h4", { text: t("ui.dryRun.does") }), steps);

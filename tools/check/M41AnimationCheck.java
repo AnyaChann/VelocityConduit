@@ -1005,7 +1005,7 @@ public final class M41AnimationCheck {
       wrong.put("in=zoom", "1 invalidValidValues");
       wrong.put("while=dance", "1 invalidValidValues");
       wrong.put("out=boom", "1 invalidValidValues");
-      wrong.put("to=nobody", "1 invalidValidValues");
+      wrong.put("to=nobody", "1 toInvalid");
       wrong.put("if-busy=push", "1 invalidValidValues");
       wrong.put("in=slide,from=above", "1 invalidValidValues");
       wrong.put("in=slide,track=rails", "1 invalidValidValues");
@@ -1054,7 +1054,7 @@ public final class M41AnimationCheck {
 
       Problems proxy = new Problems();
       ActionSequence none = ActionParser.parse("p", List.of(entry("text", "x", "to", "player")), List.of(), "triggers/p", proxy, true, List.of(), true);
-      check(none == null && proxy.entries().get(0).text().key().endsWith("nobodyInParticular"), "a trigger without a player has nobody in particular to show it to", proxy.entries());
+      check(none == null && proxy.entries().get(0).message().contains("no player in particular"), "a trigger without a player has nobody in particular to show it to", proxy.entries());
       Problems usual = new Problems();
       ActionSequence all = ActionParser.parse("p", List.of(entry("text", "x")), List.of(), "triggers/p", usual, true, List.of(), true);
       check(all != null && usual.size() == 0 && ((AnimationAction)all.steps().get(0).action()).animation().to() == Animation.Audience.EVERYONE, "there it is for everyone when nothing is said", usual.entries());

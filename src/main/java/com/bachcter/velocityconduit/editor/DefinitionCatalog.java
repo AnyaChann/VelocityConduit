@@ -90,8 +90,8 @@ public final class DefinitionCatalog {
    }
 
    static String commandType(Section section) {
-      Object type = section.get("type");
-      return type == null ? "?" : String.valueOf(type).trim().toLowerCase(Locale.ROOT);
+      String type = com.bachcter.velocityconduit.types.CommandFactory.typeOf(section);
+      return type.isEmpty() ? "?" : type;
    }
 
    static String commandSummary(Section section) {
@@ -140,7 +140,7 @@ public final class DefinitionCatalog {
    }
 
    /** The commands of default-commands.yaml that are switched on: having them says nothing about what a server does with the plugin. */
-   private static final java.util.Set<String> EXAMPLES = java.util.Set.of("showcase", "train", "liftoff", "fortune", "network");
+   private static final java.util.Set<String> EXAMPLES = java.util.Set.of("showcase", "train", "liftoff", "fortune", "network", "chest", "note", "online");
 
    /** Whether there is nothing here but what a new server has; see {@link EditorBrowser#fresh}. */
    boolean fresh() {

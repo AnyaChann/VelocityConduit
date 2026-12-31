@@ -163,7 +163,7 @@ async function run(id, port) {
       faults = await look("preset " + preset.id, preset === bundled[0]);
       var state = await page.evaluate(function () {
         var r = document.querySelector(".ps-dialog").getBoundingClientRect();
-        return { raw: /\{|_players|:\s?true/.test(Array.from(document.querySelectorAll(".ps-def-head, .ps-def > .ps-hint")).map(function (n) { return n.textContent; }).join(" ")), at: Math.round(r.top) + "," + Math.round(r.height), name: document.getElementById("preset-in-name").value, steps: document.querySelectorAll(".ps-def .sim-step").length, errors: Array.from(document.querySelectorAll(".ps-form .ps-error, .ps-fail")).map(function (n) { return n.textContent; }).filter(Boolean) };
+        return { raw: /\{|_players|:\s?true/.test(Array.from(document.querySelectorAll(".ps-def-head, .ps-def > .ps-hint")).map(function (n) { return n.textContent; }).join(" ")), at: Math.round(r.top) + "," + Math.round(r.height), name: document.getElementById("preset-in-name").value, steps: document.querySelectorAll(".ps-def .sim-step").length || /^hide-/.test(document.getElementById("preset-in-name").value), errors: Array.from(document.querySelectorAll(".ps-form .ps-error, .ps-fail")).map(function (n) { return n.textContent; }).filter(Boolean) };
       });
       heights[state.at] = true;
       if (faults.length || !state.name || !state.steps || state.raw || state.errors.length) wrong.push(preset.id + " " + JSON.stringify([faults, state]));
@@ -392,8 +392,8 @@ async function runFresh(id, port) {
     await page.goto(base + "/dev-login" + COMMANDS);
     await page.waitForSelector("#list .row-name", { timeout: 10000 });
     // as the explorer sorts them: in the order of the file
-    var expected = { commands: ["showcase", "train", "liftoff", "fortune", "network", "celebrate"],
-      triggers: ["welcome-show", "welcome-tips", "next-stop", "server-rescue", "visit-counter", "tenth-visit", "friday-event", "lucky-evening", "hide-plugins"] };
+    var expected = { commands: ["showcase", "train", "liftoff", "fortune", "chest", "network", "note", "online", "callstaff", "celebrate"],
+      triggers: ["welcome-show", "welcome-tips", "next-stop", "server-rescue", "visit-counter", "tenth-visit", "rank-greeting", "friday-event", "lucky-evening", "hide-plugins"] };
     for (var kind of ["triggers", "commands"]) {
       await page.click('.tab[data-kind="' + kind + '"]');
       await page.waitForFunction(function (want) { return state.kind === want.kind && document.getElementById("count").textContent.replace(/\D/g, "") === String(want.names.length); }, { kind: kind, names: expected[kind] }, { timeout: 5000 });

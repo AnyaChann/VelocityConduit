@@ -600,6 +600,7 @@ function createTriggerConditionEditor(trigger, key) {
   var painted = false;
   // One key per condition editor, so two editors on the page never cancel each other's pending write; one that goes on with
   // the conditions of the editor before it takes over its write.
+  root._isWhole = function () { return !incomplete(tree); };
   var saveKey = kept ? kept.saveKey : "conditions:" + Math.random().toString(36).slice(2);
   function incomplete(list) {
     return list.some(function (node) {

@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.types.CommandFactory;
 import com.bachcter.velocityconduit.types.CommandTypeRegistry;
 import com.bachcter.velocityconduit.util.CommandValidator;
 import dev.dejvokep.boostedyaml.YamlDocument;
@@ -20,18 +21,13 @@ import java.util.Map;
  *       a child;</li>
  *   <li>names follow the parser ({@code letters, digits, '_' or '-'}) and collide case-insensitively, because the
  *       parser lower-cases keys and ignores a duplicate;</li>
- *   <li>{@code aliases} are not supported on children (the parser warns and ignores them). The builder never writes
- *       them and never deletes existing ones: they are reported by {@link #inactiveKeys} so the UI can show them as
- *       inactive/preserved;</li>
+ *   <li>M43c: a child may have aliases and children of its own, up to {@link CommandFactory#MAX_LEVELS} levels deep;</li>
  *   <li>edits are fine-grained {@link EditOp}s on the child's own route, so siblings, comments and unknown keys stay.</li>
  * </ul>
  * Nothing here validates values; the parser stays the authority.
  */
 public final class SubcommandForms {
    public static final String KEY = "subcommands";
-
-   /** Keys a child may carry that the parser ignores. They are preserved, shown as inactive, never edited. */
-   public static final List<String> INACTIVE_KEYS = List.of("aliases", KEY);
 
    private SubcommandForms() {
    }
@@ -42,26 +38,11 @@ public final class SubcommandForms {
       return subs == null ? List.of() : subs.getRoutesAsStrings(false).stream().toList();
    }
 
-   /** The child's keys the parser ignores, in the order stored; empty when none are present. */
-   public static List<String> inactiveKeys(YamlDocument document, String parentRoute, String name) {
-      Section child = child(document, parentRoute, name);
-      List<String> present = new ArrayList<>();
-      if (child != null) {
-         for (String key : INACTIVE_KEYS) {
-            if (child.contains(key)) {
-               present.add(key);
-            }
-         }
-      }
-
-      return present;
-   }
-
    /** Adds a child. {@code fields} must include a non-blank {@code command}. */
    public static List<EditOp> add(
       CommandTypeRegistry registry, YamlDocument document, String parentRoute, String name, String type, Map<String, Object> fields
    ) {
-      requireTopLevel(parentRoute);
+      requireLevel(parentRoute);
       requireMappingOrAbsent(document, parentRoute);
       String id = requireName(name);
       for (String existing : names(document, parentRoute)) {
@@ -75,22 +56,22 @@ public final class SubcommandForms {
          throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.subcommandForms.subcommandNeedsCommandLine"));
       }
 
-      return CommandForms.apply(registry, document, childRoute(parentRoute, id), type, checked(fields));
+      return CommandForms.apply(registry, document, childRoute(parentRoute, id), type, fields);
    }
 
    /** Changes the child's type and/or fields; unknown keys, aliases and nested data are untouched. */
    public static List<EditOp> update(
       CommandTypeRegistry registry, YamlDocument document, String parentRoute, String name, String type, Map<String, Object> fields
    ) {
-      requireTopLevel(parentRoute);
+      requireLevel(parentRoute);
       String id = requireChild(document, parentRoute, name);
       String route = childRoute(parentRoute, id);
       String resolved = type == null || type.isBlank() ? CommandForms.currentType(document, route) : type;
-      return CommandForms.apply(registry, document, route, resolved, checked(fields));
+      return CommandForms.apply(registry, document, route, resolved, fields);
    }
 
    public static List<EditOp> remove(YamlDocument document, String parentRoute, String name) {
-      requireTopLevel(parentRoute);
+      requireLevel(parentRoute);
       String id = requireChild(document, parentRoute, name);
       return List.of(EditOp.remove(childRoute(parentRoute, id)));
    }
@@ -101,7 +82,7 @@ public final class SubcommandForms {
     * the same text is a no-op (no operation).
     */
    public static List<EditOp> rename(YamlDocument document, String parentRoute, String name, String newName) {
-      requireTopLevel(parentRoute);
+      requireLevel(parentRoute);
       String id = requireChild(document, parentRoute, name);
       String target = requireName(newName);
       if (target.equals(id)) {
@@ -125,7 +106,7 @@ public final class SubcommandForms {
 
    /** Moves a child by {@code delta} positions in the mapping; keys and contents are unchanged. */
    public static List<EditOp> move(YamlDocument document, String parentRoute, String name, int delta) {
-      requireTopLevel(parentRoute);
+      requireLevel(parentRoute);
       String id = requireChild(document, parentRoute, name);
       Section subs = subs(document, parentRoute);
       List<String> order = new ArrayList<>(subs.getRoutesAsStrings(false));
@@ -145,35 +126,15 @@ public final class SubcommandForms {
       return List.of(EditOp.replace(parentRoute + "." + KEY, result));
    }
 
-   private static Map<String, Object> checked(Map<String, Object> fields) {
-      Map<String, Object> out = new LinkedHashMap<>();
-      if (fields == null) {
-         return out;
-      }
-
-      for (Map.Entry<String, Object> field : fields.entrySet()) {
-         String key = field.getKey() == null ? "" : field.getKey().trim().toLowerCase(Locale.ROOT);
-         if (key.equals("aliases")) {
-            throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.subcommandForms.aliasesSupportedSubcommandsParserIgnores"));
-         }
-
-         if (key.equals(KEY)) {
-            throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.subcommandForms.subcommandsCannotNestedOnlyOne"));
-         }
-
-         out.put(field.getKey(), field.getValue());
-      }
-
-      return out;
-   }
-
    private static String childRoute(String parentRoute, String name) {
       return parentRoute + "." + KEY + "." + name;
    }
 
-   private static void requireTopLevel(String parentRoute) {
-      if (parentRoute == null || parentRoute.isBlank() || (parentRoute + ".").contains("." + KEY + ".")) {
-         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.subcommandForms.subcommandsCannotNestedOnlyOne"));
+   /** A child of this route must not be deeper than the parser goes. */
+   private static void requireLevel(String parentRoute) {
+      int levels = parentRoute == null ? 0 : (parentRoute + ".").split("\\." + KEY + "\\.", -1).length;
+      if (parentRoute == null || parentRoute.isBlank() || levels > CommandFactory.MAX_LEVELS) {
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.commandFactory.subcommandsTooDeep", "count", CommandFactory.MAX_LEVELS));
       }
    }
 
@@ -212,10 +173,5 @@ public final class SubcommandForms {
    private static Section subs(YamlDocument document, String parentRoute) {
       String route = parentRoute + "." + KEY;
       return document.isSection(route) ? document.getSection(route) : null;
-   }
-
-   private static Section child(YamlDocument document, String parentRoute, String name) {
-      Section subs = subs(document, parentRoute);
-      return subs != null && name != null && subs.isSection(name) ? subs.getSection(name) : null;
    }
 }

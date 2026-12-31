@@ -166,8 +166,10 @@ async function run(id, port) {
     // ---- a new one ----
     await open("triggers", "on-first-join");
     var before = (await actions("triggers", "on-first-join")).length;
-    await page.evaluate(function () { document.getElementById("action-add-fold").open = true; document.getElementById("action-type-control").scrollIntoView({ block: "center" }); });
-    await pick("action-type", "animation");
+    await page.locator("#action-add > .act-plus").scrollIntoViewIfNeeded();
+    await press("#action-add > .act-plus");
+    await page.fill("#action-add .pick-input", "animation");
+    await press("#action-add .pick-item[data-id='animation']");
     await page.waitForSelector("#anim-overlay");
     one = await maker();
     say(one.tab === "starts" && one.tabs.length === 0 && one.inside && await chosen() !== "" && !one.undo && !one.redo, "choosing the type opens the creator, with ready-made ones to begin with", one);
@@ -534,7 +536,7 @@ async function run(id, port) {
       // ---- a mouse that rests: what comes to stand under it is not tried out, only what it moves on ----
       await gone();
       var fresh = async function () {
-        await page.evaluate(function () { document.getElementById("action-add-fold").open = true; var one = document.getElementById("action-type"); one.value = "animation"; one.dispatchEvent(new Event("change", { bubbles: true })); });
+        await page.evaluate(function () { document.querySelector("#action-add > .act-plus").click(); var find = document.querySelector("#action-add .pick-input"); find.value = "animation"; find.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#action-add .pick-item[data-id='" + "animation" + "']").click(); });
         await page.waitForSelector("#anim-overlay .anim-start");
       };
       await fresh();
@@ -566,7 +568,7 @@ async function run(id, port) {
     await viewer.evaluate(function () { navShowDefinitions("triggers", "event-tonight"); loadList(); });
     await viewer.waitForSelector("#detail .detail-head");
     await viewer.waitForTimeout(300);
-    say(await viewer.locator("button.block-open, #action-add-fold").count() === 0 && /Tournament|TOURNAMENT/.test(await viewer.locator("#detail").innerText()), "somebody who may only look reads what it says and cannot open it");
+    say(await viewer.locator("button.block-open, #action-add").count() === 0 && /Tournament|TOURNAMENT/.test(await viewer.locator("#detail").innerText()), "somebody who may only look reads what it says and cannot open it");
     await viewer.close();
   } catch (e) {
     if (pictures) await page.screenshot({ path: path.join(pictures, id + "-stopped.png") }).catch(function () {});

@@ -6,11 +6,18 @@ commands:
   - rules
   - staff-alert
   - headline
+  - big-countdown
   - staff-chat
+  - call-staff
   - private-message
+  - find-player
+  - hide-command
+  - prize-draw
+  - server-gift
 welcome:
   - first-join
   - welcome-back
+  - rank-greeting
   - after-login
   - journey
 daily:
@@ -20,6 +27,7 @@ daily:
   - announcement
   - countdown
   - visit-reward
+  - player-count
 upkeep:
   - restart
   - server-stops

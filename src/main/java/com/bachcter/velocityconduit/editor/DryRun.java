@@ -3,6 +3,14 @@ package com.bachcter.velocityconduit.editor;
 import com.bachcter.velocityconduit.actions.Action;
 import com.bachcter.velocityconduit.actions.ActionNames;
 import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.ChooseAction;
+import com.bachcter.velocityconduit.actions.FlowAction;
+import com.bachcter.velocityconduit.actions.ForEachAction;
+import com.bachcter.velocityconduit.actions.RandomAction;
+import com.bachcter.velocityconduit.actions.RepeatAction;
+import com.bachcter.velocityconduit.actions.StopAction;
+import com.bachcter.velocityconduit.actions.WaitForAction;
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.CommandAction;
 import com.bachcter.velocityconduit.actions.RunTriggerAction;
@@ -108,11 +116,17 @@ public final class DryRun {
     *               means the dry run cannot make a definite action prediction
     * @param lines  the ordered path
     * @param notes  unresolved references, loops and limit notes, in the order they were found
+    * @param ways   M43c: of a command that can be typed in several ways, each of them with what the line is to it
     */
-   public record Trace(String name, State match, List<Line> lines, List<Text> noteTexts) {
+   public record Trace(String name, State match, List<Line> lines, List<Text> noteTexts, List<CommandDryRun.Way> ways) {
       public Trace {
          lines = List.copyOf(lines);
          noteTexts = List.copyOf(noteTexts);
+         ways = List.copyOf(ways);
+      }
+
+      public Trace(String name, State match, List<Line> lines, List<Text> noteTexts) {
+         this(name, match, lines, noteTexts, List.of());
       }
 
       /** The notes in English. */
@@ -246,13 +260,18 @@ public final class DryRun {
    private enum PathOutcome {
       CONTINUE,
       STOPPED,
-      NOT_PREDICTED
+      NOT_PREDICTED,
+      /** M43d: a {@code stop} ends the list; whoever called this trigger goes on. */
+      ENDED,
+      /** M43d: a {@code stop} leaves the {@code repeat} around it, or its turn. */
+      TURN_ENDED
    }
 
    private static final class Walk {
       private final TriggerSet set;
       private final ChainSettings chain;
-      private final DryRunContext context;
+      /** Of somebody else while the list of a {@code for_each} is looked at. */
+      private DryRunContext context;
       private final Conditions conditions;
       private final List<Line> lines = new ArrayList<>();
       private final Set<Text> notes = new LinkedHashSet<>();
@@ -267,7 +286,7 @@ public final class DryRun {
          this.chain = chain;
          this.context = context;
          this.conditions = conditions;
-         this.budget = Math.max(0, chain.maxRuns());
+         this.budget = chain.isEndless() ? Integer.MAX_VALUE : Math.max(0, chain.maxRuns());
       }
 
       private PathOutcome trigger(Trigger trigger, int depth, int level) {
@@ -333,19 +352,8 @@ public final class DryRun {
                   this.rootMatch = gate == State.PASS ? state(result) : gate;
                }
 
-               // M31: say which facts are missing: the ones the form asks for, and the ones a dry run cannot assume
                if (raw != UNAVAILABLE) {
-                  List<Object> ask = new ArrayList<>();
-                  List<Object> cannot = new ArrayList<>();
-                  for (com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact fact : DryRunConditions.missingFacts(raw, this.context)) {
-                     (ASKED.contains(fact) ? ask : cannot).add(Text.of("preview.fact." + fact.name()));
-                  }
-                  if (!ask.isEmpty()) {
-                     this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.missingFacts", "list", Text.join(", ", ask))));
-                  }
-                  if (!cannot.isEmpty()) {
-                     this.lines.add(new Line(depth, State.NOT_SIMULATED, Text.of("preview.dry.unassumableFacts", "list", Text.join(", ", cannot))));
-                  }
+                  this.lines.addAll(missing(raw, this.context, depth));
                }
                this.lines.add(new Line(depth, state(result),
                   Text.of("preview.dry.actionsConditionsUnknown", "result", Text.of("preview.state." + result.name()))));
@@ -446,16 +454,49 @@ public final class DryRun {
          for (ActionSequence.Step step : sequence.steps()) {
             number++;
             Map<String, Object> entry = number <= entries.size() ? entries.get(number - 1) : null;
+            FlowPreview.Result allowed = step.check() == null ? FlowPreview.Result.PASS : this.ask(entry == null ? null : entry.get("if"));
+            if (allowed == FlowPreview.Result.FAIL) {
+               Text what = step.isDelay() ? Text.of("preview.dry.stepDelay", "number", number, "delay", FlowPreview.formatDelay(step.delayMillis()))
+                  : Text.of("preview.flow.stepAction", "number", number, "name", ActionNames.typeOf(step.action()));
+               this.lines.add(new Line(depth, State.FAIL, what, entry, null));
+               this.condition(depth + 1, State.FAIL, "preview.dry.leftOut", entry.get("if"));
+               continue;
+            }
+
             if (step.isDelay()) {
                this.lines.add(new Line(depth, State.INFO, Text.of("preview.dry.stepDelay", "number", number, "delay", FlowPreview.formatDelay(step.delayMillis())), entry, null));
+               this.maybe(allowed, entry, depth + 1);
                continue;
             }
 
             Action action = step.action();
-            if (action instanceof RunTriggerAction call) {
+            if (action instanceof FlowAction flow) {
+               this.lines.add(new Line(depth, State.WOULD_EXECUTE, Text.of("preview.flow.stepAction", "number", number, "name", ActionNames.typeOf(action)), entry, null));
+               this.maybe(allowed, entry, depth + 1);
+               PathOutcome outcome = this.flow(flow, entry == null ? Map.of() : entry, depth + 1, level);
+               if (outcome != PathOutcome.CONTINUE && allowed != FlowPreview.Result.PASS) {
+                  this.lines.add(new Line(depth + 1, State.UNKNOWN, Text.of("preview.dry.mayEnd")));
+                  continue;
+               }
+
+               if (outcome != PathOutcome.CONTINUE) {
+                  boolean ends = outcome == PathOutcome.ENDED || outcome == PathOutcome.TURN_ENDED;
+                  if (number < sequence.steps().size()) {
+                     this.lines.add(ends ? new Line(depth, State.INFO, Text.of("preview.dry.remainingEnded"))
+                        : outcome == PathOutcome.STOPPED ? new Line(depth, State.FAIL, Text.of("preview.dry.remainingStopped"))
+                        : new Line(depth, State.UNKNOWN, Text.of("preview.dry.remainingUnknown")));
+                  }
+                  return outcome;
+               }
+            } else if (action instanceof RunTriggerAction call) {
                this.lines.add(new Line(depth, State.INFO, Text.of("preview.flow.stepRunTrigger", "number", number, "target", call.target()), entry, null));
+               this.maybe(allowed, entry, depth + 1);
                PathOutcome called = chain(call.target(), depth + 1, level + 1);
-               if (called != PathOutcome.CONTINUE) {
+               if (called == PathOutcome.ENDED) {
+                  called = PathOutcome.CONTINUE; // it has ended, and nothing broke
+               }
+
+               if (called != PathOutcome.CONTINUE && allowed == FlowPreview.Result.PASS) {
                   // said only when there is an action left to say it about
                   if (number < sequence.steps().size()) {
                      this.lines.add(called == PathOutcome.STOPPED
@@ -467,8 +508,136 @@ public final class DryRun {
                }
             } else if (action instanceof CommandAction command) {
                this.lines.add(new Line(depth, State.NOT_SIMULATED, Text.of("preview.flow.stepAction", "number", number, "name", commandLabel(command)), entry, null));
+               this.addressed(step, depth + 1);
+               this.maybe(allowed, entry, depth + 1);
+            } else if (action instanceof com.bachcter.velocityconduit.actions.ServerCommandAction command) {
+               this.lines.add(new Line(depth, State.NOT_SIMULATED, Text.of("preview.flow.stepAction", "number", number, "name", Text.of("preview.dry.commandServer",
+                  "command", command.command(), "server", command.server() == null ? Text.of("preview.dry.theirServer") : command.server())), entry, null));
+               this.addressed(step, depth + 1);
+               this.maybe(allowed, entry, depth + 1);
             } else {
                this.lines.add(new Line(depth, State.WOULD_EXECUTE, Text.of("preview.flow.stepAction", "number", number, "name", ActionNames.typeOf(action)), entry, null));
+               this.addressed(step, depth + 1);
+               this.maybe(allowed, entry, depth + 1);
+            }
+         }
+
+         return PathOutcome.CONTINUE;
+      }
+
+      // ---- M43d: actions that hold lists
+
+      /** @param raw conditions as they are written, or null when they are not at hand */
+      private FlowPreview.Result ask(Object raw) {
+         return raw == null ? FlowPreview.Result.UNKNOWN : DryRunConditions.evaluate(raw, this.context);
+      }
+
+      private void condition(int depth, State state, String key, Object raw) {
+         this.lines.add(new Line(depth, state, Text.of(key, "shape", raw == null ? "?" : describeConditions(raw)), null, raw));
+      }
+
+      /** Says that nobody can tell whether the action runs. */
+      private void maybe(FlowPreview.Result allowed, Map<String, Object> entry, int depth) {
+         if (allowed != FlowPreview.Result.PASS) {
+            this.condition(depth, state(allowed), "preview.dry.maybe", entry == null ? null : entry.get("if"));
+         }
+      }
+
+      private void addressed(ActionSequence.Step step, int depth) {
+         if (step.to() != null) {
+            this.lines.add(new Line(depth, State.INFO, Text.of("preview.dry.to", "who", step.to().text())));
+         }
+      }
+
+      private PathOutcome flow(FlowAction action, Map<String, Object> entry, int depth, int level) {
+         if (action instanceof StopAction stop) {
+            return stop.what() == StopAction.What.ALL ? PathOutcome.ENDED : PathOutcome.TURN_ENDED;
+         }
+
+         if (action instanceof ChooseAction) {
+            return this.choose(action, entry, depth, level);
+         }
+
+         DryRunContext own = this.context;
+         PathOutcome all = PathOutcome.CONTINUE;
+         for (FlowAction.Part part : action.parts()) {
+            State state = State.INFO;
+            Object raw = null;
+            boolean certain = action instanceof RepeatAction;
+            if (action instanceof RepeatAction repeat && repeat.check() != null) {
+               raw = entry.get("while");
+               state = state(this.ask(raw));
+               certain = state == State.PASS;
+            } else if (action instanceof WaitForAction) {
+               raw = entry.get("until");
+               state = state(this.ask(raw));
+               if (state == State.PASS) {
+                  this.lines.add(new Line(depth, State.PASS, Text.of("preview.dry.branch.already"), null, raw));
+                  return PathOutcome.CONTINUE;
+               }
+               this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.branch.waits"), null, raw));
+               state = State.INFO;
+               raw = null;
+            } else if (action instanceof ForEachAction each) {
+               raw = entry.get("matching");
+               if (each.players().others()) {
+                  this.context = DryRunContext.empty(); // somebody else: nothing is known of them
+               }
+               state = raw == null ? State.INFO : state(this.ask(raw));
+            }
+
+            this.lines.add(new Line(depth, state, partText(action, part, ""), null, raw));
+            if (state == State.FAIL && !(action instanceof ForEachAction)) {
+               continue;
+            }
+
+            PathOutcome outcome = this.steps(part.list(), ActionLists.inside(entry, part.key(), part.number()), depth + 1, level);
+            this.context = own;
+            if (outcome == PathOutcome.TURN_ENDED && action instanceof RepeatAction || action instanceof ForEachAction) {
+               continue; // it is over with that turn, or with that player
+            }
+
+            if (outcome != PathOutcome.CONTINUE) {
+               if (certain) {
+                  all = outcome;
+               } else if (!(action instanceof WaitForAction)) {
+                  this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.mayEnd")));
+               }
+            }
+         }
+
+         if (action instanceof RepeatAction repeat && repeat.isForGood() && all == PathOutcome.CONTINUE
+            && repeat.lists().get(0).everyStep().stream().noneMatch(step -> step.action() instanceof StopAction)) {
+            this.lines.add(new Line(depth, State.INFO, Text.of("preview.dry.forGood")));
+            return PathOutcome.ENDED;
+         }
+
+         return all;
+      }
+
+      /** The first branch whose conditions hold; from one on that nobody can tell, all of them are possible. */
+      private PathOutcome choose(FlowAction action, Map<String, Object> entry, int depth, int level) {
+         boolean certain = true;
+         for (FlowAction.Part part : action.parts()) {
+            Object raw = part.number() > 0 ? ActionLists.branch(entry, part.number()).get("if") : null;
+            FlowPreview.Result result = part.number() > 0 ? this.ask(raw) : FlowPreview.Result.PASS;
+            this.lines.add(new Line(depth, part.number() > 0 ? state(result) : State.INFO, partText(action, part, raw == null ? "?" : describeConditions(raw)), null, raw));
+            if (result == FlowPreview.Result.FAIL) {
+               continue;
+            }
+
+            PathOutcome outcome = this.steps(part.list(), ActionLists.inside(entry, part.key(), part.number()), depth + 1, level);
+            if (certain && result == FlowPreview.Result.PASS) {
+               return outcome;
+            }
+
+            certain = false;
+            if (outcome != PathOutcome.CONTINUE) {
+               this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.mayEnd")));
+            }
+
+            if (result == FlowPreview.Result.PASS) {
+               return PathOutcome.CONTINUE; // nobody gets past this one
             }
          }
 
@@ -546,6 +715,10 @@ public final class DryRun {
             parts.add(trigger.maxTimes() == 1 ? Text.of("preview.dry.maxTimesOnce") : "max_times " + trigger.maxTimes());
          }
 
+         if (trigger.whileRunning() != OneAtATime.Mode.TOGETHER) {
+            parts.add(OneAtATime.FIELD + " " + trigger.whileRunning().id);
+         }
+
          if (!parts.isEmpty()) {
             this.lines.add(new Line(depth, Text.of("preview.dry.limits", "list", Text.join(", ", parts))));
          }
@@ -580,6 +753,31 @@ public final class DryRun {
       };
    }
 
+   /** M43d: what a list inside an action is. @param shape the conditions of a branch, as text */
+   static Text partText(FlowAction action, FlowAction.Part part, Object shape) {
+      if (action instanceof RandomAction random) {
+         int all = random.branches().stream().mapToInt(RandomAction.Branch::weight).sum();
+         double share = 100.0 * random.branches().get(part.number() - 1).weight() / all;
+         return Text.of("preview.dry.branch.chance", "number", part.number(), "percent", new java.text.DecimalFormat(share < 1 ? "0.##" : "0.#", java.text.DecimalFormatSymbols.getInstance(Locale.ROOT)).format(share));
+      }
+
+      if (action instanceof RepeatAction repeat) {
+         Text times = repeat.times() != null ? Text.of("preview.dry.branch.times", "times", repeat.times())
+            : Text.of(repeat.check() != null ? "preview.dry.branch.while" : "preview.dry.branch.forGood");
+         return repeat.every() > 0L ? Text.of("preview.dry.branch.every", "what", times, "every", FlowPreview.formatDelay(repeat.every())) : times;
+      }
+
+      if (action instanceof ForEachAction each) {
+         return Text.of("preview.dry.branch.each", "who", each.players().text());
+      }
+
+      return switch (part.key()) {
+         case "branches" -> Text.of("preview.dry.branch.if", "number", part.number(), "shape", shape);
+         case "else" -> Text.of("preview.dry.branch.else");
+         default -> Text.of("preview.dry.branch.otherwise", "within", action instanceof WaitForAction wait ? FlowPreview.formatDelay(wait.within()) : "");
+      };
+   }
+
    private static Text commandLabel(CommandAction command) {
       return switch (command.mode()) {
          case CONSOLE -> Text.of("preview.dry.command", "mode", "console_command", "command", command.command());
@@ -591,6 +789,38 @@ public final class DryRun {
    private static Object describeConditions(Object raw) {
       List<ConditionTree> nodes = ConditionTree.fromList(raw);
       return nodes == null ? Text.of("preview.dry.unrecognisedShape") : ConditionTree.describe(nodes);
+   }
+
+   /** M31: which facts are missing: the ones the form asks for, and the ones a dry run cannot assume. */
+   private static List<Line> missing(Object raw, DryRunContext context, int depth) {
+      List<Object> ask = new ArrayList<>();
+      List<Object> cannot = new ArrayList<>();
+      for (com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact fact : DryRunConditions.missingFacts(raw, context)) {
+         (ASKED.contains(fact) ? ask : cannot).add(Text.of("preview.fact." + fact.name()));
+      }
+
+      List<Line> lines = new ArrayList<>();
+      if (!ask.isEmpty()) {
+         lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.missingFacts", "list", Text.join(", ", ask))));
+      }
+
+      if (!cannot.isEmpty()) {
+         lines.add(new Line(depth, State.NOT_SIMULATED, Text.of("preview.dry.unassumableFacts", "list", Text.join(", ", cannot))));
+      }
+
+      return lines;
+   }
+
+   /** M43c: the conditions of a command, answered as those of a trigger are. @param raw as they are written */
+   static State askConditions(Object raw, DryRunContext context, List<Line> lines) {
+      FlowPreview.Result result = DryRunConditions.evaluate(raw, context);
+      lines.add(new Line(0, state(result), Text.of("preview.dry.conditions", "shape", describeConditions(raw), "result", Text.of("preview.state." + result.name())), null, raw));
+      if (result != FlowPreview.Result.PASS && result != FlowPreview.Result.FAIL) {
+         lines.addAll(missing(raw, context, 0));
+         lines.add(new Line(0, state(result), Text.of("preview.dry.actionsConditionsUnknown", "result", Text.of("preview.state." + result.name()))));
+      }
+
+      return state(result);
    }
 
    /** The entries of a definition's {@code actions} as written; empty when it has no such list. */

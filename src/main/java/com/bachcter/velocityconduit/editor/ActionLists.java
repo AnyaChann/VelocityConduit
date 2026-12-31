@@ -5,6 +5,8 @@ import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
 import com.bachcter.velocityconduit.editor.schema.ActionSchema;
 import dev.dejvokep.boostedyaml.YamlDocument;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
+import com.bachcter.velocityconduit.editor.schema.FieldKind;
+import com.bachcter.velocityconduit.editor.schema.FieldSpec;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,9 +24,204 @@ public final class ActionLists {
    private ActionLists() {
    }
 
-   /** The list at {@code route} as detached maps; an absent list reads as empty. */
+   /** The list at {@code route} as detached maps; an absent list reads as empty. It may be one inside an action, see {@link ActionPlace#on}. */
    public static List<Map<String, Object>> read(YamlDocument document, String route) {
-      return readList(document.get(route));
+      List<Map<String, Object>> list = readList(document.get(ActionPlace.slotRoute(route)));
+      for (ActionPlace.Turn turn : ActionPlace.way(route)) {
+         list = ActionPlace.into(list, turn);
+      }
+      return list;
+   }
+
+   /** Puts {@code entries} at {@code route}: the slot's whole list, with this list changed in it. */
+   private static EditOp write(YamlDocument document, String route, List<Map<String, Object>> entries) {
+      List<ActionPlace.Turn> way = ActionPlace.way(route);
+      if (way.isEmpty()) {
+         return EditOp.set(route, entries);
+      }
+
+      String slot = ActionPlace.slotRoute(route);
+      List<Map<String, Object>> whole = readList(document.get(slot));
+      put(whole, way, entries);
+      return EditOp.set(slot, whole);
+   }
+
+   private static void put(List<Map<String, Object>> list, List<ActionPlace.Turn> way, List<Map<String, Object>> entries) {
+      ActionPlace.Turn turn = way.get(0);
+      if (way.size() == 1) {
+         ActionPlace.put(list, turn, entries);
+         return;
+      }
+
+      List<Map<String, Object>> inner = ActionPlace.into(list, turn);
+      put(inner, way.subList(1, way.size()), entries);
+      ActionPlace.put(list, turn, inner);
+   }
+
+   /** Entries that are maps already, as they are; a list that is something else is refused. */
+   @SuppressWarnings("unchecked") // a detached copy (EditOp.deepCopy) holds lists of String-keyed maps
+   static List<Map<String, Object>> listOf(Object value) {
+      if (value == null) {
+         return new ArrayList<>();
+      }
+
+      if (!(value instanceof List<?> list) || !list.stream().allMatch(one -> one instanceof Map<?, ?>)) {
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.actionLists.valueActionList"));
+      }
+
+      return (List<Map<String, Object>>)list;
+   }
+
+   /**
+    * M43d: a change to the branches of an action.
+    *
+    * @param op     add, remove, copy, move or set; drop takes a list like {@code else} out
+    * @param branch which one, counted from 0
+    * @param delta  how far it moves
+    * @param values what is set: {@code if} (a list of conditions) or {@code weight}; for drop, {@code list} names it
+    */
+   public record BranchChange(String op, int branch, int delta, Map<String, Object> values) {
+   }
+
+   public static EditOp branch(ActionTypeRegistry registry, YamlDocument document, String route, int index, BranchChange change) {
+      List<Map<String, Object>> entries = read(document, route);
+      requireIndex(entries, index);
+      Map<String, Object> entry = entries.get(index);
+      String type = typeOf(entry);
+      if (change.op().equals("drop")) { // a list the action can do without, with all that is in it
+         String list = String.valueOf(change.values().get("list"));
+         if (!ActionSchema.holds(registry, type, list, FieldKind.ACTIONS) || ActionSchema.fieldsOf(registry, type).stream().anyMatch(field -> field.key().equals(list) && field.required())) {
+            throw ActionPlace.gone();
+         }
+         entry.remove(list);
+         return write(document, route, entries);
+      }
+
+      if (!ActionSchema.holds(registry, type, "branches", FieldKind.BRANCHES)) {
+         throw ActionPlace.gone();
+      }
+
+      List<Map<String, Object>> branches = listOf(entry.get("branches"));
+      if (!change.op().equals("add") && (change.branch() < 0 || change.branch() >= branches.size())) {
+         throw ActionPlace.gone();
+      }
+
+      switch (change.op()) {
+         case "add" -> branches.add(newBranch(type));
+         case "copy" -> branches.add(change.branch() + 1, asMap(branches.get(change.branch())));
+         case "remove" -> {
+            if (branches.size() == 1) {
+               throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.actionLists.lastBranch"));
+            }
+            branches.remove(change.branch());
+         }
+         case "move" -> {
+            int target = change.branch() + change.delta();
+            if (target < 0 || target >= branches.size()) {
+               throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of(target < 0 ? "diag.actionLists.cannotMoveTop" : "diag.actionLists.cannotMoveBottom"));
+            }
+            branches.add(target, branches.remove(change.branch()));
+         }
+         case "set" -> {
+            Map<String, Object> branch = branches.get(change.branch());
+            change.values().forEach((key, value) -> {
+               if (key.equals("if") && type.equals("choose")) {
+                  branch.put(key, value == null ? new ArrayList<>() : EditOp.deepCopy(value));
+               } else if (key.equals("weight") && type.equals("random")) {
+                  FieldCodec.encode(key, FieldKind.NUMBER, branch.get(key), value).ifPresent(number -> branch.put(key, number));
+               } else {
+                  throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.actionLists.fieldValidAction", "key", key, "normalised", type));
+               }
+            });
+         }
+         default -> throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownOp", "op", change.op()));
+      }
+
+      if (branches.size() > com.bachcter.velocityconduit.actions.ActionParser.MAX_BRANCHES) {
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of(
+            "diag.actionParser.tooManyBranches", "count", branches.size(), "max", com.bachcter.velocityconduit.actions.ActionParser.MAX_BRANCHES));
+      }
+
+      entry.put("branches", branches);
+      return write(document, route, entries);
+   }
+
+   /** A branch of an entry, counted from 1; empty when it is not there. For those who read beside the parser. */
+   static Map<String, Object> branch(Map<String, Object> entry, int number) {
+      return entry.get("branches") instanceof List<?> branches && number >= 1 && number <= branches.size() && EditOp.deepCopy(branches.get(number - 1)) instanceof Map<?, ?>
+         ? asMap(branches.get(number - 1)) : Map.of();
+   }
+
+   /** The entries of a list inside an entry: of its field {@code key}, or of the branch {@code number}. */
+   static List<Map<String, Object>> inside(Map<String, Object> entry, String key, int number) {
+      Object list = number > 0 ? branch(entry, number).get("actions") : entry.get(key);
+      return list instanceof List<?> ? readList(list) : List.of();
+   }
+
+   /**
+    * Every entry of a list and of the lists inside its entries, in the order they are written, each with the number of the
+    * outermost action it belongs to. For those who only read: it knows the lists by their names and needs no registry.
+    */
+   static void everyEntry(Object list, java.util.function.BiConsumer<Integer, Map<?, ?>> found) {
+      if (list instanceof List<?> entries) {
+         for (int at = 0; at < entries.size(); at++) {
+            everyEntry(entries.get(at), at + 1, 0, found);
+         }
+      }
+   }
+
+   private static void everyEntry(Object entry, int number, int depth, java.util.function.BiConsumer<Integer, Map<?, ?>> found) {
+      Object plain = entry instanceof Section ? EditOp.deepCopy(entry) : entry;
+      if (!(plain instanceof Map<?, ?> map) || depth > 4 * com.bachcter.velocityconduit.actions.ActionParser.MAX_INSIDE) {
+         return;
+      }
+
+      found.accept(number, map);
+      for (String key : List.of("actions", "else", "otherwise")) {
+         if (map.get(key) instanceof List<?> inner) {
+            inner.forEach(one -> everyEntry(one, number, depth + 1, found));
+         }
+      }
+
+      if (map.get("branches") instanceof List<?> branches) {
+         for (Object branch : branches) {
+            Object held = branch instanceof Section ? EditOp.deepCopy(branch) : branch;
+            if (held instanceof Map<?, ?> one && one.get("actions") instanceof List<?> inner) {
+               inner.forEach(action -> everyEntry(action, number, depth + 1, found));
+            }
+         }
+      }
+   }
+
+   private static Map<String, Object> newBranch(String type) {
+      Map<String, Object> branch = new LinkedHashMap<>();
+      if (type.equals("choose")) {
+         branch.put("if", new ArrayList<>());
+      } else {
+         branch.put("weight", 1);
+      }
+      branch.put("actions", new ArrayList<>());
+      return branch;
+   }
+
+   /** What a new action holds before anybody has filled it: empty lists, so there is something to put actions into. */
+   private static void outline(String type, List<FieldSpec> fields, Map<String, Object> entry) {
+      for (FieldSpec spec : fields) {
+         if (!spec.required() || entry.get(spec.key()) != null) {
+            continue;
+         }
+
+         if (spec.kind() == FieldKind.BRANCHES) {
+            List<Object> branches = new ArrayList<>();
+            branches.add(newBranch(type));
+            if (type.equals("random")) {
+               branches.add(newBranch(type));
+            }
+            entry.put(spec.key(), branches);
+         } else if (!spec.kind().textEditable()) {
+            entry.put(spec.key(), new ArrayList<>());
+         }
+      }
    }
 
    /** Detaches a raw YAML list node (a {@code List} of sections/maps) into independent maps. Null reads as empty. */
@@ -55,7 +252,7 @@ public final class ActionLists {
       List<Map<String, Object>> entries = read(document, route);
       requireRoom(entries.size());
       entries.add(buildEntry(registry, type, provided, null, scope, true));
-      return EditOp.set(route, entries);
+      return write(document, route, entries);
    }
 
    /** Replaces one entry, preserving its foreign fields; {@code type} null keeps the entry's current type. */
@@ -67,7 +264,7 @@ public final class ActionLists {
       Map<String, Object> existing = entries.get(index);
       String resolved = type == null ? currentType(existing) : type;
       entries.set(index, buildEntry(registry, resolved, provided, existing, scope, false));
-      return EditOp.set(route, entries);
+      return write(document, route, entries);
    }
 
    /**
@@ -100,7 +297,9 @@ public final class ActionLists {
          Map<String, Object> before = one.was() >= index && one.was() < index + count ? new LinkedHashMap<>(entries.get(one.was())) : null;
          if (before != null) {
             Set<String> given = one.fields().keySet();
-            before.keySet().removeIf(key -> !given.contains(key) && !key.equals("type") && ActionSchema.allKnownKeys(registry).contains(key)); // the type keeps its place
+            String was = typeOf(before);
+            // the type keeps its place, and what a form for one type does not know of stays: who it is for, its conditions
+            before.keySet().removeIf(key -> !given.contains(key) && !key.equals("type") && !ActionSchema.isCommon(registry, was, key) && ActionSchema.allKnownKeys(registry).contains(key));
          }
          built.add(buildEntry(registry, one.type(), one.fields(), before, scope, true));
       }
@@ -108,14 +307,14 @@ public final class ActionLists {
       List<Map<String, Object>> place = entries.subList(index, index + count);
       place.clear();
       place.addAll(built);
-      return EditOp.set(route, entries);
+      return write(document, route, entries);
    }
 
    public static EditOp remove(YamlDocument document, String route, int index) {
       List<Map<String, Object>> entries = read(document, route);
       requireIndex(entries, index);
       entries.remove(index);
-      return EditOp.set(route, entries);
+      return write(document, route, entries);
    }
 
    /**
@@ -126,8 +325,8 @@ public final class ActionLists {
       List<Map<String, Object>> entries = read(document, route);
       requireIndex(entries, index);
       requireRoom(entries.size());
-      entries.add(index + 1, new LinkedHashMap<>(entries.get(index)));
-      return EditOp.set(route, entries);
+      entries.add(index + 1, asMap(entries.get(index)));
+      return write(document, route, entries);
    }
 
    /** Moves the entry at {@code index} by {@code delta} (-1 up, +1 down), clamped to the list bounds. */
@@ -141,7 +340,7 @@ public final class ActionLists {
 
       Map<String, Object> moved = entries.remove(index);
       entries.add(target, moved);
-      return EditOp.set(route, entries);
+      return write(document, route, entries);
    }
 
    /** Refuses to grow a list that already holds the most actions the parser accepts. */
@@ -198,6 +397,12 @@ public final class ActionLists {
          entry.put("type", normalised);
       }
 
+      // one key may mean two things: 'while' is a list of servers of an animation and the conditions of a repeat
+      String before = existing == null ? normalised : typeOf(existing);
+      if (!before.equals(normalised)) {
+         entry.keySet().removeIf(key -> !key.equals("type") && allowed.contains(key) && ActionSchema.kindOf(registry, before, key) != ActionSchema.kindOf(registry, normalised, key));
+      }
+
       Map<String, Object> fields = provided == null ? Map.of() : provided;
       for (Map.Entry<String, Object> field : fields.entrySet()) {
          String key = canonicalKey(allowed, field.getKey());
@@ -211,18 +416,24 @@ public final class ActionLists {
 
          // M13F F3: encode through the field codec against the entry's current value, so an unchanged field keeps its
          // exact node (a List of lines, a number) and a changed one is stored with the right shape.
-         Object encoded = FieldCodec.encode(key, ActionSchema.kindOf(registry, key), entry.get(key), field.getValue()).orElse(NO_CHANGE);
+         Object encoded = FieldCodec.encode(key, ActionSchema.kindOf(registry, normalised, key), entry.get(key), field.getValue()).orElse(NO_CHANGE);
          if (encoded == NO_CHANGE) {
             continue;
          }
 
          var spec = ActionSchema.fieldsOf(registry, normalised).stream().filter(candidate -> candidate.key().equals(key)).findFirst().orElse(null);
-         if (FieldCodec.empties(spec, field.getValue())) {
+         if (FieldCodec.empties(spec, field.getValue()) || spec != null && !spec.required() && field.getValue() instanceof List<?> list && list.isEmpty()) {
             entry.remove(key);
          } else {
             entry.put(key, encoded);
          }
       }
+
+      ActionTypeRegistry.Type registered = registry.find(normalised);
+      if (scope == ActionTypeRegistry.Scope.PROXY_TRIGGER && existing == null && registered != null && registered.shares(ActionTypeRegistry.TO)) {
+         entry.putIfAbsent(ActionTypeRegistry.TO, "everyone"); // it runs for nobody in particular
+      }
+      outline(normalised, ActionSchema.fieldsOf(registry, normalised), entry);
 
       // FieldSpec.required is enforced by the shared server-side operation, not just by browser form hints.
       // This stops empty blocks entering the detached draft through either the web API or the chat/core adapter.

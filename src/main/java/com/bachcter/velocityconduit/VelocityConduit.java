@@ -70,7 +70,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.13.2";
+   public static final String VERSION = "1.14.0";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -83,6 +83,7 @@ public class VelocityConduit {
    CommandsManager commandsManager;
    TriggerManager triggerManager;
    StateStore stateStore;
+   private boolean globalsFailed;
    EditorService editorService;
    private com.bachcter.velocityconduit.editor.DraftJournal draftJournal;
    EditorBrowser editorBrowser;
@@ -172,6 +173,23 @@ public class VelocityConduit {
       });
       com.bachcter.velocityconduit.state.PlayerVars.install(this.stateStore);
       com.bachcter.velocityconduit.state.Notes.install(this.dataDirectory, StateFiles.notes(this.stateStore, this.dataDirectory));
+      // M43d: the network's variables, the files of 'log', and the consoles of the servers behind
+      com.bachcter.velocityconduit.state.Notes notes = com.bachcter.velocityconduit.state.Notes.of(this.dataDirectory);
+      try {
+         com.bachcter.velocityconduit.state.Globals.install(com.bachcter.velocityconduit.state.Globals.read(notes));
+      } catch (java.io.IOException | RuntimeException e) {
+         this.logger.error("The variables of the network (set_global) could not be read; what is set now is lost at the next restart", e);
+      }
+
+      com.bachcter.velocityconduit.util.OwnLogs.install(new com.bachcter.velocityconduit.util.OwnLogs(
+         this.dataDirectory.resolve("logs"), com.bachcter.velocityconduit.util.OwnLogs.LARGEST,
+         (name, error) -> this.logger.error("logs/" + name + ".log could not be written; its lines are lost until it can", error)));
+      com.bachcter.velocityconduit.actions.LogAction.console(line -> this.logger.info(line));
+      if (com.bachcter.velocityconduit.backend.ProxySide.isPossible()) {
+         com.bachcter.velocityconduit.backend.ServerLines.install(com.bachcter.velocityconduit.backend.ProxySide.open(
+            this.proxy, notes, java.nio.file.Path.of(""), com.bachcter.velocityconduit.actions.ActionSequence.proxyScheduler()));
+      }
+
       this.configManager = new ConfigManager(this);
       com.bachcter.velocityconduit.i18n.Messages.install(this.configManager::getLanguages, this.configManager::getLanguageSettings);
       // Gate A: one immutable RegistrySet, built here and handed to everything that needs a domain vocabulary.
@@ -216,6 +234,7 @@ public class VelocityConduit {
       com.bachcter.velocityconduit.registry.Clocks.markStarted();
       // M17i: integrations.online-mode-auth, read on every join so a reload applies it
       this.triggerManager.onlineModeAuth(() -> this.configManager.getIntegrationSettings().onlineModeAuth());
+      this.proxy.getEventManager().register(this, com.bachcter.velocityconduit.util.BlockedCommands.all());
       this.proxy.getEventManager().register(this, new TriggerListener(this.triggerManager));
       try {
          this.proxy.getEventManager().register(this, new com.bachcter.velocityconduit.triggers.ServerEventsListener(this.triggerManager, this.proxy::getPlayerCount));
@@ -267,7 +286,10 @@ public class VelocityConduit {
       this.announceIntegrations();
       // M32b: a player's use of a command definition reaches other plugins as ConduitCommandUseEvent
       com.bachcter.velocityconduit.util.CommandRegisterer.onUse((command, reached, player, line) ->
-         this.api.commandUsed(command.name, reached == command ? null : reached.name, player, line));
+         this.api.commandUsed(command.name, reached.place(), player, line));
+      // M43c: what a command's conditions look at, and what only the proxy knows of an argument
+      com.bachcter.velocityconduit.util.CommandRegisterer.connect(this.triggerManager::standing, com.bachcter.velocityconduit.util.ProxyFacts.of(this.proxy, this.stateStore));
+      com.bachcter.velocityconduit.util.CommandRegisterer.chains(this.triggerManager::chainOf);
       this.commandsManager = new CommandsManager(this, this.registries);
       // M32b: and every reload as ConduitDefinitionsLoadEvent
       this.commandsManager.onReload((editor, report) -> this.api.definitionsLoaded(
@@ -358,6 +380,11 @@ public class VelocityConduit {
          public java.util.List<TriggerManager.Upcoming> upcoming(long moment) {
             return VelocityConduit.this.triggerManager.upcoming(moment);
          }
+
+         @Override
+         public com.bachcter.velocityconduit.actions.LoadNow load() {
+            return VelocityConduit.this.load();
+         }
       });
       // M20b: the "Recent runs" section beside a trigger
       this.webServer.setRunHistory(this.triggerManager.history(), () -> this.triggerManager.current().all());
@@ -394,10 +421,11 @@ public class VelocityConduit {
          message -> this.logger.info(message),
          (message, error) -> this.logger.warn(message, error)
       );
+      this.proxy.getScheduler().buildTask(this, this::writeWaiting).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
       this.proxy.getScheduler().buildTask(this, pruneTask).delay(1, TimeUnit.MINUTES).repeat(6, TimeUnit.HOURS).schedule();
-      // Drives the interval, schedule and conditions_met triggers: one tick a second. The live trigger set is read on every tick, so a
-      // reload needs no rescheduling; with no such trigger a tick does nothing.
-      this.proxy.getScheduler().buildTask(this, () -> this.triggerManager.tick(this.proxy.getAllPlayers())).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
+      // Drives the interval, schedule and conditions_met triggers: one look a second. The live trigger set is read each time, so a
+      // reload needs no rescheduling; with no such trigger a look does nothing.
+      this.proxy.getScheduler().buildTask(this, () -> this.triggerManager.look(this.proxy.getAllPlayers())).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
       // M17i: proxy_start, now that the triggers are loaded (the plugin starts inside the proxy's own start event)
       this.triggerManager.proxyEvent(com.bachcter.velocityconduit.triggers.TriggerType.PROXY_START, this.proxy.getPlayerCount(), java.util.Map.of());
       // Discards idle editor drafts. The sweep is thread-safe with command callbacks and disconnects, and any
@@ -494,14 +522,17 @@ public class VelocityConduit {
             return 1;
          }))
          .then(new IntegrationsCommand(this.integrations, () -> this.triggerManager.current().all(), () -> this.registries).build())
-         .then(new StateCommand(this.proxy, this.stateStore, () -> this.triggerManager.current().all()).build())
+         .then(new StateCommand(this.proxy, this.stateStore, () -> this.triggerManager.current().all(), () -> this.commandsManager.getCommands()).build())
          // M20: what the triggers did recently, and why one did not run
          .then(new com.bachcter.velocityconduit.commands.HistoryCommand(
             this.proxy, this.stateStore, this.triggerManager.history(), () -> this.triggerManager.current().all()).build())
          // M38d: what is switched on but cannot work as written
          .then(new com.bachcter.velocityconduit.commands.CheckCommand(
             this.editorService::context, () -> new ProxyLiveFacts(this.proxy).servers(), this.triggerManager.history()).build())
+         // M43b: what kept the plugin busy in the last hour
+         .then(new com.bachcter.velocityconduit.commands.LoadCommand(this::load).build())
          .then(new com.bachcter.velocityconduit.commands.AuthCommand(this.proxy, this.triggerManager).build())
+         .then(new com.bachcter.velocityconduit.commands.PairCommand(this.proxy, () -> com.bachcter.velocityconduit.state.Notes.of(this.dataDirectory)).build())
          .then((this.editorCommand = new EditorCommand(this.editorBrowser, this.proxy).withShowMe(this.showMe)).build())
          .then(new WebCommand(this.webServer).build())
          .then(new WebCommand(this.webServer).buildLegacy())
@@ -662,6 +693,23 @@ public class VelocityConduit {
       }
    }
 
+   /** M43d: puts on the disk what {@code log} and {@code set_global} left in memory. */
+   private void writeWaiting() {
+      com.bachcter.velocityconduit.util.OwnLogs.all().flush();
+      try {
+         com.bachcter.velocityconduit.state.Globals.all().flush();
+      } catch (java.io.IOException | RuntimeException e) {
+         if (!this.globalsFailed) {
+            this.globalsFailed = true;
+            this.logger.error("The variables of the network (set_global) could not be written; this is tried again every second", e);
+         }
+
+         return;
+      }
+
+      this.globalsFailed = false;
+   }
+
    /** Saves the trigger state when the proxy stops. */
    @Subscribe
    public void onProxyShutdown(ProxyShutdownEvent event) {
@@ -680,6 +728,7 @@ public class VelocityConduit {
       }
 
       if (this.stateStore != null) {
+         this.writeWaiting();
          this.stateStore.close();
       }
 
@@ -742,6 +791,17 @@ public class VelocityConduit {
       if (this.showMe != null) {
          this.showMe.stop(id);
       }
+   }
+
+   /** M43b: what the plugin did in the last hour, for {@code /velocityconduit load} and the Overview page. */
+   private com.bachcter.velocityconduit.actions.LoadNow load() {
+      java.util.Set<String> commands = new java.util.HashSet<>();
+      this.commandsManager.getCommands().forEach(command -> commands.add(command.name.toLowerCase(java.util.Locale.ROOT)));
+      java.util.Set<String> triggers = new java.util.HashSet<>();
+      this.triggerManager.current().all().forEach(trigger -> triggers.add(trigger.name().toLowerCase(java.util.Locale.ROOT)));
+      return com.bachcter.velocityconduit.actions.LoadNow.of(
+         com.bachcter.velocityconduit.actions.LoadBook.all(), com.bachcter.velocityconduit.actions.Later.load(),
+         (kind, name) -> (kind == com.bachcter.velocityconduit.actions.LoadBook.Kind.COMMAND ? commands : triggers).contains(name.toLowerCase(java.util.Locale.ROOT)));
    }
 
    public TriggerManager getTriggerManager() {

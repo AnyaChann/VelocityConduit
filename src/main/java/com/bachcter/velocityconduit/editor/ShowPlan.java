@@ -5,6 +5,13 @@ import com.bachcter.velocityconduit.actions.Action;
 import com.bachcter.velocityconduit.actions.ActionNames;
 import com.bachcter.velocityconduit.actions.ActionParser;
 import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.ChooseAction;
+import com.bachcter.velocityconduit.actions.FlowAction;
+import com.bachcter.velocityconduit.actions.ForEachAction;
+import com.bachcter.velocityconduit.actions.RandomAction;
+import com.bachcter.velocityconduit.actions.RepeatAction;
+import com.bachcter.velocityconduit.actions.StopAction;
+import com.bachcter.velocityconduit.actions.WaitForAction;
 import com.bachcter.velocityconduit.actions.ActionSlotRegistry;
 import com.bachcter.velocityconduit.actions.AnimationAction;
 import com.bachcter.velocityconduit.actions.BroadcastAction;
@@ -47,6 +54,10 @@ public final class ShowPlan {
    public static final long MAX_WAIT = 5_000L;
    /** What stays longer on the screen is taken away after this. */
    public static final long MAX_SHOWN = 10_000L;
+   /** M43d: a repeat is played for so many turns, which is enough to see what it does. */
+   static final int MAX_TURNS = 10;
+   /** Repeats inside one another multiply; a preview ends here at the latest. */
+   static final int MAX_STEPS = 10_000;
    /** An animation is played to its end, which is mostly what one wants to see of it, but not a countdown of an hour. */
    public static final long MAX_PLAYED = 60_000L;
 
@@ -57,8 +68,14 @@ public final class ShowPlan {
     * @param action what is shown; null for a wait
     * @param millis how long the wait is, or how long the thing stays on the screen, as written; 0 when it does not say
     * @param fields what is written there, for a page that draws it; empty for a wait
+    * @param others M43d: whether others get it, or get it too, in a real run
+    * @param values M43d: what only this step knows: the turn of the repeat it stands in
     */
-   public record Step(String type, VisibleAction action, long millis, Map<String, String> fields) {
+   public record Step(String type, VisibleAction action, long millis, Map<String, String> fields, boolean others, Map<String, String> values) {
+      public Step(String type, VisibleAction action, long millis, Map<String, String> fields) {
+         this(type, action, millis, fields, false, Map.of());
+      }
+
       public boolean isWait() {
          return this.action == null;
       }
@@ -84,7 +101,7 @@ public final class ShowPlan {
 
       /** Whether a real run shows it to more than one player. */
       public boolean forOthers() {
-         return this.action instanceof BroadcastAction || this.action instanceof AnimationAction animation && animation.forOthers();
+         return this.others || this.action instanceof BroadcastAction || this.action instanceof AnimationAction animation && animation.forOthers();
       }
    }
 
@@ -92,8 +109,29 @@ public final class ShowPlan {
    public record Written(String line, Map<String, String> fields) {
    }
 
-   /** Something that is not played: its action type and, when there is one, the line that names it. */
-   public record LeftOut(String type, String line) {
+   /**
+    * Something that is not played: its action type and, when there is one, the line that names it.
+    *
+    * @param branches M43d: of an action with several lists, how many of them are not played; else 0
+    */
+   public record LeftOut(String type, String line, int branches) {
+      public LeftOut(String type, String line) {
+         this(type, line, 0);
+      }
+   }
+
+   /**
+    * M43d: an action of which one branch is played.
+    *
+    * @param at       where it stands: {@code 2}, or {@code 2.branches.1.actions.3} inside another
+    * @param taken    the one that is played, counted from 0
+    * @param branches its lists, in order
+    */
+   public record Choice(String at, String type, int taken, List<Branch> branches) {
+   }
+
+   /** @param key {@code branches} or {@code else} @param conditions of a branch, as written; null when it has none @param weight likewise */
+   public record Branch(String key, Object conditions, String weight) {
    }
 
    private final String name;
@@ -101,6 +139,7 @@ public final class ShowPlan {
    private final List<String> parts;
    private final List<Step> steps;
    private final List<LeftOut> leftOut;
+   private final List<Choice> choices;
    private final List<String> examples;
    private final List<String> filled;
    private final Function<String, Function<String, String>> values;
@@ -113,6 +152,7 @@ public final class ShowPlan {
       this.parts = List.copyOf(parts);
       this.steps = List.copyOf(read.steps);
       this.leftOut = List.copyOf(read.leftOut);
+      this.choices = List.copyOf(read.choices.values());
       this.examples = List.copyOf(examples);
       this.filled = List.copyOf(filled);
       this.values = values;
@@ -138,6 +178,11 @@ public final class ShowPlan {
 
    public List<LeftOut> leftOut() {
       return this.leftOut;
+   }
+
+   /** The actions of which one branch is played, as far as the played branches reach them. */
+   public List<Choice> choices() {
+      return this.choices;
    }
 
    /** The values only a real run knows and this preview fills with {@code <their name>}. */
@@ -172,12 +217,20 @@ public final class ShowPlan {
       }
    }
 
+   public static ShowPlan of(
+      DraftValidator.Context context, DraftTarget target, YamlDocument document, String baseText, String part, Function<Map<String, Object>, Written> written
+   ) throws Exception {
+      return of(context, target, document, baseText, part, Map.of(), written);
+   }
+
    /**
     * @param part    the subcommand to show, or null or "" for the definition itself
+    * @param taken   the branch to play by the place of its action ({@link Choice#at}); the first, or the likeliest, where none is named
     * @param written one action of a list as the editor shows it
     */
    public static ShowPlan of(
-      DraftValidator.Context context, DraftTarget target, YamlDocument document, String baseText, String part, Function<Map<String, Object>, Written> written
+      DraftValidator.Context context, DraftTarget target, YamlDocument document, String baseText, String part, Map<String, Integer> taken,
+      Function<Map<String, Object>, Written> written
    ) throws Exception {
       String name = DryRun.resolveName(document, baseText, target);
       // a copy: showing something must not change the draft it is read from
@@ -189,8 +242,8 @@ public final class ShowPlan {
 
       section.set("enabled", true);
       return target.kind() == DraftTarget.Kind.COMMAND
-         ? command(context, target, copy, name, section, part == null ? "" : part, written)
-         : trigger(context, target, copy, name, section, written);
+         ? command(context, target, copy, name, section, part == null ? "" : part, taken, written)
+         : trigger(context, target, copy, name, section, taken, written);
    }
 
    /**
@@ -207,30 +260,20 @@ public final class ShowPlan {
          throw new NotShown(problems.entries().stream().filter(one -> one.level() == Problems.Level.ERROR).findFirst().map(Problems.Entry::text).orElse(Text.of("diag.show.faulty")));
       }
 
-      Reading read = new Reading(written, list);
+      Reading read = new Reading(written, list, Map.of());
       read.sequence(sequence);
       List<String> named = read.named(null, unknown.stream().map(one -> one.name).toList());
       return new ShowPlan("", "", List.of(), read, named, named, viewer -> value -> "<" + value + ">");
    }
 
    private static ShowPlan command(
-      DraftValidator.Context context, DraftTarget target, YamlDocument copy, String name, Section section, String part, Function<Map<String, Object>, Written> written
+      DraftValidator.Context context, DraftTarget target, YamlDocument copy, String name, Section section, String part, Map<String, Integer> taken,
+      Function<Map<String, Object>, Written> written
    ) throws NotShown {
-      Section shown = section;
-      List<String> parts = new ArrayList<>();
-      if (section.isSection("subcommands")) {
-         Section subcommands = section.getSection("subcommands");
-         for (String key : subcommands.getRoutesAsStrings(false)) {
-            if (subcommands.isSection(key)) {
-               parts.add(key);
-            }
-         }
-         if (parts.contains(part)) {
-            shown = subcommands.getSection(part);
-            shown.set("enabled", true);
-         }
-      }
-      if (!part.isEmpty() && shown == section) {
+      List<String> parts = CommandParts.all(section);
+      CommandParts.enable(section, part);
+      Section shown = CommandParts.section(section, part);
+      if (shown == null) {
          throw new NotShown(Text.of("diag.show.missing"));
       }
 
@@ -244,14 +287,12 @@ public final class ShowPlan {
       CommandsManager.ParsedCommands parsed = CommandsManager.parseCommands(
          List.of(new ConfigManager.Source(target.sourceName(), definitions)), new Problems(), context.registries());
       BaseCommand command = parsed.commands().stream().filter(one -> one.name.equals(name)).findFirst().orElse(null);
-      if (command != null && !part.isEmpty()) {
-         command = parsed.subcommands().getOrDefault(name, List.of()).stream().filter(one -> one.name.equalsIgnoreCase(part)).findFirst().orElse(null);
-      }
+      command = command == null ? null : CommandParts.find(command, part);
       if (command == null) {
          throw new NotShown(Text.of("diag.show.faulty"));
       }
 
-      Reading read = new Reading(written, ActionLists.readList(shown.get("actions")));
+      Reading read = new Reading(written, ActionLists.readList(shown.get("actions")), taken);
       read.command(command, FieldCodec.display(FieldKind.MULTILINE_TEXT, shown.get("message")));
       List<CommandParameter> parameters = command.parameters == null ? List.of() : command.parameters;
       List<String> named = read.named(shown.get("message"), parameters.stream().map(one -> one.name).toList());
@@ -272,14 +313,15 @@ public final class ShowPlan {
    }
 
    private static ShowPlan trigger(
-      DraftValidator.Context context, DraftTarget target, YamlDocument copy, String name, Section section, Function<Map<String, Object>, Written> written
+      DraftValidator.Context context, DraftTarget target, YamlDocument copy, String name, Section section, Map<String, Integer> taken,
+      Function<Map<String, Object>, Written> written
    ) throws NotShown {
       Trigger trigger = DraftValidator.parse(context, target, copy).triggers().find(name);
       if (trigger == null || !target.sourceName().equalsIgnoreCase(trigger.file())) {
          throw new NotShown(Text.of("diag.show.faulty"));
       }
 
-      Reading read = new Reading(written, ActionLists.readList(section.get("actions")));
+      Reading read = new Reading(written, ActionLists.readList(section.get("actions")), taken);
       read.sequence(trigger.actions());
       Map<String, String> known = new LinkedHashMap<>();
       known.put("trigger", trigger.on().stream().findFirst().map(type -> type.id).orElse(""));
@@ -314,11 +356,14 @@ public final class ShowPlan {
       private final List<Map<String, Object>> list;
       private final List<Step> steps = new ArrayList<>();
       private final List<LeftOut> leftOut = new ArrayList<>();
+      private final Map<String, Integer> taken;
+      private final Map<String, Choice> choices = new LinkedHashMap<>();
       private final StringBuilder texts = new StringBuilder();
 
-      private Reading(Function<Map<String, Object>, Written> written, List<Map<String, Object>> list) {
+      private Reading(Function<Map<String, Object>, Written> written, List<Map<String, Object>> list, Map<String, Integer> taken) {
          this.written = written;
          this.list = list;
+         this.taken = taken;
       }
 
       /** @param message the text of a command that has one instead of a list */
@@ -353,29 +398,135 @@ public final class ShowPlan {
       }
 
       private void sequence(ActionSequence sequence) {
+         this.list(sequence, this.list, "", false, Map.of());
+         this.trimWaits();
+      }
+
+      /** How a list came to its end: through, or by a {@code stop}. */
+      private enum End {
+         THROUGH, ALL, REPEAT, TURN
+      }
+
+      /** @param at what stands before the number of an action in it @param others whether it runs for others @param values what the lists around it know */
+      private End list(ActionSequence sequence, List<Map<String, Object>> entries, String at, boolean others, Map<String, String> values) {
          // every written entry is one step, in the same order; the calls of 'then' follow them
          for (int index = 0; index < sequence.steps().size(); index++) {
+            if (this.steps.size() >= MAX_STEPS) {
+               return End.ALL;
+            }
+
             ActionSequence.Step step = sequence.steps().get(index);
-            Map<String, Object> entry = index < this.list.size() ? this.list.get(index) : null;
+            Map<String, Object> entry = index < entries.size() ? entries.get(index) : null;
             if (step.isDelay()) {
                this.steps.add(new Step("delay", null, step.delayMillis(), Map.of()));
+            } else if (step.action() instanceof FlowAction flow) {
+               End end = this.flow(flow, entry == null ? Map.of() : entry, at + (index + 1), others, values);
+               if (end != End.THROUGH) {
+                  return end;
+               }
             } else {
                Written shown = entry != null ? this.written.apply(entry) : new Written(step.action() instanceof RunTriggerAction call ? call.target() : "", Map.of());
-               this.one(step.action(), shown.line(), shown.fields());
+               this.one(step.action(), shown.line(), shown.fields(), others || step.to() != null, values);
                if (entry != null && step.action() instanceof VisibleAction) {
                   this.texts.append(entry.values()).append('\n');
                }
             }
          }
-         this.trimWaits();
+
+         return End.THROUGH;
+      }
+
+      /**
+       * M43d: of a choice the first branch and of a draw the likeliest, or the one that is asked for, of a repeat a few turns, and what every player of a
+       * {@code for_each} gets, once. Conditions are not asked, here as elsewhere.
+       */
+      private End flow(FlowAction action, Map<String, Object> entry, String at, boolean others, Map<String, String> values) {
+         if (action instanceof StopAction stop) {
+            return End.valueOf(stop.what().name());
+         }
+
+         List<FlowAction.Part> parts = action.parts();
+         if (action instanceof WaitForAction) {
+            parts = List.of(); // it goes on as if what it waits for were there
+         } else if (action instanceof RandomAction random) {
+            int most = 0;
+            for (int one = 1; one < random.branches().size(); one++) {
+               most = random.branches().get(one).weight() > random.branches().get(most).weight() ? one : most;
+            }
+            parts = List.of(parts.get(this.choice(action, entry, at, most)));
+         } else if (action instanceof ChooseAction) {
+            parts = List.of(parts.get(this.choice(action, entry, at, 0)));
+         }
+
+         if (action.parts().size() > parts.size()) {
+            LeftOut left = new LeftOut(ActionNames.typeOf(action), "", action.parts().size() - parts.size());
+            if (!this.leftOut.contains(left)) {
+               this.leftOut.add(left);
+            }
+         }
+
+         for (FlowAction.Part part : parts) {
+            List<Map<String, Object>> entries = ActionLists.inside(entry, part.key(), part.number());
+            String inside = at + "." + (part.number() > 0 ? part.key() + "." + part.number() + ".actions" : part.key()) + ".";
+            if (!(action instanceof RepeatAction repeat)) {
+               End end = this.list(part.list(), entries, inside, others || action instanceof ForEachAction each && each.players().others(), values);
+               if (end != End.THROUGH && !(action instanceof ForEachAction)) {
+                  return end;
+               }
+               continue;
+            }
+
+            boolean counted = repeat.times() != null && repeat.times().matches("\\d{1,18}");
+            long times = counted ? Long.parseLong(repeat.times()) : 0L;
+            int turns = counted ? (int)Math.min(times, MAX_TURNS) : 3;
+            for (int turn = 1; turn <= turns; turn++) {
+               if (turn > 1 && repeat.every() > 0L) {
+                  this.steps.add(new Step("delay", null, repeat.every(), Map.of()));
+               }
+
+               Map<String, String> own = new LinkedHashMap<>(values);
+               own.put(RepeatAction.TURN, String.valueOf(turn));
+               own.put(RepeatAction.TURNS_LEFT, counted ? String.valueOf(times - turn) : "");
+               End end = this.list(part.list(), entries, inside, others, own);
+               if (end == End.REPEAT) {
+                  break;
+               }
+               if (end == End.ALL) {
+                  return end;
+               }
+            }
+         }
+
+         return End.THROUGH;
+      }
+
+      /** Which of its branches is played, and that there is a choice. */
+      private int choice(FlowAction action, Map<String, Object> entry, String at, int usual) {
+         List<FlowAction.Part> parts = action.parts();
+         Integer asked = this.taken.get(at);
+         int one = asked == null || asked < 0 || asked >= parts.size() ? usual : asked;
+         if (parts.size() > 1) {
+            this.choices.putIfAbsent(at, new Choice(at, ActionNames.typeOf(action), one, parts.stream().map(part -> {
+               Map<String, Object> written = part.number() > 0 ? ActionLists.branch(entry, part.number()) : Map.of();
+               return new Branch(part.key(), written.get("if"), action instanceof RandomAction random ? String.valueOf(random.branches().get(part.number() - 1).weight()) : null);
+            }).toList()));
+         }
+         return one;
       }
 
       private void one(Action action, String line, Map<String, String> fields) {
+         this.one(action, line, fields, false, Map.of());
+      }
+
+      private void one(Action action, String line, Map<String, String> fields, boolean others, Map<String, String> values) {
          String type = ActionNames.typeOf(action);
          if (action instanceof VisibleAction visible) {
-            this.steps.add(new Step(type, visible, visible.shownMillis(), fields));
+            this.steps.add(new Step(type, visible, visible.shownMillis(), fields, others, values));
          } else {
-            this.leftOut.add(new LeftOut(type, line == null ? "" : line));
+            LeftOut left = new LeftOut(type, line == null ? "" : line);
+            if (values.isEmpty() || !this.leftOut.contains(left)) { // every turn of a repeat leaves it out again
+               this.leftOut.add(left);
+            }
          }
       }
 

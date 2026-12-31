@@ -2,9 +2,13 @@ package com.bachcter.velocityconduit.triggers;
 
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.bachcter.velocityconduit.actions.ActionCheck;
 import com.bachcter.velocityconduit.actions.ActionSequence;
+import com.bachcter.velocityconduit.actions.ChooseAction;
 import com.bachcter.velocityconduit.actions.ConnectAction;
 import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.actions.FlowAction;
+import com.bachcter.velocityconduit.actions.ForEachAction;
 import com.bachcter.velocityconduit.actions.ServerChoice;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -25,7 +29,7 @@ import java.util.function.LongSupplier;
  *
  * <p>Velocity asks where a player goes when their server closes the connection, and it does so for a kick as well. A kick
  * is left to Velocity: only when the server does not answer any more have its {@code server_stopped} triggers a say. The
- * first {@code connect} action of a trigger that may run names the servers; those that do not answer are left out, and when
+ * first {@code connect} action of a trigger that may run names the servers (M43d: one whose conditions hold); those that do not answer are left out, and when
  * the chosen one refuses the player the next one is taken. When none is left Velocity does what it would have done anyway.
  * The trigger's actions run once the player has arrived somewhere, so what they send is seen there.
  *
@@ -144,11 +148,7 @@ final class StoppedServers {
    CompletableFuture<Optional<RegisteredServer>> fall(Player player, String from, List<Trigger> triggers, ConditionContext conditions, ExecutionContext context) {
       ConnectAction connect = null;
       for (Trigger trigger : triggers) {
-         for (ActionSequence.Step step : trigger.actions().steps()) {
-            if (connect == null && step.action() instanceof ConnectAction found) {
-               connect = found;
-            }
-         }
+         connect = connect == null ? connect(trigger.actions(), context) : connect;
       }
 
       Fall fall = new Fall(from, triggers, conditions, connect, context);
@@ -158,6 +158,44 @@ final class StoppedServers {
          return CompletableFuture.completedFuture(Optional.empty());
       }
       return this.choose(fall);
+   }
+
+   /** M43d: the first {@code connect} that would run for this player as things are now, also inside other actions; or null. */
+   private static ConnectAction connect(ActionSequence list, ExecutionContext context) {
+      for (ActionSequence.Step step : list.steps()) {
+         if (step.to() != null || !holds(step.check(), context)) {
+            continue; // for others, or left out
+         }
+
+         if (step.action() instanceof ConnectAction found) {
+            return found;
+         }
+
+         if (step.action() instanceof FlowAction flow && !(flow instanceof ForEachAction)) {
+            for (FlowAction.Part part : flow.parts()) {
+               if (holds(part.check(), context)) {
+                  ConnectAction found = connect(part.list(), context);
+                  if (found != null) {
+                     return found;
+                  }
+
+                  if (flow instanceof ChooseAction) {
+                     break; // this is the branch that runs
+                  }
+               }
+            }
+         }
+      }
+
+      return null;
+   }
+
+   private static boolean holds(ActionCheck check, ExecutionContext context) {
+      try {
+         return check == null || check.holds(context);
+      } catch (Exception e) {
+         return false; // the run itself says what is wrong with it
+      }
    }
 
    private CompletableFuture<Optional<RegisteredServer>> choose(Fall fall) {

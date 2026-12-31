@@ -219,7 +219,7 @@ public final class PlaceholderRegistry {
     * be in them. A console command refuses one that holds whitespace.
     */
    public static final java.util.Set<String> CLIENT_SUPPLIED = java.util.Set.of(
-      "var", "player_locale", "proxy_client_brand", "proxy_virtual_host", "proxy_mods");
+      "var", "global", "player_locale", "proxy_client_brand", "proxy_virtual_host", "proxy_mods");
 
    public static boolean clientSupplied(String name) {
       return name != null && CLIENT_SUPPLIED.contains(name);
@@ -301,6 +301,12 @@ public final class PlaceholderRegistry {
                String value = com.bachcter.velocityconduit.state.PlayerVars.get(player.getUniqueId(), name);
                return value == null ? "" : value;
             }).withExample("message: \"You have been here %var:visits% times\"").called("One of their variables", "3"));
+         // M43d: a variable of the whole network
+         this.add(Entry.parameterised("global", Scope.PROXY, "a variable of the network, set by set_global, written %global:record%",
+            (player, name) -> {
+               String value = com.bachcter.velocityconduit.state.Globals.all().get(name);
+               return value == null ? "" : value;
+            }).withExample("message: \"The record is %global:record%\"").called("One of the network's variables", "42"));
          // M17F: the proxy's clock, a random number and the client's language.
          this.add(new Entry("time", Scope.PROXY, "the proxy's time of day, 21:05",
             player -> Clocks.format("time")).withExample("message: \"It is %time% on the server\"").called("The time", "21:05"));

@@ -10,7 +10,7 @@ Thẻ **Cấu hình** trong Weditor cho phép bạn chỉnh sửa một số thi
 | Theo ngôn ngữ client của người chơi | `language.follow-client` | bật hoặc tắt | bật |
 | Dọn trạng thái người chơi | `state.prune-after` | `off`, hoặc một khoảng thời gian tối thiểu `1d` | `off` |
 | Độ sâu chuỗi tối đa | `chain.max-depth` | 1–1000 | 100 |
-| Số lần chạy tối đa mỗi chuỗi | `chain.max-runs` | 1–100000 | 100 |
+| Số lần chạy tối đa mỗi chuỗi | `chain.max-runs` | 0–100000 (0 = không giới hạn) | 100 |
 | Số lần thử lại của chuỗi | `chain.retries` | 0–100 | 3 |
 | Độ trễ thử lại | `chain.retry-delay` | 100ms–1h | 1s |
 | Số bản sao lưu mỗi file | `editor.backups.max-per-file` | 1–100 (không cho phép 0) | 20 |

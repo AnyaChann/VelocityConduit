@@ -698,57 +698,6 @@ function drawBackWire() {
   paintWire(sheet, { hair: wireWay([[box.left - sheet.x, hairOn(y)], [box.right - sheet.x, hairOn(y)]]), plain: way && !lit ? wireWay(way) : "", lit: lit ? [way] : [] });
 }
 
-// The line goes on from the tabs through the parts of a definition, from ring to ring. Where a list of actions is open it bends
-// in at 45° and runs through their numbers, which are rings on it too, to the one with the plus, and back. It is lit as far as
-// something is set. Measured from the page, so it follows folding, long titles and an action being edited; one drawing however
-// long the list.
-function drawStageWire(rail, moving) {
-  var sheet = rail.wire;
-  if (!sheet) { sheet = rail.wire = lineSheet(rail, "wire-stages"); watchWire(rail, function () { drawStageWire(rail); }); }
-  if (!rail.offsetHeight) return;
-  placeWire(sheet);
-  var x = wireLane(sheet, rail), away = wireLen(13), round = wireRing(24);
-  function middle(node) { var own = wireBox(node); return wireOn((own.top + own.bottom) / 2 - sheet.y); }
-  function shown(nodes) { return Array.prototype.filter.call(nodes, function (node) { return node.offsetHeight; }); }
-  var way = [], lit = 0, rings = [], lastSet = -1, long = 0;
-  function ring(kind, x, y, size, right) { rings.push({ x: x, y: y, size: size, right: right, class: kind, at: long + y - way[way.length - 1][1] }); }
-  function go(x, y) {
-    var end = way[way.length - 1];
-    if (end && end[0] === x && end[1] === y) return;
-    if (end) long += wireLong([end, [x, y]]);
-    way.push([x, y]);
-  }
-
-  var into = wireInto(sheet, x);
-  into.forEach(function (one) { go(one[0], one[1]); });
-  if (into.length) ring("is-end", x, into[1][1], nodeStop(x, 0).size);
-  var stages = shown(rail.children).filter(function (node) { return node.classList.contains("stage"); });
-  stages.forEach(function (stage, at) { if (stage.classList.contains("is-set") || stage.classList.contains("is-warn")) lastSet = at; });
-  stages.forEach(function (stage, at) {
-    var y = middle(stage.querySelector(".stage-kicker")), set = stage.classList.contains("is-set"), wrong = stage.classList.contains("is-warn");
-    go(x, y);
-    ring(wrong ? "is-warn" : set ? "is-end" : "is-plain", x, y, wireRing(set || wrong ? 12 : 10));
-    if (at === lastSet) lit = way.length;
-    var list = shown(stage.querySelectorAll("#action-editor .blocks, #nested-steps .blocks")).filter(function (one) { return one.children.length; })[0];
-    var numbers = list ? Array.prototype.map.call(list.children, function (row) { return row.querySelector(".card-head > .step"); }).filter(Boolean).map(wireBox) : [];
-    var add = shown(stage.querySelectorAll(":is(#action-editor, #nested-steps) .add-fold :is(.add-fold-summary > .btn-icon, .add-form > .form-title)"))[0]; // where the next one goes
-    if (add) { add = wireBox(add); add.right = add.left + round; }
-    var stops = numbers.concat(add || []);
-    if (!stops.length) return;
-    var inner = stops[0].left - sheet.x + round / 2, bend = inner - x;
-    var places = stops.map(function (one) { return wireOn((one.top + one.bottom) / 2 - sheet.y); }), last = places[places.length - 1], down = Math.max(y, places[0] - away - bend);
-    go(x, down); go(inner, down + bend);
-    numbers.forEach(function (one, place) { ring(at <= lastSet ? "is-end" : "is-plain", inner, places[place], round, one.right - sheet.x); });
-    if (numbers.length) { go(inner, places[numbers.length - 1]); if (at === lastSet) lit = way.length; }
-    if (add) ring(at < lastSet ? "is-end" : "is-plain", inner, last, round); // the current goes through it when something comes after
-    go(inner, last);
-    if (at < stages.length - 1) { go(inner, last + away); go(x, last + away + bend); }
-  });
-  sheet.way = way; sheet.last = lit ? way[lit - 1][1] : -Infinity;
-  shadeDoes();
-  lightDoes(sheet, way, lit, rings, moving);
-}
-
 // The YAML of it: the line is the left side of its frame, down to a ring at the end. It stands where that of the parts does
 function drawYamlWire(host, moving) {
   var frame = host.querySelector(":scope > :is(.yaml-view, .yaml-editor)"), sheet = host.wire;
@@ -885,7 +834,22 @@ function drawRunWire(host) {
   if (!sheet) { sheet = host.wire = lineSheet(host, "wire-run"); watchWire(host, function () { drawRunWire(host); }); }
   placeWire(sheet);
   var round = wireRing(24), ways = [], stops = [];
-  (function follow(list, from) { // from: the ring that this list hangs on
+  // the lists inside an action: each hangs from the ring of the action, and its own actions from its mark
+  function branches(item, from) {
+    var list = item.querySelector(":scope > .dryrun-called > .dryrun-branches");
+    if (list) Array.prototype.forEach.call(list.children, function (one) {
+      var node = one.querySelector(":scope > .dryrun-branch > .dryrun-mark"), box = wireBox(node), half = wireWhole((node.classList.contains("is-plain") ? 5 : 10) * wirePx.scale), bend = wireWhole(8 * wirePx.scale);
+      var x = wireOn((box.left + box.right) / 2 - sheet.x), y = wireOn((box.top + box.bottom) / 2 - sheet.y);
+      ways.push(wireWay([[from.x, from.y], [from.x, y - bend], [from.x + bend, y], [x - half, y]]));
+      var steps = one.querySelector(":scope > .dryrun-called > .dryrun-steps"), mark = { x: x, y: y + half };
+      if (steps) Array.prototype.forEach.call(steps.children, function (step) {
+        var inner = step.querySelector(":scope > .dryrun-called > .dryrun-steps");
+        branches(step, mark);
+        if (inner) follow(inner, mark);
+      });
+    });
+  }
+  function follow(list, from) { // from: the ring that this list hangs on
     var x = null, way = [];
     Array.prototype.forEach.call(list.children, function (item) {
       var number = item.querySelector(":scope > .dryrun-step > .step"), inner = item.querySelector(":scope > .dryrun-called > .dryrun-steps");
@@ -898,9 +862,11 @@ function drawRunWire(host) {
       }
       way.push([x, y]); stops.push({ x: x, y: y, size: round, right: box.right - sheet.x, class: "is-plain" });
       if (inner) follow(inner, { x: x, y: y });
+      branches(item, { x: x, y: y });
     });
     if (way.length > 1) ways.push(wireWay(way));
-  })(top, null);
+  }
+  follow(top, null);
   paintWire(sheet, { plain: ways.join("") }, stops);
 }
 

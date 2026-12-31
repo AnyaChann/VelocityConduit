@@ -64,7 +64,13 @@ final class AnimationParser {
       Way comes = this.one("in", Way.values(), Way.TYPEWRITER);
       Look does = this.one("while", Look.values(), Look.NONE);
       Way goes = this.one("out", Way.values(), Way.FADE);
-      Audience to = this.one("to", Audience.values(), proxyWide ? Audience.EVERYONE : Audience.PLAYER);
+      Recipients meant = this.fields.get("to") == null ? proxyWide ? Recipients.EVERYONE : Recipients.SELF : Recipients.read(this.fields.get("to"), "to", parameters, proxyWide, this.at, this.problems);
+      Audience to = meant == null ? Audience.PLAYER : switch (meant.who()) {
+         case PLAYER -> Audience.PLAYER;
+         case EVERYONE -> Audience.EVERYONE;
+         case SERVER -> meant.what().isEmpty() ? Audience.SERVER : Audience.CHOSEN;
+         default -> Audience.CHOSEN;
+      };
       Busy busy = this.one("if-busy", Busy.values(), Busy.REPLACE);
       long cycle = this.time("cycle", 0L, false);
       long stay = this.time("stay", 3_000L, true);
@@ -79,9 +85,6 @@ final class AnimationParser {
          ActionParser.enumValue(this.fields, "overlay", BossBar.Overlay.values(), BossBar.Overlay.PROGRESS, this.at, this.problems), this.progress(), this.time("after", 0L, true));
       Boolean waits = this.yes("wait");
       String permission = ActionParser.optionalText(this.fields, "view_permission", this.at, this.problems);
-      if (proxyWide && to != Audience.EVERYONE) {
-         this.problems.error(this.at.where(), Text.of("diag.animation.nobodyInParticular", "to", LineSettings.id(to)), this.at.diagnostic(Diagnostic.Codes.FIELD_INVALID_VALUE, "to"));
-      }
       for (String key : new String[]{"text", "end", "frames"}) {
          String shown = key.equals("text") ? text : key.equals("frames") ? drawn : end;
          if (shown != null && !shown.isEmpty()) {
@@ -96,7 +99,7 @@ final class AnimationParser {
       }
 
       this.warn(line, text != null, drawn != null);
-      return new AnimationAction(line, to, permission, busy, !Boolean.FALSE.equals(waits), this.at.where(), parameters);
+      return new AnimationAction(line, to, to == Audience.CHOSEN ? meant : null, permission, busy, !Boolean.FALSE.equals(waits), this.at.where(), parameters);
    }
 
    /** What is written but changes nothing, which mostly means that something else was meant. */

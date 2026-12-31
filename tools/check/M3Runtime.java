@@ -451,8 +451,14 @@ public class M3Runtime {
       JsonStateStore store = newStore(file);
       TriggerManager manager = newManager(store);
       apply(manager, triggers(trigger("welcome", "first_join", "welcome", "once: true"), trigger("daily", "join", "daily", "cooldown: 1d")));
+      // M43c: a command counts as well, and so does a way to type it
+      Path file2 = dir.resolve("counted.yaml");
+      java.nio.file.Files.writeString(file2, "commands:\n  kit:\n    command: /kit\n    once: true\n    actions: [{type: message, message: a}]\n    usages: [{arguments: \"[n:number]\", max_times: 2, actions: [{type: message, message: b}]}]\n"
+         + "    subcommands: {gold: {once: true, type: message_self, message: c}}\n");
+      List<com.bachcter.velocityconduit.types.BaseCommand> counted = com.bachcter.velocityconduit.CommandsManager.parseCommands(
+         List.of(new ConfigManager.Source("counted.yaml", YamlDocument.create(file2.toFile()).getSection("commands"))), new Problems()).commands();
       CommandDispatcher<CommandSource> dispatcher = new CommandDispatcher<>();
-      dispatcher.register(LiteralArgumentBuilder.<CommandSource>literal("velocityconduit").then(new StateCommand(newLookupProxy(), store, () -> manager.current().all()).build()));
+      dispatcher.register(LiteralArgumentBuilder.<CommandSource>literal("velocityconduit").then(new StateCommand(newLookupProxy(), store, () -> manager.current().all(), () -> counted).build()));
       CommandSource console = newSource();
 
       M1Runtime.online.clear();
@@ -464,8 +470,14 @@ public class M3Runtime {
       // an online player, named from the console
       String reply = run(dispatcher, console, "state reset Steve welcome");
       check(reply.contains("Reset trigger 'welcome' for Steve.") && store.runCount(id(1), "welcome") == 0 && store.runCount(id(1), "daily") == 1, "state reset: one trigger of an online player (" + reply + ")");
+      for (String key : List.of("command:kit", "command:kit <n>", "command:kit gold")) store.tryClaim(id(1), key, 0L, 5);
+      reply = run(dispatcher, console, "state reset Steve /KIT");
+      check(reply.contains("Reset the command /KIT for Steve.") && store.runCount(id(1), "command:kit") == 0 && store.runCount(id(1), "command:kit <n>") == 0 && store.runCount(id(1), "command:kit gold") == 1, "state reset: one command with the ways to type it (" + reply + ")");
+      reply = run(dispatcher, console, "state reset Steve /kit gold");
+      check(reply.contains("Reset the command /kit gold") && store.runCount(id(1), "command:kit gold") == 0 && store.runCount(id(1), "daily") == 1, "state reset: a subcommand (" + reply + ")");
+      check(suggestions(dispatcher, console, "state reset Steve /").equals(List.of("/kit", "/kit gold")), "state reset: the commands that count are offered " + suggestions(dispatcher, console, "state reset Steve /"));
       reply = run(dispatcher, console, "state reset steve");
-      check(reply.contains("Reset any trigger for Steve.") && store.runCount(id(1), "daily") == 0, "state reset: all triggers, name typed in lower case (" + reply + ")");
+      check(reply.contains("Reset any trigger or command for Steve.") && store.runCount(id(1), "daily") == 0, "state reset: all triggers, name typed in lower case (" + reply + ")");
 
       // the player leaves: this is the case that did not work when only UUIDs were stored
       manager.disconnected(steve);
@@ -509,12 +521,12 @@ public class M3Runtime {
       reply = run(dispatcher, console, "state");
       check(reply.contains("Usage:") && reply.contains("state reset") && reply.contains("state forget"), "usage: bare 'state' lists both sub commands (" + reply + ")");
       reply = run(dispatcher, console, "state reset");
-      check(reply.contains("Usage:") && reply.contains("state reset <player|uuid> [trigger]") && !reply.contains("state forget"), "usage: 'state reset' without a player (" + reply + ")");
+      check(reply.contains("Usage:") && reply.contains("state reset <player|uuid> [trigger|/command]") && !reply.contains("state forget"), "usage: 'state reset' without a player (" + reply + ")");
       reply = run(dispatcher, console, "state forget");
       check(reply.contains("Usage:") && reply.contains("state forget <player|uuid>") && !reply.contains("state reset"), "usage: 'state forget' without a player (" + reply + ")");
       // extra arguments print the usage too, and change nothing
       reply = run(dispatcher, console, "state reset Steve welcome abc");
-      check(reply.contains("Too many arguments.") && reply.contains("state reset <player|uuid> [trigger]") && !reply.contains("state forget") && !reply.contains("Reset ") && !reply.contains("Nothing to reset"), "extra arguments: 'state reset <player> <trigger> abc' (" + reply + ")");
+      check(reply.contains("Too many arguments.") && reply.contains("state reset <player|uuid> [trigger|/command]") && !reply.contains("state forget") && !reply.contains("Reset ") && !reply.contains("Nothing to reset"), "extra arguments: 'state reset <player> <trigger> abc' (" + reply + ")");
       reply = run(dispatcher, console, "state forget Steve abc");
       check(reply.contains("Too many arguments.") && reply.contains("state forget <player|uuid>") && !reply.contains("state reset") && !reply.contains("Forgot") && !reply.contains("not in the trigger state"), "extra arguments: 'state forget <player> abc' (" + reply + ")");
       reply = run(dispatcher, console, "state reset Nobody welcome");
@@ -528,7 +540,7 @@ public class M3Runtime {
       List<String> players = suggestions(dispatcher, console, "state reset ");
       check(players.equals(List.of("Alex")), "tab completion: online player names " + players);
       List<String> names = suggestions(dispatcher, console, "state reset Alex ");
-      check(names.contains("welcome") && names.contains("daily") && names.size() == 2, "tab completion: trigger names " + names);
+      check(names.equals(List.of("/kit", "/kit gold", "daily", "welcome")), "tab completion: the triggers, and the commands that count " + names);
       check(suggestions(dispatcher, console, "state ").containsAll(List.of("reset", "forget")), "tab completion: the sub commands");
 
       // names survive a restart and follow a rename

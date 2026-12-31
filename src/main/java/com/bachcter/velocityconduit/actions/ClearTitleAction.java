@@ -21,7 +21,7 @@ public final class ClearTitleAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      Player player = context.player();
+      Player player = context.receiver();
       if (player == null) {
          return;
       }

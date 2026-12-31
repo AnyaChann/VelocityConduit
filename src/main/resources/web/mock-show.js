@@ -14,7 +14,7 @@ var vm = require("vm");
 var page = vm.createContext({ mcColourOf: function () { return ""; } });
 vm.runInContext(fs.readFileSync(path.join(__dirname, "js", "animation.js"), "utf8"), page);
 
-var VISIBLE = ["title", "message", "broadcast", "actionbar", "bossbar", "sound", "clear_title", "animation"];
+var VISIBLE = ["title", "message", "broadcast", "actionbar", "bossbar", "sound", "clear_title", "clear_chat", "clear_bossbar", "stop_sound", "animation"];
 var UNITS = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };
 var MAX_WAIT = 5000, MAX_SHOWN = 10000; // ShowPlan.java
 
@@ -62,31 +62,43 @@ module.exports = function (mock) {
     return { values: out, examples: open };
   }
 
-  function answer(kind, name, entry, part, player, fromDraft) {
-    var steps = [], left = [], texts = "";
+  function answer(kind, name, entry, part, player, fromDraft, taken) {
+    var steps = [], left = [], choices = [], texts = "";
     var children = entry.children || [], child = children.filter(function (one) { return one.name === part; })[0];
     var played = child ? Object.assign({ type: child.type }, child.fields) : entry;
     var form = Object.assign({}, played, played.form || {});
     var actions = played.actions || (kind === "commands" && form.message !== undefined
       ? [{ type: played.type === "broadcast" ? "broadcast" : "message", fields: { message: form.message } }] : []);
-    var groups = page.animGroups(actions, kind === "triggers" && mock.proxyWide(entry));
     if (played.type === "server") left.push({ type: "connect", line: form.server || "" });
     (played.steps || []).forEach(function (step) { left.push({ type: (step.fields["executes-on"] || "console") === "console" ? "console_command" : "player_command", line: step.fields.command || "" }); });
-    actions.forEach(function (action, at) {
+    (function list(actions, before, known) { var groups = page.animGroups(actions, kind === "triggers" && mock.proxyWide(entry)); actions.forEach(function (action, at) {
+      var place = before + (at + 1), branches = (action.branches || []).map(function (one) { return Object.assign({ key: "branches" }, one["if"] ? { conditions: one["if"] } : { weight: String(one.weight) }); });
       var fields = action.fields || {}, moves = action.type === "animation", takes;
       if (action.type === "delay") {
         takes = millis(fields.delay);
         steps.push({ type: "delay", everyone: false, wait: Math.min(takes, MAX_WAIT), shown: 0, joins: false, really: takes > MAX_WAIT ? takes : null, fields: {} });
-      } else if (VISIBLE.indexOf(action.type) >= 0) {
+      } else if (branches.length) { // the first branch of a choice, the likeliest of a draw, or the one that is asked for
+        if ((action.lists || {})["else"]) branches.push({ key: "else" });
+        takes = taken[place] !== undefined && branches[taken[place]] ? taken[place] : branches.reduce(function (most, one, k) { return Number(one.weight || 0) > Number(branches[most].weight || 0) ? k : most; }, 0);
+        if (branches.length > 1 && !choices.some(function (one) { return one.at === place; })) { choices.push({ at: place, type: action.type, taken: takes, branches: branches }); left.push({ type: action.type, line: "", branches: branches.length - 1 }); }
+        if (branches[takes].key === "else") list(action.lists["else"], place + ".else.", known); else list(action.branches[takes].actions, place + ".branches." + (takes + 1) + ".actions.", known);
+      } else if (action.type === "repeat") {
+        for (takes = 1; takes <= Math.min(10, Number(fields.times) || 3); takes++) {
+          if (takes > 1 && fields.every) steps.push({ type: "delay", everyone: false, wait: Math.min(millis(fields.every), MAX_WAIT), shown: 0, joins: false, really: null, fields: {} });
+          list(action.lists.actions || [], place + ".actions.", { turn: String(takes), turns_left: fields.times ? String(fields.times - takes) : "" });
+        }
+      } else if (action.type === "for_each") list(action.lists.actions || [], place + ".actions.", known);
+      else if (VISIBLE.indexOf(action.type) >= 0) {
         texts += JSON.stringify(fields);
         takes = shown(action.type, fields);
         steps.push({ type: action.type, everyone: action.type === "broadcast" || (moves && (page.animWord(fields.to) || (mock.proxyWide(entry) ? "everyone" : "player")) !== "player"),
           wait: 0, shown: Math.min(takes, MAX_SHOWN), joins: moves && groups[at + 1] === groups[at], really: takes > MAX_SHOWN ? takes : null, fields: fields });
+        if (known) steps[steps.length - 1].values = known;
       } else left.push({ type: action.type, line: mock.line(action) });
-    });
+    }); })(actions, "", null);
     (played.then || []).forEach(function (target) { left.push({ type: "run_trigger", line: target }); });
     while (steps.length && steps[steps.length - 1].type === "delay") steps.pop();
-    return Object.assign({ player: player, fromDraft: fromDraft, part: part, parts: children.map(function (one) { return one.name; }), steps: steps, leftOut: left }, values(kind, entry, form, texts));
+    return Object.assign({ player: player, fromDraft: fromDraft, part: part, parts: children.map(function (one) { return one.name; }), steps: steps, leftOut: left, choices: choices }, values(kind, entry, form, texts));
   }
 
   return {
@@ -113,10 +125,10 @@ module.exports = function (mock) {
     },
     stop: function (res, body) { calls.push("stop " + (viewer(body) || "")); return mock.send(res, 200, { stopped: true }); },
     show: function (res, kind, name, entry, body, fromDraft) {
-      if (body.simulate) return mock.send(res, 200, answer(kind, name, entry, body.part || "", null, fromDraft)); // the page plays it by itself
+      if (body.simulate) return mock.send(res, 200, answer(kind, name, entry, body.part || "", null, fromDraft, body.choices || {})); // the page plays it by itself
       var player = viewer(body);
       if (!player) return nobody(res);
-      var got = answer(kind, name, entry, body.part || "", player, fromDraft);
+      var got = answer(kind, name, entry, body.part || "", player, fromDraft, body.choices || {});
       if (got.steps.length) {
         if (Date.now() - last < 1000) return soon(res);
         last = Date.now();

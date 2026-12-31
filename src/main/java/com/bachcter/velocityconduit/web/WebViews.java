@@ -175,11 +175,15 @@ public final class WebViews {
          item.put("kind", spec.kind().name());
          if (spec.formatted()) item.put("formatted", true);
          spec.offer().describe(item);
+         if (spec.common()) item.put("common", true);
          item.put("value", spec.value());
+         if (spec.kind() == com.bachcter.velocityconduit.editor.schema.FieldKind.CONDITION_TREE) item.put("tree", form.conditions());
          fields.add(item);
       }
 
       out.put("fields", fields);
+      out.put("conditionSchema", form.conditionSchema());
+      out.put("actionSlots", slots(form.actionSlots()));
       out.put("extraFields", fields(form.extraFields()));
       out.put("inactiveFields", fields(form.inactiveFields()));
       List<Map<String, Object>> parameters = new ArrayList<>();
@@ -225,8 +229,15 @@ public final class WebViews {
       out.put("canEdit", list.canEditHere());
       out.put("maxActions", com.bachcter.velocityconduit.actions.ActionParser.MAX_ACTIONS);
       out.put("types", list.types());
+      // M43d: a list below a 'for_each' has a player, also in a trigger that runs for nobody
+      List<String> all = new ArrayList<>(list.types());
+      if (!list.typesInside().isEmpty()) {
+         out.put("typesInside", list.typesInside());
+         list.typesInside().stream().filter(type -> !all.contains(type)).forEach(all::add);
+      }
+
       Map<String, Object> schemas = new LinkedHashMap<>();
-      for (String type : list.types()) {
+      for (String type : all) {
          List<Map<String, Object>> specs = new ArrayList<>();
          for (FieldSpec spec : ActionSchema.fieldsOf(registry, type)) {
             Map<String, Object> field = new LinkedHashMap<>();
@@ -235,6 +246,7 @@ public final class WebViews {
             field.put("help", spec.help());
             field.put("kind", spec.kind().name());
             if (spec.formatted()) field.put("formatted", true);
+            if (ActionSchema.isCommon(registry, type, spec.key())) field.put("common", true);
             spec.offer().describe(field);
             specs.add(field);
          }
@@ -243,7 +255,7 @@ public final class WebViews {
       }
 
       out.put("schemas", schemas);
-      out.put("typeInfo", typeInfo(list.types(), registry));
+      out.put("typeInfo", typeInfo(all, registry));
       out.put("items", actionRows(list));
       return out;
    }
@@ -292,19 +304,57 @@ public final class WebViews {
       return out;
    }
 
+   /** M43c: the subcommands of a command and the other ways to type it, each with its actions. */
+   public static Map<String, Object> partList(EditorBrowser.PartList list) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("line", list.line());
+      out.put("acts", list.acts());
+      out.put("canEdit", list.canEditHere());
+      out.put("malformed", list.malformed());
+      out.put("argumentTypes", com.bachcter.velocityconduit.types.CommandParameter.TYPES);
+      out.put("ways", list.ways());
+      out.put("own", list.own() == null ? null : partRow(list.own()));
+      List<Map<String, Object>> parts = new ArrayList<>();
+      list.parts().forEach(row -> parts.add(partRow(row)));
+      out.put("parts", parts);
+      return out;
+   }
+
+   private static Map<String, Object> partRow(EditorBrowser.PartRow row) {
+      Map<String, Object> item = new LinkedHashMap<>();
+      item.put("part", row.part());
+      item.put("name", row.name());
+      item.put("line", row.line());
+      item.put("arguments", row.parameters().stream().map(one -> Map.of("name", one.name(), "type", one.type(), "optional", one.optional())).toList());
+      item.put("written", row.arguments());
+      item.put("type", row.type());
+      item.put("permission", row.permission());
+      item.put("aliases", row.aliases());
+      item.put("enabled", row.enabled());
+      item.put("acts", row.acts());
+      item.put("list", row.list());
+      item.put("conditions", row.conditions());
+      item.put("items", actionRows(row.actions()));
+      Map<String, Object> handlers = new LinkedHashMap<>();
+      row.handlers().forEach((key, actions) -> handlers.put(key, actionRows(actions)));
+      item.put("handlers", handlers);
+      item.put("foreign", row.foreignFields());
+      return item;
+   }
+
    /** M13F F4.3: the children of a command; {@code inactive} keys are preserved but ignored by the parser. */
    public static Map<String, Object> subcommandList(EditorBrowser.SubcommandList list, CommandTypeRegistry commandTypes) {
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("canEdit", list.canEditHere());
       out.put("malformed", list.malformed());
       out.put("types", list.types());
-      // Per-type form fields from the shared CommandSchema. A child never gets aliases (the parser ignores them) and
-      // its structured fields (actions, to-run) are preserved, not edited here.
+      // Per-type form fields from the shared CommandSchema. Its structured fields
+      // (actions, to-run) are edited by the editors of their own.
       Map<String, Object> schemas = new LinkedHashMap<>();
       for (String type : list.types()) {
          List<Map<String, Object>> specs = new ArrayList<>();
          for (FieldSpec spec : com.bachcter.velocityconduit.editor.schema.CommandSchema.form(commandTypes, type).fields()) {
-            if (spec.key().equals(com.bachcter.velocityconduit.editor.schema.CommandSchema.TYPE) || spec.key().equals("aliases")) {
+            if (spec.key().equals(com.bachcter.velocityconduit.editor.schema.CommandSchema.TYPE)) {
                continue;
             }
 
@@ -762,6 +812,27 @@ public final class WebViews {
       out.put("line", row.line());
       out.put("fields", row.fields());
       out.put("foreignFields", row.foreignFields());
+      if (!row.conditions().isEmpty()) {
+         out.put("conditions", row.conditions());
+      }
+
+      if (!row.parts().isEmpty()) {
+         List<Map<String, Object>> parts = new ArrayList<>();
+         for (EditorBrowser.RowPart part : row.parts()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("key", part.key());
+            one.put("path", part.path());
+            if (part.number() > 0) one.put("number", part.number());
+            if (part.conditions() != null) one.put("conditions", part.conditions());
+            if (!part.weight().isEmpty()) one.put("weight", part.weight());
+            one.put("there", part.there());
+            one.put("items", actionRows(part.rows()));
+            parts.add(one);
+         }
+
+         out.put("parts", parts);
+      }
+
       // The classification comes from the action type's registered preview, carried on the row.
       out.put("effect", row.effect());
       out.put("result", row.renderable() ? "STATIC" : "NOT_SIMULATED");

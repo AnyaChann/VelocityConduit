@@ -1,5 +1,7 @@
 package com.bachcter.velocityconduit.editor;
 
+import com.bachcter.velocityconduit.actions.OneAtATime;
+import com.bachcter.velocityconduit.editor.schema.FieldOffer;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
@@ -55,12 +57,36 @@ public final class TriggerSchema {
       ONCE,
       MAX_TIMES,
       COOLDOWN,
+      WHILE_RUNNING(OneAtATime.FIELD),
       CONDITIONS,
       PROXY_CONDITIONS,
       THEN,
       ON_FAILURE,
       ON_ERROR,
-      ACTIONS
+      ACTIONS;
+
+      /** As it stands in the file. */
+      public final String key;
+
+      Field() {
+         this.key = this.name().toLowerCase(Locale.ROOT);
+      }
+
+      Field(String key) {
+         this.key = key;
+      }
+
+      /** The field with this key, {@code -} and {@code _} alike, or null. */
+      public static Field of(String key) {
+         String plain = key == null ? "" : key.trim().toLowerCase(Locale.ROOT).replace('-', '_');
+         for (Field field : values()) {
+            if (field.key.replace('-', '_').equals(plain)) {
+               return field;
+            }
+         }
+
+         return null;
+      }
    }
 
    /**
@@ -186,7 +212,7 @@ public final class TriggerSchema {
 
    /** The rule for one field under the given events and scope, from the field registry. */
    public Rule rule(Field field, Set<String> events, String scope) {
-      TriggerFieldRegistry.Field definition = this.fieldRegistry.find(field.name().toLowerCase(Locale.ROOT));
+      TriggerFieldRegistry.Field definition = this.fieldRegistry.find(field.key);
       if (definition == null) {
          throw new IllegalStateException("Trigger field is not registered: " + field);
       }
@@ -243,7 +269,7 @@ public final class TriggerSchema {
    }
 
    private static FieldView presentation(Field field, String when) {
-      String key = field.name().toLowerCase(Locale.ROOT);
+      String key = field.key;
       return switch (field) {
          case FROM -> view(key, "From servers", "list", "lobby, limbo", "The servers the player leaves. Empty: any server.",
             "Event details", false, false, when);
@@ -280,6 +306,9 @@ public final class TriggerSchema {
          case COOLDOWN -> view(key, "Cooldown", "text", "30m",
             "How long before it can run again for the same player, such as 30s, 10m or 2h. Empty: no wait.",
             "Per-player limits", true, false, when);
+         case WHILE_RUNNING -> view(key, "When it starts again", "select", null,
+            "What happens when it starts again before it is over. Each player counts on their own.",
+            "If it is still running", true, false, when, whileRunning());
          case EVERY -> view(key, "Run interval", "text", "10m",
             "How often it runs, from 1 second to 7 days, such as 30s, 10m or 1d.",
             "Timing", false, true, when);
@@ -303,6 +332,12 @@ public final class TriggerSchema {
       };
    }
 
+   private static List<Option> whileRunning() {
+      List<Option> options = new ArrayList<>(List.of(new Option("", "Default: both run")));
+      FieldOffer.WHILE_RUNNING.options().forEach((value, label) -> options.add(new Option(value, label)));
+      return options;
+   }
+
    /** One sentence saying what a setting is for, for hover text in the Chat editor. */
    public static String help(Field field) {
       return switch (field) {
@@ -324,13 +359,14 @@ public final class TriggerSchema {
    /** The group shown beside the action lists instead of with the settings, because it describes what follows them. */
    public static final String GROUP_AFTER_ACTIONS = "After it runs";
    private static final List<String> GROUP_ORDER = List.of(
-      "Event details", "Timing", "Per-player limits", "Only when", GROUP_AFTER_ACTIONS);
+      "Event details", "Timing", "Per-player limits", "If it is still running", "Only when", GROUP_AFTER_ACTIONS);
 
    /** One sentence for the browser saying what a settings group is for; {@code ""} for an unknown group. */
    public static String groupHelp(String group) {
       return switch (group) {
          case "Event details" -> "What the chosen event is about: the servers, the commands or the answers it is limited to.";
          case "Per-player limits" -> "Keep it from running too often for the same player.";
+         case "If it is still running" -> "What happens when it starts again before it is over.";
          case "Timing" -> "How often it runs, or at which times.";
          case "Only when" -> "Conditions that must be true for the actions to run. If they are not, nothing happens.";
          case "After it runs" -> "Other triggers to start once this trigger's actions have finished.";

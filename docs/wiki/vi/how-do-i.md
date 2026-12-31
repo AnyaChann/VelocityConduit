@@ -30,6 +30,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Chào người quay lại](preset:welcome-back) gõ dần một dòng trên thanh hành động mỗi lần họ vào. **Làm thêm:** đặt **Thời gian chờ** như `12h` cho những người ra vào liên tục.
 
+### Chào nhân viên, VIP và những người khác theo cách riêng
+
+[Chào theo cấp bậc](preset:rank-greeting) chọn một trong ba lời chào theo quyền. **Làm thêm:** thêm nhánh của bạn vào **Rẽ nhánh**, với bất kỳ [điều kiện](conditions) nào; xem [Một trong nhiều](actions#mot-trong-nhieu).
+
 ### Chờ người chơi đăng nhập xong
 
 [Chào sau khi đăng nhập](preset:after-login) dành cho server có plugin đăng nhập: tin nhắn đến sau khi đăng nhập, không phải ở màn hình đăng nhập. **Làm thêm:** trigger nào cũng có thể bắt đầu như vậy; xem [Tích hợp](integrations).
@@ -37,6 +41,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 ### Báo ai vừa vào, ai vừa rời
 
 [Tin nhắn vào và rời](preset:join-leave) báo cho mọi người. **Làm thêm:** thêm điều kiện [permission](conditions#permission) để chỉ báo khi đó là nhân viên hoặc VIP.
+
+### Đánh số mỗi người chơi mới
+
+[Đánh số người chơi mới](preset:player-count) báo cho mọi người "người chơi thứ 1204". **Làm thêm:** `%global:players_ever%` hiện con số đó trong mọi văn bản khác; xem [Giá trị chung cho cả mạng](actions#gia-tri-chung-cho-ca-mang).
 
 ### Thưởng cho người chơi quay lại
 
@@ -64,6 +72,10 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Đếm ngược sự kiện](preset:countdown) hiện cho mọi người một thanh vơi dần, rồi tên sự kiện bằng chữ lớn. **Làm thêm:** thêm một [lệnh console](action-types#console-command) ở cuối để mở sự kiện đó.
 
+### Đếm từng giây bằng số lớn
+
+[Đếm ngược bằng số lớn](preset:big-countdown) tạo `/count 10` cho nhân viên. **Làm thêm:** đặt bất kỳ hành động nào vào trong **Lặp lại**; xem [Lặp lại](actions#lap-lai).
+
 ### Báo trước khi khởi động lại
 
 [Báo trước khi khởi động lại](preset:restart) báo vào giờ đã định, đếm ngược trên một thanh, và báo khi đến lúc. **Làm thêm:** chọn **Ngày**, và **Múi giờ** nếu đồng hồ của máy chủ không theo giờ của bạn.
@@ -80,6 +92,16 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Nội quy có nhiều trang](preset:rules) là một menu ngắn, mỗi phần một trang. **Làm thêm:** mỗi trang là một **lệnh con**, nên bạn thêm bao nhiêu cũng được.
 
+## Tặng quà
+
+### Tặng vật phẩm trên một server
+
+[Quà trên một server](preset:server-gift) chạy một lệnh như `give` trong console của một server, mỗi người chơi một lần. Thư mục `plugins` của server đó cũng phải có VelocityConduit; xem [Lệnh trên một server](actions#lenh-tren-mot-server). **Làm thêm:** đặt **Thời gian chờ** là `1d` thay cho `once` thì thành quà hằng ngày.
+
+### Rút thưởng
+
+[Rút thưởng](preset:prize-draw) tạo `/draw`: quay một lúc rồi ra một trong ba kết quả, có cái hay ra hơn cái khác. **Làm thêm:** thêm một [lệnh trên server](action-types#server-command) vào một nhánh để trao quà, và đổi **trọng số** của nó.
+
 ## Nhân viên
 
 ### Trò chuyện giữa nhân viên
@@ -94,9 +116,21 @@ Tìm việc bạn muốn làm. Mỗi câu trả lời nêu [mẫu](editor#mau) l
 
 [Báo nhân viên khi có người bị đẩy ra](preset:kick-note) cho biết ai bị server đẩy ra và vì sao. [Báo hình phạt](preset:punishment) cần một plugin hình phạt được hỗ trợ; xem [Tích hợp](integrations). **Làm thêm:** giới hạn ở một server bằng điều kiện [server](conditions#server).
 
+### Cho người chơi gọi trợ giúp
+
+[Gọi nhân viên](preset:call-staff) tạo `/helpme`: nhân viên đọc lý do, nghe tiếng chuông, và `logs/helpme.log` giữ lại. **Làm thêm:** thêm vào [tin nhắn](action-types#message) một liên kết để nhân viên bấm là tới server đó.
+
 ### Cho người chơi nhắn nhau giữa các server
 
-[Tin nhắn riêng](preset:private-message) dùng được ở mọi server trong mạng. **Làm thêm:** đặt **Thời gian chờ** để hạn chế nhắn liên tục.
+[Tin nhắn riêng](preset:private-message) dùng được ở mọi server trong mạng, và `/r` trả lời tin gần nhất. **Làm thêm:** đặt **Thời gian chờ** để hạn chế nhắn liên tục.
+
+### Hỏi một người chơi đang ở đâu
+
+[Người chơi đang ở đâu](preset:find-player) tạo lệnh `/find`: nó cho biết người đó đang ở server nào, và nhân viên bấm vào để tới đó. **Làm thêm:** lệnh thuộc loại [list](command-types#list) cho xem tất cả những ai đang trực tuyến.
+
+### Ẩn một lệnh với người chơi
+
+[Ẩn một lệnh](preset:hide-command) giữ một lệnh như `/plugins` cho riêng nhân viên. Người khác không thấy nó trong gợi ý và không chạy được. **Làm thêm:** đặt **Tin nhắn** để nói lý do.
 
 ### Chạy lệnh console khi proxy khởi động
 

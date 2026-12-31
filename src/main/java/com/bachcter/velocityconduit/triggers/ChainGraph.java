@@ -1,6 +1,5 @@
 package com.bachcter.velocityconduit.triggers;
 
-import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.RunTriggerAction;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -169,21 +168,9 @@ final class ChainGraph {
       }
    }
 
-   /** Every run_trigger step of the trigger (a 'then' entry is one too), in order. */
+   /** Every run_trigger step of the trigger (a 'then' entry is one too), those inside other actions too, in order. */
    static List<RunTriggerAction> calls(Trigger trigger) {
-      List<RunTriggerAction> result = new ArrayList<>();
-      if (trigger.actions() != null) {
-         for (ActionSequence.Step step : trigger.actions().steps()) {
-            if (step.action() instanceof RunTriggerAction call) {
-               result.add(call);
-            } else if (step.action() instanceof com.bachcter.velocityconduit.actions.RunRandomAction random) {
-               // M17F.3: every target it may draw is a possible call
-               result.addAll(random.choices());
-            }
-         }
-      }
-
-      return result;
+      return trigger.actions() == null ? List.of() : trigger.actions().calls();
    }
 
    static String key(String name) {

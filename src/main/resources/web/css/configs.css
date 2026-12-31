@@ -70,6 +70,7 @@
 .config-input-row { display: flex; align-items: center; gap: 6px; }
 .config-input-row .field-input { flex: 1 1 auto; width: 100%; min-width: 0; }
 .config-input-row .config-undo { flex: none; padding-inline: 10px; font-size: 12px; }
+.config-none { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .config-field.invalid .field-input { border-color: var(--danger); }
 .config-field.invalid .field-input:focus { box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .28); }
 .config-field-error { margin: 0; color: var(--danger-text); font-size: 12px; line-height: 1.4; }
@@ -186,5 +187,11 @@ input.look-swatch:disabled { cursor: default; }
 }
 .config-readonly > summary { width: auto; gap: 10px; }
 .long-page .configs-dock { margin-top: calc(24px + var(--end-room)); }
+/* a very small screen: the words above, the two buttons share the line below */
+@media (max-width: 360px) {
+  .configs-bar { flex-wrap: wrap; gap: 6px 8px; }
+  .configs-bar .configs-actions { flex: 1 1 100%; flex-wrap: wrap; }
+  .configs-bar .configs-actions > button { flex: 1 1 auto; min-width: 0; padding-inline: 8px; }
+}
 .configs-bar-status.dirty::before { background: var(--accent); }
 .configs-bar-status.error::before { background: var(--danger); }

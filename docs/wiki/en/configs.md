@@ -10,7 +10,7 @@ The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`
 | Follow the player's client language | `language.follow-client` | on or off | on |
 | Player-state pruning | `state.prune-after` | `off`, or a duration of at least `1d` | `off` |
 | Maximum chain depth | `chain.max-depth` | 1–1000 | 100 |
-| Maximum runs per chain | `chain.max-runs` | 1–100000 | 100 |
+| Maximum runs per chain | `chain.max-runs` | 0–100000 (0 = no limit) | 100 |
 | Chain retries | `chain.retries` | 0–100 | 3 |
 | Retry delay | `chain.retry-delay` | 100ms–1h | 1s |
 | Backups per file | `editor.backups.max-per-file` | 1–100 (zero is not allowed) | 20 |

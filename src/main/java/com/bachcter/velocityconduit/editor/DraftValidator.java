@@ -95,8 +95,8 @@ public final class DraftValidator {
     */
    private static List<EditorFeedback> contextualFeedback(Context base, DraftTarget target, Problems current) {
       Problems baseline = new Problems();
-      CommandsManager.parseCommands(base.commandSources(), baseline, base.registries());
-      TriggerSet baselineTriggers = TriggerFactory.parse(base.triggerSources(), baseline, base.chain(), base.registries());
+      CommandsManager.ParsedCommands baselineCommands = CommandsManager.parseCommands(base.commandSources(), baseline, base.registries());
+      TriggerSet baselineTriggers = TriggerFactory.parse(base.triggerSources(), baseline, base.chain(), base.registries(), baselineCommands.calls());
       integrationWarnings(base, base.commandSources(), base.triggerSources(), baselineTriggers, baseline);
 
       Set<ProblemKey> existingWarnings = new HashSet<>();
@@ -165,7 +165,7 @@ public final class DraftValidator {
          : base.triggerSources();
 
       CommandsManager.ParsedCommands parsedCommands = CommandsManager.parseCommands(commands, problems, base.registries());
-      TriggerSet triggerSet = TriggerFactory.parse(triggers, problems, base.chain(), base.registries());
+      TriggerSet triggerSet = TriggerFactory.parse(triggers, problems, base.chain(), base.registries(), parsedCommands.calls());
       integrationWarnings(base, commands, triggers, triggerSet, problems);
       return new Parsed(problems, parsedCommands.commands(), parsedCommands.subcommands(), triggerSet);
    }
@@ -174,7 +174,7 @@ public final class DraftValidator {
    public static Parsed parseLoaded(Context base) {
       Problems problems = new Problems();
       CommandsManager.ParsedCommands commands = CommandsManager.parseCommands(base.commandSources(), problems, base.registries());
-      TriggerSet triggers = TriggerFactory.parse(base.triggerSources(), problems, base.chain(), base.registries());
+      TriggerSet triggers = TriggerFactory.parse(base.triggerSources(), problems, base.chain(), base.registries(), commands.calls());
       integrationWarnings(base, base.commandSources(), base.triggerSources(), triggers, problems);
       return new Parsed(problems, commands.commands(), commands.subcommands(), triggers);
    }
@@ -218,13 +218,13 @@ public final class DraftValidator {
          }
       }
 
-      CommandsManager.parseCommands(commands, problems, base.registries());
-      TriggerSet changedTriggers = TriggerFactory.parse(triggers, problems, base.chain(), base.registries());
+      CommandsManager.ParsedCommands changedCommands = CommandsManager.parseCommands(commands, problems, base.registries());
+      TriggerSet changedTriggers = TriggerFactory.parse(triggers, problems, base.chain(), base.registries(), changedCommands.calls());
       integrationWarnings(base, commands, triggers, changedTriggers, problems);
 
       Problems baseline = new Problems();
-      CommandsManager.parseCommands(base.commandSources(), baseline, base.registries());
-      TriggerSet baselineTriggers = TriggerFactory.parse(base.triggerSources(), baseline, base.chain(), base.registries());
+      CommandsManager.ParsedCommands baselineCommands = CommandsManager.parseCommands(base.commandSources(), baseline, base.registries());
+      TriggerSet baselineTriggers = TriggerFactory.parse(base.triggerSources(), baseline, base.chain(), base.registries(), baselineCommands.calls());
       integrationWarnings(base, base.commandSources(), base.triggerSources(), baselineTriggers, baseline);
       Set<ProblemKey> existingWarnings = new HashSet<>();
       for (Problems.Entry entry : baseline.entries()) {

@@ -312,6 +312,60 @@ commands:
     message: "<green>Chào mừng %player_name% đến với Survival!"
 ```
 
+## Một lệnh, nhiều cách gõ
+
+`/warp` gõ một mình thì liệt kê các nơi, `/warp shop` đưa người chơi tới đó sau ba giây chờ, còn `/warp shop Alex` chỉ dành cho nhân viên. Mỗi mục dưới [`usages`](commands#nhieu-cach-go) được thử từ trên xuống; game gợi ý các nơi ngay khi người chơi gõ. `/warp help` là một lệnh con.
+
+```yaml
+commands:
+  warp:
+    command: /warp
+    actions:
+      - type: message
+        message: "<gray>Các nơi: <white>shop, arena, mine"
+    usages:
+      - arguments: "[place:choice(shop,arena,mine)]"
+        warmup: 3s
+        actions:
+          - type: connect
+            server: "%place%"
+      - arguments: "[place:choice(shop,arena,mine)] [who:player]"
+        permission: network.staff
+        actions:
+          - type: message
+            message: "<gray>Bạn hỏi về %who% ở %place%."
+    subcommands:
+      help:
+        aliases: [h]
+        actions:
+          - type: message
+            message: "<gray>Gõ /warp và tên một nơi."
+```
+
+## Để người chơi tự tắt một thứ
+
+`/greetings` bật và tắt một biến của người chơi, còn trigger thì hỏi biến đó. Biến có giá trị `on` hoặc `off`.
+
+```yaml
+commands:
+  greetings:
+    type: toggle
+    command: /greetings
+    variable: greetings
+    starts_on: true
+    message_on: "<green>Bạn sẽ được chào."
+    message_off: "<gray>Không chào nữa."
+triggers:
+  greeting:
+    on: join
+    conditions:
+      - not:
+          - var: "greetings = off"
+    actions:
+      - type: title
+        title: "<gold>Chào mừng, %player_name%"
+```
+
 ## Danh sách người chơi (tab list) và phần thưởng bất ngờ buổi tối
 
 Mỗi khi vào mạng, [tab list](action-types#tablist) hiển thị tên mạng và server người chơi đang ở. Từ 20:00 đến 23:00, cứ khoảng mười người thì có một người nhận thêm một bất ngờ nhỏ, do điều kiện [time](conditions#time) và [chance](conditions#chance) quyết định.
@@ -496,4 +550,240 @@ triggers:
         pick: fewest
       - type: message
         message: "<yellow>%stopped_server% đã dừng. Bạn đang ở sảnh."
+```
+
+## Quà mỗi ngày theo xác suất
+
+`/daily` dùng được một lần mỗi ngày. [Ngẫu nhiên](action-types#random) rút một trong ba danh sách hành động: cứ mười người thì sáu người nhận coin, ba người nhận chìa khoá và một người nhận món hiếm. Quà được trao bằng một [lệnh trên server](action-types#server-command) mà người chơi đang ở, nên VelocityConduit cũng phải có trong thư mục `plugins` của server đó. Món hiếm được [ghi vào một file](action-types#log): `logs/gifts.log`.
+
+```yaml
+commands:
+  daily:
+    command: /daily
+    cooldown: 1d
+    actions:
+      - type: random
+        branches:
+          - weight: 6
+            actions:
+              - type: server_command
+                command: "eco give %player_name% 500"
+              - type: message
+                message: "<green>Bạn nhận 500 coin. Hẹn gặp lại ngày mai!"
+          - weight: 3
+            actions:
+              - type: server_command
+                command: "crate give %player_name% vote 1"
+              - type: message
+                message: "<aqua>Một chìa khoá cho rương vote!"
+          - weight: 1
+            actions:
+              - type: server_command
+                command: "give %player_name% netherite_ingot 1"
+              - type: broadcast
+                message: "<light_purple>%player_name% vừa rút được món quà hiếm của ngày!"
+              - type: log
+                message: "%player_name% drew the rare gift on %server_name%"
+                file: gifts
+```
+
+## Mỗi hạng một lời chào
+
+[Rẽ nhánh](action-types#choose) đi qua các nhánh từ trên xuống và chạy nhánh đầu tiên có điều kiện đúng; `else` dành cho những người còn lại. Một trigger là đủ, thay vì ba trigger phải loại trừ lẫn nhau.
+
+```yaml
+triggers:
+  greet-by-rank:
+    on: join
+    actions:
+      - type: choose
+        branches:
+          - if:
+              - permission: network.staff
+            actions:
+              - type: message
+                message: "<aqua>Chúc ca trực vui vẻ, %player_name%."
+          - if:
+              - permission: network.vip
+            actions:
+              - type: title
+                title: "<gold>Mừng bạn trở lại, %player_name%"
+              - type: broadcast
+                message: "<gold>%player_name% (VIP) đã vào!"
+        else:
+          - type: message
+            message: "<gray>Xin chào, %player_name%."
+```
+
+## Gọi đội ngũ hỗ trợ
+
+[Với từng người chơi](action-types#for-each) chạy các hành động bên trong một lần cho mỗi nhân viên đang online, dù họ ở server nào. Bên trong, `%player_name%` là nhân viên đó, còn `%started_by%` là người đã gọi. Bấm vào tin nhắn là tới chỗ người gọi. Mỗi lần gọi cũng được ghi vào `logs/help.log`.
+
+```yaml
+commands:
+  helpme:
+    command: /helpme [reason:greedy_string]
+    cooldown: 1m
+    actions:
+      - type: for_each
+        players: "permission:network.staff"
+        actions:
+          - type: message
+            message: "<yellow>%started_by% cần giúp: <white>%reason%</white> <click:run_command:'/server %server_name%'><aqua>[%server_name%]</aqua></click>"
+          - type: sound
+            sound: block.note_block.bell
+      - type: log
+        message: "%player_name% on %server_name%: %reason%"
+        file: help
+      - type: message
+        message: "<gray>Đã báo cho đội ngũ hỗ trợ."
+```
+
+## Tới nơi rồi mới nhận quà
+
+`/starter` đưa người chơi tới `survival` rồi trao bộ đồ ở đó. [Chờ tới khi](action-types#wait-for) giữ danh sách lại cho tới khi người chơi đã đến nơi; quá 30 giây thì `otherwise` chạy và phần sau thì không. Hai hành động đầu có điều kiện riêng (`if`), và [dừng](action-types#stop) kết thúc lệnh: ai đã nhận rồi thì không đi tiếp.
+
+```yaml
+commands:
+  starter:
+    command: /starter
+    actions:
+      - type: message
+        message: "<red>Bạn đã nhận bộ đồ khởi đầu rồi."
+        if:
+          - var: "starter = yes"
+      - type: stop
+        if:
+          - var: "starter = yes"
+      - type: connect
+        server: survival
+      - type: wait_for
+        until:
+          - server: survival
+        within: 30s
+        otherwise:
+          - type: message
+            message: "<red>Survival không trả lời. Hãy thử lại sau."
+      - type: server_command
+        server: survival
+        command: "give %player_name% iron_pickaxe 1"
+      - type: set_var
+        name: starter
+        value: "yes"
+      - type: message
+        message: "<green>Cúp đã nằm trong túi đồ. Chơi vui nhé!"
+```
+
+## Server sự kiện chỉ mở một buổi tối
+
+`/event open` cho proxy biết thêm một server và [lặp lại](action-types#repeat) lời mời năm lần, mỗi lần cách nhau một phút. `/event close` đưa mọi người về và cho proxy [quên server đó](action-types#remove-server). Không phải ghi gì vào `velocity.toml`.
+
+```yaml
+commands:
+  event:
+    command: /event
+    permission: network.staff
+    actions:
+      - type: message
+        message: "<gray>/event open, /event close"
+    subcommands:
+      open:
+        actions:
+          - type: add_server
+            name: event
+            address: "10.0.0.5:25566"
+          - type: repeat
+            times: 5
+            every: 1m
+            actions:
+              - type: broadcast
+                message: "<gold>Sự kiện đã mở! <click:run_command:'/server event'><aqua>[Tham gia]</aqua></click> <gray>Còn nhắc %turns_left% lần nữa."
+      close:
+        confirm: 15s
+        actions:
+          - type: for_each
+            players: "server:event"
+            actions:
+              - type: connect
+                server: lobby
+              - type: message
+                message: "<yellow>Sự kiện đã kết thúc. Cảm ơn bạn đã tham gia!"
+          - delay: 5s
+          - type: remove_server
+            name: event
+```
+
+## Đếm lượt vote của cả mạng
+
+[Đặt biến của mạng](action-types#set-global) giữ một con số chung cho mọi người, kể cả khi proxy khởi động lại. Mọi nội dung đều hiện được nó bằng `%global:votes%`.
+
+```yaml
+triggers:
+  count-votes:
+    on: nuvotifier_vote
+    actions:
+      - type: set_global
+        name: votes
+        op: add
+      - type: broadcast
+        message: "<green>%vote_player% đã vote. Tổng cộng <white>%global:votes%</white> lượt!"
+```
+
+## Màn hình yên tĩnh
+
+`/quiet` dọn những gì đang nằm trên màn hình của người chơi: [khung chat](action-types#clear-chat), [các thanh boss](action-types#clear-bossbar), tiêu đề và [âm thanh](action-types#stop-sound).
+
+```yaml
+commands:
+  quiet:
+    command: /quiet
+    actions:
+      - type: clear_chat
+      - type: clear_bossbar
+      - type: clear_title
+      - type: stop_sound
+```
+
+## Liên kết trong menu tạm dừng và từ gợi ý trong chat
+
+Khi người chơi vào, menu tạm dừng của họ có [các liên kết của bạn](action-types#server-links) (Minecraft 1.21 trở lên) và khung chat gợi ý [vài từ](action-types#suggestions) khi nhấn Tab (1.19.1 trở lên). Người dùng bản game cũ hơn không thấy gì khác.
+
+```yaml
+triggers:
+  extras:
+    on: join
+    actions:
+      - type: server_links
+        links:
+          - "website | https://example.com"
+          - "<aqua>Discord của chúng tôi | https://example.com/discord"
+      - type: suggestions
+        words: [":heart:", ":star:", "gg"]
+        op: add
+```
+
+## Sang mạng khác kèm lời nhắn, và menu của plugin khác
+
+`/partner` đặt một [cookie](action-types#set-cookie) vào game của người chơi rồi [chuyển](action-types#transfer) họ đi; mạng bên kia đọc được họ từ đâu tới (Minecraft 1.20.5 trở lên). `/menu` gửi một [thông điệp plugin](action-types#plugin-message) tới server mà người chơi đang ở: kênh và dữ liệu là những gì plugin ở đó cần.
+
+```yaml
+commands:
+  partner:
+    command: /partner
+    confirm: 15s
+    actions:
+      - type: set_cookie
+        key: "mynetwork:origin"
+        value: "%server_name%"
+      - type: transfer
+        host: play.example.net
+        port: 25565
+  menu:
+    command: /menu
+    actions:
+      - type: plugin_message
+        channel: "myplugin:main"
+        data:
+          - open-menu
+          - "%player_name%"
 ```

@@ -1009,7 +1009,8 @@ public final class M40StateCheck {
          check(entries.contains("META-INF/licenses/sqlite-jdbc-LICENSE.txt") && entries.contains("META-INF/licenses/sqlite-jdbc-LICENSE-zentus.txt"), "with both licences of the driver");
          check(entries.stream().noneMatch(name -> name.startsWith("org/slf4j") || name.equals("META-INF/services/java.sql.Driver")), "and nothing that other plugins would notice");
          long size = Files.size(jars.get(0));
-         check(size < 8_000_000, "the jar is " + size / 1000 + " kB");
+         // M43: the plugin's own code grew; this only tells of a library that slipped in
+         check(size < 10_000_000, "the jar is " + size / 1000 + " kB");
       }
    }
 

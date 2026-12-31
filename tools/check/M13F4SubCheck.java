@@ -101,8 +101,6 @@ public class M13F4SubCheck {
    private static void reading() throws Exception {
       YamlDocument document = doc();
       check(SubcommandForms.names(document, PARENT).equals(List.of("Help", "reload")), "children are listed in config order");
-      check(SubcommandForms.inactiveKeys(document, PARENT, "Help").equals(List.of("aliases")), "aliases on a child are reported as inactive");
-      check(SubcommandForms.inactiveKeys(document, PARENT, "reload").isEmpty(), "a child without aliases reports nothing");
       check(SubcommandForms.names(DraftDocuments.load("beta:\n  type: message_self\n  command: /b\n  message: x\n"), "beta").isEmpty(),
          "a command without subcommands has none");
    }
@@ -118,7 +116,6 @@ public class M13F4SubCheck {
       check("new help".equals(document.getString("alpha.subcommands.Help.message")), "an update changes the field");
       check("ops".equals(document.getString("alpha.subcommands.Help.x-owner")), "an update keeps unknown keys");
       check(document.get("alpha.subcommands.Help.aliases") instanceof List<?> l && l.size() == 2, "an update keeps the child's aliases");
-      check(SubcommandForms.inactiveKeys(document, PARENT, "Help").equals(List.of("aliases")), "the aliases stay reported as inactive");
 
       apply(document, SubcommandForms.update(COMMANDS, document, PARENT, "reload", "message_self", Map.of()));
       check("vc.view".equals(document.getString("alpha.subcommands.reload.view_permission")), "changing type keeps the old type's field as inactive");
@@ -144,12 +141,10 @@ public class M13F4SubCheck {
          "a name that differs only by case is refused, as the parser ignores duplicates");
       check(message(() -> SubcommandForms.add(COMMANDS, document, PARENT, "x", "message_self", fields("message", "m"))).contains("needs a 'command'"),
          "a child needs a command line");
-      check(message(() -> SubcommandForms.add(COMMANDS, document, PARENT, "x", "message_self", fields("command", "/x", "aliases", "a"))).contains("aliases are not supported"),
-         "aliases cannot be written to a child");
-      check(message(() -> SubcommandForms.update(COMMANDS, document, PARENT, "reload", null, fields("subcommands", "x"))).contains("only one level"),
-         "a child cannot get its own subcommands");
-      check(message(() -> SubcommandForms.add(COMMANDS, document, "alpha.subcommands.reload", "x", "message_self", fields("command", "/x"))).contains("only one level"),
-         "a parent that is itself a child is refused");
+      check(message(() -> SubcommandForms.update(COMMANDS, document, PARENT, "reload", null, fields("subcommands", "x"))).contains("is not valid for"),
+         "its own subcommands are not written as a field");
+      check(message(() -> SubcommandForms.add(COMMANDS, document, "alpha" + ".subcommands.a".repeat(8), "x", "message_self", fields("command", "/x"))).contains("8 levels"),
+         "a ninth level is refused");
       check(message(() -> SubcommandForms.remove(document, PARENT, "missing")).contains("no subcommand"), "an unknown child is refused");
       check(message(() -> SubcommandForms.move(document, PARENT, "Help", -1)).contains("already at the top"), "moving past the top is refused");
       YamlDocument scalar = DraftDocuments.load("alpha:\n  type: message_self\n  command: /a\n  message: m\n  subcommands: nope\n");
@@ -165,8 +160,7 @@ public class M13F4SubCheck {
       Problems problems = new Problems();
       List<BaseCommand> children = CommandFactory.createSubcommands(document.getSection(PARENT), "check > alpha", problems);
       check(children.size() == 3, "all three children parse");
-      check(problems.entries().stream().anyMatch(e -> e.message().contains("aliases are not supported on subcommands")),
-         "the preserved aliases still produce the parser's own warning");
+      check(children.get(0).aliases.size() == 2 && problems.entries().isEmpty(), "M43c: the aliases of a child count, and nothing complains");
       check(!problems.hasErrors(), "no errors");
    }
 }

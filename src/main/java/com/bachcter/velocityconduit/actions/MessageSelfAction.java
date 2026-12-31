@@ -4,7 +4,7 @@ import com.bachcter.velocityconduit.types.CommandParameter;
 import com.bachcter.velocityconduit.util.Usefuls;
 import java.util.List;
 
-/** Sends a message to the player the action runs for. */
+/** Sends a message to the player the action runs for, or to whom it says. */
 public final class MessageSelfAction implements VisibleAction {
    private final String message;
    private final List<CommandParameter> parameters;
@@ -16,7 +16,7 @@ public final class MessageSelfAction implements VisibleAction {
 
    @Override
    public void run(ExecutionContext context) {
-      Usefuls.chat(context.player(), context.format(this.message, this.parameters));
+      Usefuls.chat(context.receiver(), context.format(this.message, this.parameters));
    }
 
    @Override

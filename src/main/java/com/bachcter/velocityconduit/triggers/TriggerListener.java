@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.triggers;
 
 import com.bachcter.velocityconduit.animation.Animations;
+import com.bachcter.velocityconduit.util.BlockedCommands;
 import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
@@ -70,15 +71,8 @@ public final class TriggerListener {
          return;
       }
 
-      String signed;
-      try {
-         // By name, never by enum constant (see onDisconnect); missing on Velocity builds without InvocationInfo.
-         signed = event.getInvocationInfo().signedState().name();
-      } catch (LinkageError | RuntimeException unknown) {
-         signed = "UNKNOWN";
-      }
-
-      if (signed.equals("UNSIGNED") || signed.equals("SIGNED_WITHOUT_ARGS") || signed.equals("UNSUPPORTED")) {
+      String signed = BlockedCommands.signed(event);
+      if (BlockedCommands.canStop(signed)) {
          event.setResult(CommandExecuteEvent.CommandResult.denied());
       } else {
          this.manager.commandNotStopped(cancelling, name, signed.equals("SIGNED_WITH_ARGS") ? "log.trigger.commandNotStoppedSigned" : "log.trigger.commandNotStoppedUnknown");

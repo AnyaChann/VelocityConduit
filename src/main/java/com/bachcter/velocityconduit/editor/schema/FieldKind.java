@@ -32,6 +32,15 @@ public enum FieldKind {
    /** A mapping whose entries are ordered steps such as {@code console_command.to-run}. Never edited as text. */
    KEYED_STEP_MAP,
 
+   /** M43c: conditions, as a trigger has them: a list of conditions and groups of them. Never edited as text. */
+   CONDITION_TREE,
+
+   /** M43d: a list of actions inside an action, as {@code repeat} has one. Never edited as text. */
+   ACTIONS,
+
+   /** M43d: several lists of actions inside an action, each with what it takes to run: {@code choose}, {@code random}. Never edited as text. */
+   BRANCHES,
+
    /** A node the editor cannot model safely. Preserved read-only. */
    RAW;
 

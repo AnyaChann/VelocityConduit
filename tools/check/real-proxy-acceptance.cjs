@@ -52,6 +52,14 @@
 //   stop      M40e: a backend that is killed, one that is stopped, and one that only drops a player: the first two send its
 //             players to a lobby that answers, with a message, the third is left to Velocity; and a command with several
 //             servers, one of them down
+//   commands  M43c: what players type: one command in several ways, subcommands of subcommands, a question before it runs, a
+//             wait, once for each player, lists, private messages and their answers, a switch, a blocked command, and what the
+//             game is told of all that; with a new game and with one from 1.12
+//   actions   M43d: actions for others, only if, choose, random, repeat, for_each, wait_for, stop, log, variables of the network,
+//             links, words, cookies, and a server_command to a server that has no VelocityConduit
+//   overload  M43b: everything at once. A hundred players come together, each with a loop that never ends and one with a loop
+//             that never pauses; all of them type a slow command again and again while the server they are on is killed; then
+//             half of them leave. Nothing is lost, nothing comes twice, and /vc load says who costs what
 //   pictures  M39: the pictures of the README and the Modrinth page, taken from a small network that really ran: two
 //             servers, LuckPerms, players who joined. Also needs playwright. VC_PICTURES_DIR says where they go
 //             (default: run/pictures); look at them before they replace the ones in docs/images
@@ -69,7 +77,7 @@
 //
 //   mvn clean package                                        (the plugin: target/velocity-conduit-<version>.jar)
 //   npm install --prefix <tmp>/node-tools mineflayer@4.39.0
-//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|defaults|overview|codes|show|animation|audience|stop|pictures|cost|crowd]
+//   NODE_PATH=<tmp>/node-tools/node_modules node tools/check/real-proxy-acceptance.cjs [example|veloauth|luckperms|bedrock|miniplaceholders|maintenance|limboauth|authmevelocity|libertybans|librelogin|nuvotifier|ajqueue|vanish|tab|state|presets|defaults|overview|codes|show|animation|audience|stop|commands|overload|pictures|cost|crowd]
 //
 // The example plugin is built with Maven when tools/example-addon/target has no jar (its pom reads the API of a
 // released tag from JitPack; a newer plugin runs it, which is what a server does too).
@@ -93,7 +101,7 @@ const { fork, spawn, spawnSync } = require('child_process');
 const times = require('./timed.cjs');
 
 const SCENARIOS = ['example', 'veloauth', 'luckperms', 'bedrock', 'miniplaceholders', 'maintenance', 'limboauth', 'authmevelocity', 'libertybans',
-  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'defaults', 'overview', 'codes', 'show', 'animation', 'audience', 'stop', 'pictures', 'cost', 'crowd'];
+  'librelogin', 'nuvotifier', 'ajqueue', 'vanish', 'tab', 'state', 'presets', 'defaults', 'overview', 'codes', 'show', 'animation', 'audience', 'stop', 'commands', 'actions', 'overload', 'pictures', 'cost', 'crowd'];
 const SCENARIO = process.argv[2] || 'example';
 const GROUP = 'crowd-group'; // not a scenario: some players of a large crowd, in a program of their own (crowdGroup)
 const PROJECT = path.resolve(__dirname, '..', '..');
@@ -1274,6 +1282,7 @@ async function stateScenario(plugin, procs) {
   const names = () => Object.values(copy().players).map((player) => player.name).sort().join(' ');
   const hidden = () => fs.readdirSync(DATA, { recursive: true }).map((name) => name.replace(/\\/g, '/')).filter((name) => /(^|\/)\.[^/]+$/.test(name)).sort().join(' ');
   const language = (name) => fs.readFileSync(path.join(DATA, 'lang', name), 'utf8').replace(/\r\n/g, '\n');
+  const settings = path.join(DATA, 'config.yaml'), kept = path.join(DATA, '.editor-backups');
   const [anna, ben, cleo] = ['A', 'B', 'C'].map((letter) => letter + BOT);
 
   const run = async (label, jar, log) => {
@@ -1304,13 +1313,17 @@ async function stateScenario(plugin, procs) {
   fs.rmSync(path.join(DATA, 'commands', 'default.yaml'));
   fs.writeFileSync(path.join(DATA, 'commands', '.editor-no-default-seed'), 'intentional-empty\n');
   check(hidden() === '.internal .internal/.editor-owned-sources commands/.editor-no-default-seed lang/.bundled-hashes' && translated.includes('Tiếng của tôi'), '1.10.1 keeps its notes in hidden files', hidden());
+  const oldSettings = fs.readFileSync(settings, 'utf8');
 
   proxy = await run('this build', plugin.jar, 'state-2-taken-over.log');
   check(/1 player moved from state\.json into state\.db/.test(proxy.text), 'this build moves the player into the database and says so');
   const warned = /WARNING: .*SqliteLibrary/.test(proxy.text);
   console.log(`   Java ${warned ? 'warns' : 'does not warn'} about the native library on Velocity ${VELOCITY_VERSION}`);
   check(!warned || VELOCITY_VERSION.startsWith('3.'), 'Velocity 4 lets the native library run without a warning from Java');
-  check(hidden() === '.internal' && !fs.readdirSync(path.join(DATA, 'commands')).length, 'the hidden files are gone, and the folder that was emptied stays empty', `${hidden()} | ${fs.readdirSync(path.join(DATA, 'commands')).join(' ')}`);
+  check(hidden() === '.editor-backups .internal' && !fs.readdirSync(path.join(DATA, 'commands')).length, 'the hidden files are gone, and the folder that was emptied stays empty', `${hidden()} | ${fs.readdirSync(path.join(DATA, 'commands')).join(' ')}`);
+  const copies = fs.readdirSync(kept);
+  check(copies.length === 1 && copies[0].startsWith('config.yaml.') && fs.readFileSync(path.join(kept, copies[0]), 'utf8') === oldSettings && fs.readFileSync(settings, 'utf8') !== oldSettings,
+    'config.yaml has the settings that are new since then, and the file as it was is kept', copies.join(' '));
   const shippedEnglish = fs.readFileSync(path.join(PROJECT, 'src', 'main', 'resources', 'lang', 'en.yml'), 'utf8').replace(/\r\n/g, '\n');
   check(language('vi.yml') === translated && language('en.yml') === shippedEnglish, 'the edited language file is left alone, the other one is brought up to date');
   await joins('after the upgrade', anna, 'every');
@@ -1342,7 +1355,7 @@ async function stateScenario(plugin, procs) {
   for (const player of [anna, ben, cleo]) await joins(`this build again, ${player[0]}`, player, 'every');
   quiet(proxy, 'this build again');
   await proxy.stop();
-  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}` && hidden() === '.internal', 'one database, one copy, nothing left over', `${files()} | ${hidden()}`);
+  check(files() === 'native state.db state.json' && names() === `${anna} ${ben} ${cleo}` && hidden() === '.editor-backups .internal' && fs.readdirSync(kept).length === 1, 'one database, one copy, nothing left over', `${files()} | ${hidden()} | ${fs.readdirSync(kept).join(' ')}`);
   check(language('vi.yml') === translated && language('en.yml') === shippedEnglish, 'and the language files are as they were', fs.readdirSync(path.join(DATA, 'lang')).join(' '));
   check(fs.readdirSync(path.join(internal, 'native')).length === 1, 'the native library was unpacked once', fs.readdirSync(path.join(internal, 'native')).join(' '));
 }
@@ -1551,7 +1564,8 @@ async function overviewScenario(plugin, procs) {
       const all = (selector, take) => Array.from(document.querySelectorAll('#overview-host ' + selector), take || text);
       return {
         title: text(document.querySelector('.ov-status-text h3')), facts: text(document.querySelector('#overview-host .configs-head p')), needs: all('.ov-need-text'), numbers: all('.ov-tile-value').join(),
-        servers: all('.ov-server').join(), next: all('.ov-next li'), zone: all('.ov-when', (node) => node.title).join(), ran: all('.ov-table tbody tr', (row) => Array.from(row.children, text).slice(0, 2).join(' ')).sort().join(),
+        servers: all('.ov-server').join(), next: all('.ov-next li'), zone: all('.ov-when', (node) => node.title).join(), ran: all('#ov-ran tbody tr', (row) => Array.from(row.children, text).slice(0, 2).join(' ')).sort().join(),
+        load: all('#ov-load .ov-load-name').sort().join(),
       };
     });
     const until = (selector, text) => page.waitForFunction(([where, wanted]) => { const node = document.querySelector(where); return node && node.textContent.trim() === wanted; }, [selector, text]);
@@ -1575,6 +1589,7 @@ async function overviewScenario(plugin, procs) {
       await page.waitForSelector('.ov-need');
     } });
     check(guest.joined && !guest.problem && during && /^1,\d+,5,2$/.test(during.numbers) && during.servers === 'arena0,lobby1' && during.ran === 'ov-hello 1,ov-send1 failed 1', 'the open page follows: one player in the lobby, two runs, one of them failed', JSON.stringify([during, guest.problem]));
+    check(during && during.load === 'Look at all players,ov-hello,ov-send', 'and the load of the last hour names what ran', during && during.load);
     const named = await seen();
     await page.screenshot({ path: path.join(RUN, 'weditor-overview.png'), fullPage: true });
     check(named.needs.length === 1 && /^ov-send1 of 1 run failed\. The last one \(\d+:\d\d [AP]M\): .*'arena'.*\.$/.test(named.needs[0]), 'the trigger that failed is named, with the reason', named.needs.join(' | '));
@@ -2194,19 +2209,27 @@ async function defaultsScenario(plugin, procs) {
   const again = await typed('/fortune', 1000);
   check(!again.said('title').some((text) => /^\d+$/.test(text) && text !== number) && again.chat.length === 1, 'and a second try has to wait', JSON.stringify(again.chat));
   await sleep(3500);
+  const chest = await typed('/chest', 5500), prizes = ['An old boot', 'A diamond!', 'THE CROWN'];
+  check([4, 3, 2, 1, 0].every((left) => chest.said('subtitle').some((text) => text.endsWith(`opens in ${left}`))) && prizes.filter((prize) => chest.said('title').includes(prize)).length === 1, '/chest: five turns, then exactly one of the three prizes', JSON.stringify([chest.said('subtitle'), chest.said('title').slice(-4)]));
+  await sleep(1500);
   const menu = (await typed('/network', 700)).chat.map((line) => line[1]).join(' ');
   check(/You are on lobby/.test(menu) && /\[Players\] \[My ping\]/.test(menu), '/network: a menu', menu);
   const players = (await typed('/network players', 700)).chat.map((line) => line[1]).join(' ');
   check(/2 online, 2 of them on your server/.test(players), 'its first entry counts the players', players);
   const ping = await typed('/network ping', 11500);
   check(ping.said('bar').some((text) => /^Your ping is \d+ ms, live/.test(text)) && ![...ping.bars.values()].some((bar) => /ping/.test(bar.name)), 'the second one shows the ping for ten seconds', JSON.stringify(ping.said('bar').slice(0, 3)));
+  const note = [];
+  for (const line of ['/note', '/note buy bread', '/note']) note.push((await typed(line, 700)).chat.map((said) => said[1]).join(' '));
+  check(/Write one with/.test(note[0]) && /Noted: buy bread/.test(note[1]) && /Your note: buy bread/.test(note[2]), '/note: what was written is there again', JSON.stringify(note));
+  const online = (await typed('/online', 700)).chat.map((line) => line[1]).join(' ');
+  check(/Online now: 2 \(page 1 of 1\)/.test(online) && online.includes(`${other.name} on lobby`), '/online: who is there', online);
   check(!quiet.length, 'nobody else sees any of it', JSON.stringify(quiet));
 
   // somebody switches the triggers on, but for the two that wait for an evening
   const text = fs.readFileSync(file, 'utf8');
   fs.writeFileSync(file, text.split(/(?=^ {2}[a-z-]+:$)/m).map((part) => (/^ {2}(friday-event|lucky-evening):/.test(part) ? part : part.replace('enabled: false', 'enabled: true'))).join(''));
   const loaded = await consoleCommand(proxy, 'velocityconduit reload', 1500);
-  check(/7 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
+  check(/8 triggers from .* 0 skipped/.test(loaded) && !/WARN|ERROR/.test(loaded), 'the triggers are switched on, and nothing is wrong with them', loaded);
   const fresh = await player(`${BOT}c`), screen = fresh.screen;
   await sleep(6500);
   check(screen.said('title').includes('MY NETWORK') && screen.said('subtitle').includes(`Welcome, ${fresh.name}!`) && screen.chat.some((line) => /New here\? \[Look around\] \[See a show\]/.test(line[1])), 'welcome-show, then welcome-tips: a new player is greeted', JSON.stringify([screen.said('title').slice(-3), screen.said('subtitle').slice(-3), screen.chat]));
@@ -2327,6 +2350,566 @@ async function stopScenario(plugin, procs) {
   });
   const problems = linesAbout(proxy.text, /velocityconduit.*(ERROR|Exception)|\[velocityconduit\].*WARN/i);
   check(!problems, 'and the plugin has nothing to complain about', problems);
+}
+
+// ---- scenario: actions for others, with conditions, and inside one another (M43d) ----------------------------------------
+const FLOW_COMMANDS = `commands:
+  ca-to:
+    command: "/ca-to [who:player]"
+    actions:
+      - {type: message, to: everyone, message: "ca all %player_name%"}
+      - {type: message, to: "server:arena", message: "ca arena"}
+      - {type: actionbar, to: "%who%", message: "ca you"}
+      - {type: message, if: [{server: arena}], message: "ca hidden"}
+      - {type: message, if: [{server: lobby}], message: "ca shown"}
+  ca-choose:
+    command: /ca-choose
+    actions:
+      - type: choose
+        branches:
+          - if: [{server: arena}]
+            actions:
+              - {type: message, message: "ca in arena"}
+          - if: [{server: lobby}]
+            actions:
+              - {type: message, message: "ca in lobby"}
+        else:
+          - {type: message, message: "ca nowhere"}
+      - {type: message, message: "ca after"}
+  ca-count:
+    command: "/ca-count [n:number(1-9)]"
+    actions:
+      - type: repeat
+        times: "%n%"
+        every: 200ms
+        actions:
+          - {type: stop, what: turn, if: [{var: ca_skip}]}
+          - {type: message, message: "ca %turn% of %turns_left%"}
+      - {type: message, message: "ca done"}
+  ca-ever:
+    command: /ca-ever
+    while-running: restart
+    actions:
+      - type: repeat
+        actions:
+          - {type: set_global, name: ca_ticks, op: add, value: 1}
+  ca-ticks:
+    command: /ca-ticks
+    actions:
+      - {type: message, message: "ca ticks %global:ca_ticks%"}
+  ca-each:
+    command: /ca-each
+    actions:
+      - type: for_each
+        players: everyone
+        matching: [{not: [{server: arena}]}]
+        actions:
+          - {type: message, message: "ca %player_name% by %started_by% on %server_name%"}
+  ca-go:
+    command: /ca-go
+    actions:
+      - {type: connect, server: arena}
+      - type: wait_for
+        until: [{server: arena}]
+        within: 10s
+        otherwise:
+          - {type: message, message: "ca late"}
+      - {type: message, message: "ca there"}
+  ca-late:
+    command: /ca-late
+    actions:
+      - type: wait_for
+        until: [{server: nowhere}]
+        within: 1s
+        otherwise:
+          - {type: message, message: "ca late"}
+      - {type: message, message: "ca never"}
+  ca-draw:
+    command: /ca-draw
+    actions:
+      - type: repeat
+        times: 200
+        actions:
+          - type: random
+            branches:
+              - weight: 3
+                actions:
+                  - {type: set_global, name: ca_often, op: add, value: 1}
+              - actions:
+                  - {type: set_global, name: ca_seldom, op: add, value: 1}
+      - {type: message, message: "ca drew %global:ca_often% %global:ca_seldom%"}
+  ca-log:
+    command: /ca-log
+    actions:
+      - {type: log, file: ca, message: "ca wrote %player_name%"}
+      - {type: server_command, server: lobby, wait: true, command: "say hi"}
+      - {type: message, message: "ca came after"}
+    on_failure:
+      - {type: message, message: "ca reason %failure_reason%"}
+  ca-links:
+    command: /ca-links
+    actions:
+      - {type: server_links, links: ["website | https://example.com"]}
+      - {type: suggestions, words: [":ca:"], op: add}
+      - {type: clear_chat, lines: 3}
+      - {type: stop_sound}
+      - {type: set_cookie, key: "ca:from", value: "%server_name%"}
+`;
+
+async function actionsScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7 });
+  fs.writeFileSync(path.join(DATA, 'commands', 'flow.yml'), FLOW_COMMANDS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(path.join(RUN, 'limbo-arena'), BACKEND_PORT + 7, 'arena'));
+  const proxy = startProxy('proxy-actions.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const loading = linesAbout(proxy.text, /flow\.yml/);
+  check(!loading, 'nothing is wrong with the file', loading);
+
+  const [one, other] = await Promise.all([player(`${BOT}a`), player(`${BOT}b`)]);
+  await sleep(2500);
+  const heard = (who) => who.screen.chat.map((said) => said[1]).filter((text) => /^ca /.test(text));
+  const typed = async (who, line, ms = 900) => {
+    one.screen.forget();
+    other.screen.forget();
+    who.bot.chat(line);
+    await sleep(ms);
+    return heard(who).join(' | ');
+  };
+  const says = async (what, who, line, expected, ms) => { const got = await typed(who, line, ms); check(got === expected, what, `${line}: ${got}`); };
+
+  await says('choose: the branch that holds, and what comes after it', one, '/ca-choose', 'ca in lobby | ca after');
+  await says('connect, then wait until they are there', other, '/ca-go', 'ca there', 4000);
+  await says('the other branch on the other server', other, '/ca-choose', 'ca in arena | ca after');
+  const got = await typed(one, `/ca-to ${other.name}`);
+  check(got === `ca all ${one.name} | ca shown`, 'to everyone, and only what its conditions allow', got);
+  check(heard(other).join(' | ') === `ca all ${one.name} | ca arena` && other.screen.said('actionbar').includes('ca you') && !one.screen.said('actionbar').includes('ca you'), 'to a server and to one player by name', JSON.stringify([heard(other), other.screen.said('actionbar')]));
+  await says('repeat: so many turns, each with its number', one, '/ca-count 3', 'ca 1 of 2 | ca 2 of 1 | ca 3 of 0 | ca done', 1500);
+  await says('for_each: only those who match, with their own values', one, '/ca-each', `ca ${one.name} by ${one.name} on lobby`);
+  check(!heard(other).length, 'and nobody else');
+  await says('wait_for: too late', one, '/ca-late', 'ca late', 2000);
+  const drew = (await typed(one, '/ca-draw', 2500)).match(/^ca drew (\d+) (\d+)$/) || [];
+  check(Number(drew[1]) + Number(drew[2]) === 200 && drew[1] > 110 && drew[2] > 15, 'random: 200 draws, the heavy branch more often', JSON.stringify(drew));
+
+  await typed(one, '/ca-ever', 3000);
+  const count = async () => Number(((await typed(other, '/ca-ticks')).match(/ticks (\d+)/) || [])[1]);
+  const first = await count();
+  await sleep(2000);
+  const second = await count();
+  check(first >= 20 && second > first + 15 && second < first + 90, 'repeat for good: about twenty turns a second, no more', `${first}, ${second}`);
+  one.screen.forget();
+  const answered = await typed(other, '/ca-choose');
+  check(answered === 'ca in arena | ca after', 'and nobody else notices', answered);
+  one.bot.quit();
+  await sleep(1500);
+  const third = await count();
+  await sleep(1500);
+  const last = await count();
+  check(third === last, 'it ends when its player leaves', `${third}, ${last}`);
+
+  const wrote = await typed(other, '/ca-log', 7000), log = path.join(DATA, 'logs', 'ca.log');
+  check(/ca reason .*lobby/.test(wrote) && /ca came after/.test(wrote), 'a server without VelocityConduit: said, and the list goes on', wrote);
+  check(fs.existsSync(log) && new RegExp(`^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d ca wrote ${other.name}$`, 'm').test(fs.readFileSync(log, 'utf8')), 'log: a line with its time in a file of its own', fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : 'no file');
+  const packets = [];
+  for (const name of ['server_links', 'chat_suggestions', 'stop_sound', 'store_cookie']) other.bot._client.on(name, () => packets.push(name));
+  await typed(other, '/ca-links', 1500);
+  check(['server_links', 'chat_suggestions', 'stop_sound', 'store_cookie'].every((name) => packets.includes(name)), 'links, words for the chat, a sound that stops and a cookie arrive in the game', JSON.stringify(packets));
+  const pair = await consoleCommand(proxy, 'velocityconduit pair', 7000);
+  check(/lobby/.test(pair) && /arena/.test(pair), 'pair: how it stands with each server', pair);
+  const bad = linesAbout(proxy.text, /Exception|\bERROR\b/);
+  check(!bad, 'no error in the console', bad);
+
+  await proxy.stop();
+  const again = startProxy('proxy-actions-again.log');
+  procs.push(again);
+  check(!!(await again.waitFor(DONE, 180000)), 'the proxy starts again');
+  const back = await player(`${BOT}c`);
+  await sleep(2000);
+  back.screen.forget();
+  back.bot.chat('/ca-ticks');
+  await sleep(1000);
+  check(heard(back).join() === `ca ticks ${last}`, 'a variable of the network is still there', JSON.stringify([heard(back), last]));
+}
+
+// ---- scenario: commands (M43c) ------------------------------------------------------------------------------------------
+
+const PARTS_COMMANDS = `commands:
+  cw-warp:
+    command: /cw-warp
+    missing: "cw say %usage%"
+    actions:
+      - type: message
+        message: "cw places"
+    usages:
+      - arguments: "[place:choice(lobby,arena)]"
+        actions:
+          - type: connect
+            server: "%place%"
+          - type: message
+            message: "cw to %place%"
+      - arguments: "[page:number(1-5)] [size:number=10]"
+        actions:
+          - type: message
+            message: "cw page %page% of %size%"
+      - arguments: "[place:choice(lobby,arena)] [who:player]"
+        permission: cw.staff
+        actions:
+          - type: message
+            message: "cw staff %who%"
+  cw-kit:
+    command: /cw-kit
+    once: true
+    confirm: 4s
+    actions:
+      - type: message
+        message: "cw kit"
+  cw-wait:
+    command: /cw-wait
+    warmup: 3s
+    actions:
+      - type: message
+        message: "cw waited"
+  cw-deep:
+    command: /cw-deep
+    subcommands:
+      one:
+        aliases: [uno]
+        subcommands:
+          two:
+            command: /two [what:word]
+            actions:
+              - type: message
+                message: "cw deep %what%"
+  cw-online:
+    type: list
+    command: /cw-online
+    header: "cw online %list_count% page %list_page% of %list_pages%"
+    line: "cw - %player_name%"
+    per_page: 1
+  cw-find:
+    type: find
+    command: /cw-find [who:known_player]
+    message: "cw found %found_player% on %found_server%"
+    offline: "cw gone"
+  cw-msg:
+    type: message_other_player
+    command: /cw-msg [otherPlayer:player] [text:greedy_string]
+    message: "cw from %player_name%: %text%"
+    sent: "cw sent"
+  cw-r:
+    type: reply
+    command: /cw-r [text:greedy_string]
+    message: "cw answer %player_name%: %text%"
+    nobody: "cw nobody"
+  cw-alerts:
+    type: toggle
+    command: /cw-alerts
+    variable: cw_alerts
+    message_on: "cw alerts on"
+    message_off: "cw alerts off"
+  cw-ask:
+    command: /cw-ask
+    conditions:
+      - var: "cw_alerts = on"
+    refused: "cw refused"
+    actions:
+      - type: message
+        message: "cw asked"
+  cw-fail:
+    command: /cw-fail
+    actions:
+      - type: connect
+        server: down
+    on_failure:
+      - type: message
+        message: "cw failed: %failure_reason%"
+  cw-hide:
+    type: block
+    command: /server
+    permission: cw.staff
+    message: "cw no"
+`;
+
+async function commandsScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, arena: BACKEND_PORT + 7, down: BACKEND_PORT + 9 });
+  const file = path.join(DATA, 'commands', 'parts.yml');
+  fs.writeFileSync(file, PARTS_COMMANDS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby'));
+  procs.push(await limbo(path.join(RUN, 'limbo-arena'), BACKEND_PORT + 7, 'arena'));
+  const proxy = startProxy('proxy-commands.log');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+  const loading = linesAbout(proxy.text, /parts\.yml/);
+  check(!loading, 'nothing is wrong with the file', loading);
+
+  // what the game knows of the commands: the names it offers, and what it can tell is wrong before anything is sent
+  const trees = new Map();
+  const come = async (username, version) => {
+    const one = await player(username, version);
+    one.bot._client.on('declare_commands', (packet) => trees.set(one, packet));
+    return one;
+  };
+  const below = (one, ...names) => {
+    const packet = trees.get(one);
+    if (!packet) return ['no tree'];
+    let node = packet.nodes[packet.rootIndex];
+    const named = (index) => { const it = packet.nodes[index]; return (it.extraNodeData && it.extraNodeData.name) || ''; };
+    for (const name of names) {
+      const next = node.children.find((index) => named(index) === name);
+      if (next === undefined) return [`no ${name}`];
+      node = packet.nodes[next];
+    }
+    return node.children.map(named);
+  };
+  const [one, other] = await Promise.all([come(`${BOT}a`), come(`${BOT}b`)]);
+  await sleep(3000);
+  const typed = async (who, line, ms = 700) => {
+    who.screen.forget();
+    who.bot.chat(line);
+    await sleep(ms);
+    return who.screen.chat.map((said) => said[1]).filter((text) => !/^\s*$/.test(text)).join(' | ');
+  };
+  const offers = async (who, line) => ((await who.bot.tabComplete(line, true, false, 4000).catch(() => [])) || []).map((it) => it.match || it).sort();
+
+  const says = [], say = async (what, who, line, expected, ms) => {
+    const got = await typed(who, line, ms);
+    if (!(expected instanceof RegExp ? expected.test(got) : got === expected)) says.push([what, line, got]);
+  };
+  const told = (name) => { check(!says.length, name, says.length ? JSON.stringify(says) : ''); says.length = 0; };
+
+  await say('alone', one, '/cw-warp', 'cw places');
+  await say('a range and a default', one, '/cw-warp 3', 'cw page 3 of 10');
+  await say('both', one, '/cw-warp 3 7', 'cw page 3 of 7');
+  await say('not one of its own', one, `/cw-warp lobby ${other.name}`, /ermission/);
+  await say('no such place', one, '/cw-warp nowhere', /position 8/); // the game's own words
+  await say('outside the range', one, '/cw-warp 9', /9/);
+  await say('a choice', one, '/cw-warp arena', /cw to arena/, 3000);
+  told('one command, typed in several ways');
+
+  check(!below(one).includes('server') && !below(other).includes('server') && below(one).includes('cw-warp') && below(one).includes('cw-deep'), 'the game is told the commands, but not the blocked one', JSON.stringify(below(one)));
+  check(below(one, 'cw-deep').sort().join() === 'one,uno' && below(one, 'cw-deep', 'one').join() === 'two' && below(one, 'cw-deep', 'one', 'two').join() === 'what', 'and what is below them', JSON.stringify([below(one, 'cw-deep'), below(one, 'cw-deep', 'one')]));
+  const places = await offers(one, '/cw-warp ');
+  check(places.includes('arena') && places.includes('lobby') && !places.includes(other.name), 'what fits is offered', JSON.stringify(places));
+
+  await say('what is below', one, '/cw-deep one two x', 'cw deep x');
+  await say('by an alias', one, '/cw-deep uno two y', 'cw deep y');
+  told('a subcommand of a subcommand, by its names and aliases');
+
+  await say('blocked', one, '/server lobby', 'cw no');
+  told('a blocked command says what it was told to');
+
+  await say('asks', one, '/cw-kit', /cw-kit/);
+  one.screen.forget();
+  one.bot.chat('/cw-kit');
+  await sleep(700);
+  const kit = one.screen.chat.map((said) => said[1]).join(' | ');
+  check(/cw kit/.test(kit), 'it asks first, and the same line again means yes', kit);
+  await say('used up', one, '/cw-kit', /^(?!.*\| ?cw kit$).*cw-kit/);
+  await say('another player', other, '/cw-kit', /cw-kit/);
+  await sleep(4500);
+  await say('asked too long ago', other, '/cw-kit', /^(?!cw kit$).*cw-kit/);
+  told('once for each player, and a yes that comes too late asks again');
+  const reset = await consoleCommand(proxy, `velocityconduit state reset ${one.name} /cw-kit`, 800);
+  await typed(one, '/cw-kit');
+  check(/Reset the command \/cw-kit/.test(reset) && /cw kit/.test(await typed(one, '/cw-kit')), 'the console gives it back', reset);
+
+  const early = await typed(one, '/cw-wait', 1500);
+  await sleep(2300);
+  check(!/cw waited/.test(early) && one.screen.chat.some((said) => said[1] === 'cw waited'), 'a wait before it runs', JSON.stringify(one.screen.chat));
+  await typed(one, '/cw-wait', 500);
+  one.bot.chat('/cw-warp lobby');
+  await sleep(4500);
+  check(!one.screen.chat.some((said) => said[1] === 'cw waited'), 'that ends when they go to another server', JSON.stringify(one.screen.chat));
+
+  await say('nobody yet', other, '/cw-r hello', 'cw nobody');
+  const sent = await typed(one, `/cw-msg ${other.name} hi there`);
+  check(sent === 'cw sent' && other.screen.chat.some((said) => said[1] === `cw from ${one.name}: hi there`), 'a private message', JSON.stringify([sent, other.screen.chat]));
+  one.screen.forget();
+  await typed(other, '/cw-r good day');
+  check(one.screen.chat.some((said) => said[1] === `cw answer ${other.name}: good day`), 'and its answer', JSON.stringify(one.screen.chat));
+  await say('the list', one, '/cw-online', new RegExp(`cw online 2 page 1 of 2.*cw - ${one.name}`));
+  await say('its second page', one, '/cw-online 2', new RegExp(`page 2 of 2.*cw - ${other.name}`));
+  await say('where they are', one, `/cw-find ${other.name}`, `cw found ${other.name} on lobby`);
+  told('who is online, and where');
+
+  await say('before', one, '/cw-ask', 'cw refused');
+  await say('on', one, '/cw-alerts', 'cw alerts on');
+  await say('then', one, '/cw-ask', 'cw asked');
+  await say('off', one, '/cw-alerts', 'cw alerts off');
+  await say('again', one, '/cw-ask', 'cw refused');
+  told('something is switched on and off, and another command asks for it');
+  await say('it fails', one, '/cw-fail', /cw failed: \S+/, 3000);
+  told('what cannot be done has its own actions');
+
+  other.bot.quit();
+  await sleep(1500);
+  await say('gone', one, `/cw-find ${other.name}`, 'cw gone');
+  told('a player who has left is known, and not online');
+
+  // the file is changed while they play
+  fs.writeFileSync(file, PARTS_COMMANDS.replace('type: block\n', 'enabled: false\n    type: block\n').replace('"cw places"', '"cw changed"'));
+  await consoleCommand(proxy, 'velocityconduit reload', 1500);
+  await say('changed', one, '/cw-warp', 'cw changed');
+  await typed(one, '/server arena', 3000);
+  check(below(one).includes('server'), 'a reload changes it, and what is no longer blocked is back', JSON.stringify(below(one)));
+
+  const old = await come(`${BOT}c`, '1.12.2'); // before the game knew of commands at all
+  await sleep(2500);
+  await say('an old game', old, '/cw-warp 2', 'cw page 2 of 10');
+  await say('deep', old, '/cw-deep one two z', 'cw deep z');
+  told('a player with a game from 1.12 has all of it as well');
+  [one, old].forEach((each) => each.bot.quit());
+  const problems = linesAbout(proxy.text, /ERROR\].*velocityconduit|Exception|\bat com\.bachcter/);
+  check(!problems, 'and the plugin has nothing to complain about', problems);
+}
+
+// ---- scenario: everything at once (M43b) --------------------------------------------------------------------------------
+
+const OVERLOAD = 100;
+const overloadSays = (what) => `"<gray>crowd ${what} for %player_name%, one of %proxy_total_players%"`;
+const OVERLOAD_TRIGGERS = `triggers:
+  ov-hello:
+    on: join
+    actions:
+      - type: message
+        message: ${overloadSays('hello 0')}
+  ov-loop:
+    on: [join, chain]
+    while-running: skip
+    actions:
+      - type: message
+        message: ${overloadSays('loop 0')}
+      - delay: 2s
+    then: [ov-loop]
+  ov-ring:
+    on: [command, chain]
+    commands: [ov-ring]
+    actions:
+      - type: actionbar
+        message: "round"
+    then: [ov-ring]
+  ov-back:
+    on: server_stopped
+    conditions:
+      - server: game
+    actions:
+      - type: connect
+        server: lobby
+      - type: message
+        message: ${overloadSays('back 0')}
+`;
+const overloadCommand = (name, how) => `  ${name}:
+    type: sequence
+    command: /${name}
+    while-running: ${how}
+    actions:
+      - type: message
+        message: ${overloadSays(how + ' 0')}
+      - delay: 3s
+      - type: message
+        message: ${overloadSays(how + ' 1')}
+`;
+const OVERLOAD_COMMANDS = `commands:
+  ov-game:
+    type: server
+    command: /ov-game
+    server: game
+${overloadCommand('ov-skip', 'skip')}${overloadCommand('ov-queue', 'queue')}${overloadCommand('ov-restart', 'restart')}`;
+
+async function overloadScenario(plugin, procs) {
+  await prepareProxy([plugin.jar]);
+  patchVelocityToml({ lobby: BACKEND_PORT, game: SURVIVAL_PORT });
+  patchConfig(path.join(DATA, 'config.yaml'), /^( +max-runs:) \d+/m, '$1 0', 'a chain has no limit on its runs');
+  fs.rmSync(path.join(DATA, 'triggers', 'default.yaml'));
+  fs.writeFileSync(path.join(DATA, 'triggers', 'overload.yml'), OVERLOAD_TRIGGERS);
+  fs.writeFileSync(path.join(DATA, 'commands', 'overload.yml'), OVERLOAD_COMMANDS);
+  procs.push(await limbo(LIMBO, BACKEND_PORT, 'lobby', -1));
+  const game = await limbo(SURVIVAL_LIMBO, SURVIVAL_PORT, 'game', -1);
+  procs.push(game);
+  const proxy = startProxy('proxy-overload.log', '512M');
+  procs.push(proxy);
+  check(!!(await proxy.waitFor(DONE, 180000)), 'the proxy starts');
+
+  const here = (one) => one.joined && !one.gone;
+  const times = (one, what) => (one.heard[what] || []).length;
+  const wrong = (list, right) => { const bad = list.filter((one) => !right(one)); return bad.length ? `${bad.length}: ` + bad.slice(0, 3).map((one) => `${one.username} ${one.gone || JSON.stringify(Object.fromEntries(Object.entries(one.heard).map(([what, at]) => [what, at.length])))}`).join('; ') : ''; };
+  const all = (list, right, name) => check(list.every(right), name, wrong(list, right));
+  // nobody can type while the game loads the next server: what is typed then waits, and Velocity itself stops the second of two within 50 ms
+  const type = (one, line) => {
+    one.typing = (one.typing || Promise.resolve()).then(async () => {
+      while (one.client.state !== 'play' && !one.gone) await sleep(20);
+      if (!one.gone) one.client.write('chat_command', { command: line });
+      await sleep(70);
+    });
+  };
+
+  // everybody at once, as after a restart of the network
+  const players = [];
+  for (let i = 0; i < OVERLOAD; i++) {
+    players.push(crowdPlayer(`${BOT.slice(0, 8)}_${i}`));
+    if (players.length % 50 === 0) await sleep(50); // Windows refuses more than 200 that knock in the same moment
+  }
+  await waitUntil(() => players.every((one) => times(one, 'hello 0') || one.gone), 60000);
+  await sleep(1500);
+  all(players, (one) => here(one) && times(one, 'hello 0') === 1 && times(one, 'loop 0') >= 1 && !one.mistaken, `${OVERLOAD} players at once: each is greeted once, by their own name, and their loop begins`);
+  players.forEach((one) => type(one, 'ov-game'));
+  await sleep(4000);
+
+  // one loop without a pause, everybody types without a pause, and their server dies in the middle of it
+  type(players[0], 'ov-ring');
+  const typed = 5;
+  for (let i = 0; i < typed; i++) {
+    for (const what of i <= 2 ? ['skip', 'queue', 'restart'] : ['queue', 'restart']) { // the first of 'skip' may be over when they type again
+      players.forEach((one) => type(one, `ov-${what}`));
+      await sleep(120);
+    }
+    if (i === 2) {
+      // what is typed in the very moment a server dies is thrown away by Velocity itself, so nobody types until they are back
+      await Promise.all(players.map((one) => one.typing));
+      game.kill();
+      await waitUntil(() => players.every((one) => times(one, 'back 0') || one.gone), 20000);
+    }
+  }
+  const began = Date.now();
+  await waitUntil(() => players.every((one) => times(one, 'queue 1') >= typed), 3000 * typed + 15000);
+  await sleep(1500);
+  all(players, here, 'the server they are on is killed meanwhile: nobody loses the connection');
+  all(players, (one) => times(one, 'back 0') === 1, 'each is brought to the lobby and told once');
+  all(players, (one) => times(one, 'skip 0') === 1 && times(one, 'skip 1') === 1, 'a command typed three times, skip: it runs once, to its end');
+  all(players, (one) => times(one, 'restart 0') === typed && times(one, 'restart 1') === 1, `restart: it begins ${typed} times and ends once`);
+  all(players, (one) => times(one, 'queue 0') === typed && times(one, 'queue 1') === typed && one.heard['queue 0'].slice(1).every((at, i) => at >= one.heard['queue 1'][i] - 50), `queue: it runs ${typed} times, one after the other`);
+  console.log(`   the last one in the queue was over ${((Date.now() - began) / 1000).toFixed(1)} s after the last line was typed`);
+
+  // the loops went on all the time: a turn every two seconds, one loop for each player
+  const turns = (one) => one.heard['loop 0'].slice(1).map((at, i) => at - one.heard['loop 0'][i]);
+  // one that falls between two servers is heard late, and the next one soon after it: together they have to be right
+  const pace = (one) => turns(one).reduce((sum, ms) => sum + ms, 0) / turns(one).length;
+  all(players, (one) => turns(one).length >= 8 && turns(one).every((ms) => ms < 5000) && pace(one) > 1900 && pace(one) < 2500, 'each loop makes a turn every two seconds, through all of this');
+  const late = players.flatMap(turns).sort((a, b) => a - b);
+  console.log(`   from one turn to the next: middle ${late[late.length >> 1]} ms, 99 % under ${late[Math.floor(late.length * 0.99)]} ms, longest ${late[late.length - 1]} ms`);
+
+  const load = await consoleCommand(proxy, 'velocityconduit load');
+  const waits = (text, name) => Number((new RegExp(`- ${name}: [^\\n]*?(\\d+) waiting`).exec(text) || [])[1] || 0);
+  check(waits(load, 'ov-loop') === OVERLOAD, `/vc load: ${OVERLOAD} loops wait for their next turn`, linesAbout(load, /ov-/));
+  check(/- ov-ring: [^\n]*without a pause/.test(load) && /- \/ov-queue: /.test(load), 'and it names the loop without a pause, and the commands');
+  check((proxy.text.match(/ov-ring[^\n]*overload\.yml/g) || []).length === 1, 'the console said so once', linesAbout(proxy.text, /ov-ring[^\n]*overload\.yml/));
+
+  // half of them leave: what waited for them goes with them
+  const left = players.splice(0, OVERLOAD / 2);
+  left.forEach((one) => one.leave());
+  await sleep(3000);
+  const after = await consoleCommand(proxy, 'velocityconduit load');
+  check(waits(after, 'ov-loop') === OVERLOAD / 2 && !waits(after, 'ov-ring'), 'the loops of those who leave end with them', linesAbout(after, /ov-/));
+  const heard = players.map((one) => times(one, 'loop 0'));
+  await sleep(4500);
+  check(players.every((one, i) => here(one) && times(one, 'loop 0') >= heard[i] + 2), 'the others go on');
+  players.forEach((one) => one.leave());
+  await sleep(1000);
+  const errors = proxy.text.slice(proxy.text.search(DONE)).split('\n').filter((line) => /Exception|\bERROR\b|\bat com\.bachcter/.test(line) && !/unable to connect|Connection refused|Connection reset|exception encountered in .*game|game: exception encountered/i.test(line)); // Velocity's own words about the server that was killed
+  check(!errors.length, 'nothing to complain about in the log', errors.slice(0, 3).join(' | '));
 }
 
 // ---- scenario: the pictures of the README and the Modrinth page (M39) ----------------------------------------------------
@@ -2701,6 +3284,7 @@ function crowdPlayer(username) {
   for (const packet of ['disconnect', 'kick_disconnect']) client.on(packet, (p) => gone(JSON.stringify(p.reason)));
   client.on('error', (e) => gone(String(e && e.message || e)));
   client.on('end', (why) => gone(String(why || 'closed')));
+  player.client = client;
   player.leave = () => client.end('leaving');
   return player;
 }
@@ -3002,6 +3586,12 @@ async function audienceScenario(plugin, procs) {
       await animationScenario(plugin, procs);
     } else if (SCENARIO === 'stop') {
       await stopScenario(plugin, procs);
+    } else if (SCENARIO === 'commands') {
+      await commandsScenario(plugin, procs);
+    } else if (SCENARIO === 'actions') {
+      await actionsScenario(plugin, procs);
+    } else if (SCENARIO === 'overload') {
+      await overloadScenario(plugin, procs);
     } else if (SCENARIO === 'pictures') {
       await picturesScenario(plugin, procs);
     } else if (SCENARIO === 'cost') {

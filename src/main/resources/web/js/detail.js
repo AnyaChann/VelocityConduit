@@ -83,10 +83,9 @@ function loadDetail(item) {
     var actionsUrl = base + "/actions" + (slot === "actions" ? "" : "?slot=" + encodeURIComponent(slot));
     if (state.kind === "triggers") wanted.push(actionsUrl);
     else {
-      wanted.push(base + "/subcommands");
+      wanted.push(actionsUrl, base + "/parts");
       // What a type owns is learned from an earlier open of that type; the first open of a type asks for it afterwards.
       var learned = { form: { capabilities: capabilitiesByType[type] } };
-      if (commandHas(learned, "action_list")) wanted.push(actionsUrl);
       if (commandHas(learned, "step_list")) wanted.push(base + "/steps");
     }
   }
@@ -172,6 +171,8 @@ function readOnlyFields(d) {
     add("type", fieldLabel("type"), el("dd", { title: d.form.type, text: typeLabel(d.form.type, "commands") }));
     (d.form.fields || []).forEach(function (spec) {
       if (spec.key === "type" || spec.key === "enabled" || isListSpec(spec) || !spec.value) return;
+      if (spec.kind === "CONDITION_TREE") { add(spec.key, fieldLabel(spec), conditionWords(d.form, spec.key, spec.tree) || spec.value); return; }
+      if (spec.key === "missing" && /^\s*true\s*$/i.test(spec.value)) { add(spec.key, fieldLabel(spec), t("ui.missing.usage")); return; }
       var value = el("dd", { class: "mono", text: isBooleanSpec(spec) ? t(spec.value === "true" ? "ui.field.yes" : "ui.field.no") : spec.value });
       if (isLongTextSpec(spec)) {
         var seen = linePreviewBox();
@@ -205,7 +206,7 @@ function renderDetail(d) {
   var carriedInputs = {};
   if (sameDefinition) {
     // Per editor host: two hosts can use the same control id (the command form and the action form both have field-message).
-    ["command-form", "trigger-settings", "trigger-after", "nested-steps", "nested-subcommands"].forEach(function (hostId) {
+    ["command-form", "trigger-settings", "trigger-after", "nested-steps"].forEach(function (hostId) {
       var captured = captureUnsavedInputs(document.getElementById(hostId));
       if (Object.keys(captured).length) carriedInputs[hostId] = captured;
     });
@@ -284,8 +285,9 @@ function renderDetail(d) {
   var editableTriggerSettings = state.kind === "triggers" && d.canEditHere && d.trigger;
   // The words only help when nothing here is editable; an editor shows the same values as controls.
   var fields = editableCommandForm || editableTriggerSettings ? null : readOnlyFields(d);
-  var hasEditableActions = d.canEditHere &&
-    ((state.kind === "commands" && commandHas(d, "action_list")) || state.kind === "triggers");
+  var hasSteps = state.kind === "commands" && commandHas(d, "step_list"), hasActions = state.kind === "triggers" || commandHas(d, "action_list");
+  // A command of any kind can be typed in other ways, each with its own actions: where there are none its part of the page stays away.
+  var hasEditableActions = d.canEditHere && (state.kind === "triggers" || !!d.form);
   // One rail carries every editable part: each part is a stage whose header says what it is set to.
   var railHost = null;
   if (d.canEditHere && (state.kind === "triggers" ? !!d.trigger : !!d.form)) {
@@ -333,15 +335,21 @@ function renderDetail(d) {
       renderCommandForm(d.form, d.name, true);
     }
     runStage = stageEl("run", { id: "stage-run" });
+    if (!hasActions && !hasSteps) runStage.root.classList.add("in-more");
     stageParent.appendChild(runStage.root);
+    if (hasSteps) {
+      runStage.body.appendChild(el("div", { id: "nested-steps", class: "editor" }, [el("p", { class: "muted", text: t("ui.renderDetail.loadingSteps") })]));
+      nestedState.stepEdit = null;
+      loadNested("steps");
+    }
     var slotTabs = actionSlotTabs();
     if (slotTabs) {
       runStage.body.appendChild(slotTabs);
       runStage.body.appendChild(el("p", { id: "action-slot-help", class: "muted small slot-help", text: actionSlotHelp(currentActionSlot()) }));
     }
-    runStage.body.appendChild(el("div", { id: "action-editor", class: "editor" }, [
+    runStage.body.appendChild(el("div", { id: "action-editor", class: "editor" }, hasActions ? [
       el("p", { class: "muted", text: t("ui.renderDetail.loadingActionBlocks") })
-    ]));
+    ] : []));
     var previewDetails = el("details", { id: "preview-fold", class: "preview-fold" }, [
       el("summary", { text: t("ui.renderDetail.preview") }),
       el("div", { id: "action-preview-content" }, [el("p", { class: "muted", text: t("ui.renderDetail.loadingDraftPreview") })])
@@ -351,6 +359,7 @@ function renderDetail(d) {
       state.openFolds = state.openFolds || Object.create(null);
       state.openFolds["preview-fold"] = previewDetails.open;
     });
+    previewDetails.hidden = !hasActions;
     runStage.body.appendChild(previewDetails);
     if (state.kind === "triggers") {
       afterStage = stageEl("after", { id: "stage-after" });
@@ -365,28 +374,21 @@ function renderDetail(d) {
   if (triggerSettingsHost) renderTriggerSettings(d.trigger, d.name);
   state.keptConditions = null;
 
-  // M13F F4.2/F4.3: nested builders for a command. Steps only exist on a console_command; subcommands on any command.
-  var hasNested = state.kind === "commands" && d.canEditHere;
-  if (hasNested && commandHas(d, "step_list")) {
-    runStage = stageEl("run", { id: "stage-run" });
-    runStage.body.appendChild(el("div", { id: "nested-steps", class: "editor" }, [el("p", { class: "muted", text: t("ui.renderDetail.loadingSteps") })]));
-    stageParent.appendChild(runStage.root);
-    nestedState.stepEdit = null;
-    loadNested("steps");
-  }
-  if (hasNested) {
+  // M13F F4.3: the subcommands of a command, drawn with its actions (parts.js)
+  if (state.kind === "commands" && hasEditableActions) {
     var subsStage = stageEl("subs", { id: "sub-fold", open: false });
     subsStage.body.appendChild(el("div", { id: "nested-subcommands", class: "editor" }, [el("p", { class: "muted", text: t("ui.renderDetail.loadingSubcommands") })]));
     stageParent.appendChild(subsStage.root);
-    nestedState.subEdit = null;
-    loadNested("subcommands");
   }
-  // Where nothing can be changed they are plain lists; renderNested shows one when there is something in it.
+  // Where nothing can be changed they are plain lists; one is shown when there is something in it.
   if (state.kind === "commands" && !d.canEditHere) {
-    [commandHas(d, "step_list") ? "steps" : null, "subcommands"].filter(Boolean).forEach(function (which) {
-      doesPanel.appendChild(el("section", { class: "timeline", hidden: true }, [el("h3"), el("div", { id: "nested-" + which })]));
-      loadNested(which);
-    });
+    if (hasSteps) {
+      doesPanel.appendChild(el("section", { class: "timeline", hidden: true }, [el("h3"), el("div", { id: "nested-steps" })]));
+      loadNested("steps");
+    }
+    var others = el("section", { class: "timeline", id: "still-parts" });
+    doesPanel.appendChild(others);
+    loadStillParts(others);
   }
 
   renderFlow();
@@ -569,7 +571,7 @@ function setDefinitionEnabled(enabled) {
 // M13F F4.2 / F4.3: the console_command step list and the one-level subcommand builder. Both read and write through
 // /steps and /subcommands, which go through the shared core operations, and re-render from the server's response.
 // Steps are a mapping on disk: the keys shown are the stored keys and are never renamed by an edit or a move.
-var nestedState = { stepEdit: null, subEdit: null };
+var nestedState = { stepEdit: null };
 
 function loadNested(which) {
   if (!state.detail) return;

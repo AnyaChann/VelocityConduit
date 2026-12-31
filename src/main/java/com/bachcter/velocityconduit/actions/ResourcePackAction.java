@@ -53,7 +53,7 @@ public final class ResourcePackAction implements OutcomeAction {
 
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
-      Player player = context.player();
+      Player player = context.receiver();
       if (player == null || !player.isActive()) {
          return CompletableFuture.completedFuture(ActionOutcome.failure(Text.of("runtime.resourcePack.noPlayer")));
       }
@@ -73,5 +73,10 @@ public final class ResourcePackAction implements OutcomeAction {
       } catch (RuntimeException e) {
          return CompletableFuture.completedFuture(ActionOutcome.error(Text.of("runtime.resourcePack.failed", "url", this.url), e));
       }
+   }
+
+   @Override
+   public boolean isHeavy() {
+      return true;
    }
 }

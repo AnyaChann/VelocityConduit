@@ -65,34 +65,41 @@ public final class ConditionRegistry {
     * of guessing; adding a condition that reads an existing fact needs no preview code.
     */
    public enum Fact {
-      PLAYER_NAME,
-      SERVER,
-      PERMISSIONS,
-      FIRST_JOIN,
-      AUTH_METHOD,
-      ONLINE_PLAYERS,
+      PLAYER_NAME(2),
+      SERVER(0),
+      PERMISSIONS(4),
+      FIRST_JOIN(0),
+      AUTH_METHOD(0),
+      ONLINE_PLAYERS(0),
       /** M17F: the player's variables (state file) */
-      PLAYER_VARS,
+      PLAYER_VARS(3),
       /** M17F: the proxy's clock (time) */
-      CLOCK,
+      CLOCK(1),
       /** M17F: a random draw (chance) */
-      RANDOM,
+      RANDOM(1),
       /** M17F: the protocol of the player's client */
-      CLIENT_VERSION,
+      CLIENT_VERSION(0),
       /** M17F: how often the player ran a trigger (state file) */
-      TRIGGER_RUNS,
+      TRIGGER_RUNS(3),
       /** M17F.2: the client's language */
-      LOCALE,
+      LOCALE(1),
       /** M17F.2: the client's brand */
-      CLIENT_BRAND,
+      CLIENT_BRAND(1),
       /** M17F.2: the players on a backend server now */
-      SERVER_PLAYERS,
+      SERVER_PLAYERS(2),
       /** M17F.3: when the player was last seen before this visit */
-      LAST_SEEN,
+      LAST_SEEN(2),
       /** M32c: what another plugin answers through the API; a dry run never asks it */
-      PLUGIN,
+      PLUGIN(9),
       /** No fact declared: a preview cannot evaluate it. */
-      NONE
+      NONE(9);
+
+      /** M43b: about what it costs to read it, see {@link Condition#cost}. */
+      final int cost;
+
+      Fact(int cost) {
+         this.cost = cost;
+      }
    }
 
    public record Leaf(String id, Scope scope, ValueKind kind, Object defaultValue, String help, List<String> options,

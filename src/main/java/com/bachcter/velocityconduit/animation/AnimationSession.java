@@ -431,7 +431,7 @@ final class AnimationSession {
             this.send(Player::resetTitle);
          }
          if ((places & Animation.BOSS_BAR) != 0) {
-            this.shown.forEach(boss -> this.send(one -> one.hideBossBar(boss.bar)));
+            this.shown.forEach(boss -> this.send(one -> com.bachcter.velocityconduit.actions.ShownBars.hide(one, boss.bar)));
             this.shown.clear();
          }
       }
@@ -594,9 +594,9 @@ final class AnimationSession {
          for (Boss boss : AnimationSession.this.bosses) {
             boolean plays = boss.seen.plays(time) && boss.bar != null;
             if (plays && this.shown.add(boss)) {
-               this.send(one -> one.showBossBar(boss.bar));
+               this.send(one -> com.bachcter.velocityconduit.actions.ShownBars.show(one, boss.bar));
             } else if (!plays && this.shown.remove(boss)) {
-               this.send(one -> one.hideBossBar(boss.bar));
+               this.send(one -> com.bachcter.velocityconduit.actions.ShownBars.hide(one, boss.bar));
             }
          }
       }

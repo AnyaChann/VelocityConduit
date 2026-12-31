@@ -40,6 +40,25 @@ public final class ActionNames {
          return "resource_pack";
       }
 
+      // M43d
+      if (action instanceof WaitForAction) {
+         return "wait_for";
+      }
+
+      if (action instanceof ForEachAction) {
+         return "for_each";
+      }
+
+      if (action instanceof ServerListAction servers) {
+         return servers.adds() ? "add_server" : "remove_server";
+      }
+
+      if (action instanceof SetGlobalAction || action instanceof StopSoundAction || action instanceof ClearChatAction || action instanceof ClearBossbarAction
+         || action instanceof PluginMessageAction || action instanceof ServerLinksAction || action instanceof SetCookieAction || action instanceof ServerCommandAction) {
+         String words = action.getClass().getSimpleName().replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
+         return words.substring(0, words.length() - "_action".length());
+      }
+
       // M32d: another plugin's action is named by the type it was written as
       if (action instanceof PluginAction plugin) {
          return plugin.type();

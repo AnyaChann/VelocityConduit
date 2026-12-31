@@ -98,10 +98,12 @@ Nút **Sửa** cho bạn gõ thẳng vào đó. **Đưa vào bản nháp** kiể
 
 ## Một lệnh
 
-- **Lệnh** gồm loại, dòng lệnh người chơi gõ và các trường của loại đã chọn. Trường bắt buộc có dấu sao. Bí danh, quyền, thời gian chờ và âm thanh nằm trong [Tuỳ chọn khác](#tuy-chon-khac) cho tới khi bạn dùng tới.
+- **Lệnh** gồm loại, dòng lệnh người chơi gõ và các trường của loại đã chọn. Trường bắt buộc có dấu sao. Những gì gõ được sau tên lệnh nằm ngay bên dưới, mỗi đối số một hàng: tên, loại, và có thể bỏ trống hay không. Bí danh, quyền, thời gian chờ và mọi thứ khác một lệnh có thể đòi hỏi nằm trong [Tuỳ chọn khác](#tuy-chon-khac) cho tới khi bạn dùng tới; xem [Lệnh: đi sâu hơn](commands).
 - **Thời gian chờ** (`cooldown`) buộc cùng một người chơi phải đợi giữa hai lần chạy, ví dụ `30s`, `10m` hoặc `2h`. Họ được báo còn phải đợi bao lâu. Mỗi lệnh con có thời gian chờ riêng, hoặc không có. Người chơi có quyền `velocityconduit.cooldown.bypass` không bao giờ phải đợi, và khởi động lại proxy sẽ xoá mọi lượt chờ.
-- **Hành động** có ở loại **Chuỗi hành động** (`sequence`): bạn có thể thêm, sửa, sao chép, sắp xếp lại hoặc xoá từng hành động; chúng chạy lần lượt từ trên xuống dưới. Với loại **Các bước console** (`console_command`), phần này liệt kê các bước, chạy theo thứ tự.
-- **Lệnh con** chứa một cấp lệnh con, mỗi lệnh con có loại và các trường riêng. Lệnh thuộc loại nào cũng có thể có lệnh con; khi chưa có lệnh con nào, phần này nằm trong **Tuỳ chọn khác**.
+- **Hành động** có ở loại **Chuỗi hành động** (`sequence`): bạn có thể thêm, sửa, sao chép, sắp xếp lại hoặc xoá từng hành động; chúng chạy lần lượt từ trên xuống dưới. **Thêm hành động** mở một ô tìm: gõ điều bạn muốn nó làm, ví dụ `âm thanh` hoặc `đếm ngược`. Với loại **Các bước console** (`console_command`), phần này liệt kê các bước, chạy theo thứ tự.
+- **Đổi thành hành động**, cạnh loại lệnh, viết lại một dạng ngắn như thông báo hoặc lối tắt tới server thành danh sách hành động, để bạn thêm được âm thanh, khoảng nghỉ hoặc nhánh. Nó cho xem trước những dòng nào thay đổi.
+- **Các cách gõ khác**, trong **Tuỳ chọn khác**, thêm một nhánh có đối số và hành động riêng.
+- **Lệnh con** chứa các lệnh nằm dưới lệnh này, sâu tới tám cấp, mỗi lệnh con có loại, các trường và hành động riêng. Lệnh thuộc loại nào cũng có thể có lệnh con; khi chưa có lệnh con nào, phần này nằm trong **Tuỳ chọn khác**.
 - Trường mà loại đã chọn không dùng vẫn nằm trong file và được liệt kê trên trang. Nó được dùng lại khi bạn đổi loại về như cũ.
 
 ## Một trigger
@@ -117,6 +119,16 @@ Các điều kiện của một trigger đọc như một câu, bắt đầu b�
 Phía dưới, dòng **Có chạy cho** kiểm tra các điều kiện với một người chơi đang online. Không có gì được chạy; mỗi điều kiện cho thấy nó đúng hay không.
 
 > Điều kiện quyết định trigger có được chạy hay không. Khi các điều kiện không thoả mãn thì không có gì chạy, kể cả danh sách **Khi thất bại**.
+
+## Hành động nằm trong hành động
+
+**Rẽ nhánh**, **Ngẫu nhiên**, **Lặp lại**, **Với từng người chơi** và **Chờ tới khi** chứa những hành động của riêng chúng. Chúng treo trên đường sáng như các nhánh, mỗi nhánh có dấu **+** riêng ở cuối. Những gì đứng sau các nhánh lại nằm trên đường chính.
+
+- **Điều kiện hoặc trọng số** nằm ở đầu nhánh; bấm vào để đổi. Các nút bên cạnh dời, sao chép và gỡ nhánh, còn **Thêm nhánh** cho một nhánh mới.
+- **Mũi tên** ở đầu nhánh gập nhánh lại. Khi gập, nó ghi trong đó có bao nhiêu hành động.
+- Mở một hành động, và **Cho ai** cùng **Chỉ khi** nằm dưới các trường của nó. Biểu tượng phễu trên hàng cũng đặt **Chỉ khi**. Khi đã đặt, cả hai hiện ngay trên hàng.
+
+Từng loại làm gì, kèm ví dụ: [Hành động: đi sâu hơn](actions).
 
 ## Công cụ viết chữ
 
@@ -145,6 +157,7 @@ Nút **Xem trong game**, cạnh tên của lệnh hoặc trigger, phát tất c�
 - **Ngoài ra không có gì xảy ra.** Lệnh, việc chuyển server, biến và các trigger mà nó sẽ khởi động đều được bỏ qua và liệt kê ra. Không có gì bị tính: thời gian chờ, giới hạn hay lần chạy gần đây đều giữ nguyên.
 - Nó vẫn phát khi định nghĩa đang tắt, hoặc khi các điều kiện không cho chạy. Muốn biết nó có chạy hay không, hãy dùng [Chạy thử](#chay-thu).
 - Tin nhắn gửi cho mọi người chỉ hiện cho bạn.
+- Trong nhiều nhánh, chỉ một nhánh được phát: nhánh đầu, hoặc nhánh hay ra nhất. Chọn nhánh khác ở bên cạnh màn hình. **Lặp lại** phát mười vòng đầu.
 - Mỗi khoảng chờ được rút còn tối đa 5 giây; thanh boss hoặc tiêu đề ở lại lâu hơn sẽ biến mất sau 10 giây, còn hoạt ảnh dừng sau một phút. Thời gian thật được ghi bên cạnh.
 - Giá trị chỉ có khi chạy thật, chẳng hạn nội dung ai đó gõ, được hiện dưới dạng `<message>`.
 - **Dừng** kết thúc ngay trong game, **Phát lại** phát thêm một lần. Với lệnh có lệnh con, hãy chọn lệnh con muốn xem.
@@ -224,12 +237,13 @@ Dữ liệu được tải khi bạn mở thẻ này và khi bạn nhấn **Làm
 - **Người chơi theo server:** server đông nhất đứng đầu.
 - **Sắp chạy:** những gì sẽ chạy theo giờ, và những gì lặp lại sau bao lâu. Giờ hiển thị theo múi giờ của bạn. Khi một lịch được viết theo múi giờ khác, đưa chuột vào để xem giờ gốc của nó.
 - **Vừa chạy:** mỗi trigger kèm số lần chạy, số lần lỗi và lần chạy cuối. Nhấn tên để mở [lần chạy gần đây](#lan-chay-gan-day) của nó.
+- **Mức tải trong giờ qua:** plugin đã làm việc bao lâu, và những lệnh, trigger nào tốn nhiều công nhất. **Lâu nhất** là lần nó bận lâu nhất một mạch. **Đang chờ** là số lần chạy đang ở một khoảng chờ. **Bị làm chậm** đánh dấu trigger tự gọi lại chính mình mà không nghỉ: hãy thêm một bước `delay` cho nó.
 
 Khi trang đang mở, các con số tự cập nhật sau mỗi vài giây và mọi hàng giữ nguyên vị trí. Những chỗ cần xử lý được tìm khi mở trang, sau khi một thay đổi được tải, và khi bạn nhấn **Kiểm tra lại**. Trang này nói về những gì đang được tải, không xét bản nháp đang mở, và không thay đổi gì.
 
 Một trigger bị lỗi ở lại trong danh sách cho đến khi được sửa, hoặc đã chạy tốt suốt một ngày. Các số đếm chỉ nằm trong bộ nhớ: khởi động lại proxy sẽ đếm lại từ đầu.
 
-Trong chat hoặc console, `/velocityconduit check` liệt kê những chỗ cần xử lý.
+Trong chat hoặc console, `/velocityconduit check` liệt kê những chỗ cần xử lý, còn `/velocityconduit load` cho xem mức tải.
 
 ## Wiki cạnh trình chỉnh sửa
 

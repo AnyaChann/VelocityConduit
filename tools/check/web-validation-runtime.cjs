@@ -54,7 +54,7 @@ var src = scriptFiles.map(function (file) { return fs.readFileSync(file, "utf8")
 // Drop the DOMContentLoaded boot (it would call the /api endpoints) and expose the functions under test.
 src = src.replace(/document\.addEventListener\("DOMContentLoaded"[\s\S]*$/, "");
 src += "\nwindow.__i18n = { installLocaleBundle: installLocaleBundle, installLanguageList: installLanguageList, t: t, tx: tx, diagText: diagText, feedbackDetail: feedbackDetail, tn: tn, I18N: I18N, normalizeLocale: normalizeLocale, renderWikiMarkdown: renderWikiMarkdown, sanitizeWikiPageId: sanitizeWikiPageId, wikiSlug: wikiSlug, referenceEntries: referenceEntries, sanitizeWikiIndex: sanitizeWikiIndex };\n";
-src += "\nwindow.__t = { showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, currentActionSlot: currentActionSlot, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
+src += "\nwindow.__t = { tree: function () { return tree; }, showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, currentActionSlot: currentActionSlot, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
 
 var html = [
   "<!doctype html><body>",
@@ -512,7 +512,7 @@ setTimeout(function () {
   T.discardUnsavedInputs(hostD);
   check(typedD.value === "base" && !typedD.hasAttribute("data-unsaved-input"), "42. a committed form is reset to its baseline, not restored as unsaved");
 
-  check(["steps", "subcommands", "actions", "form", "field", "trigger"].every(function (route) {
+  check(["steps", "subcommands", "usages", "actions", "form", "field", "trigger"].every(function (route) {
       return T.GUARDED_ROUTE.test("/api/commands/alpha/" + route);
     }) && T.GUARDED_ROUTE.test("/api/triggers/t/actions?slot=on_failure") && !T.GUARDED_ROUTE.test("/api/commands/alpha/enabled"),
     "43. step, subcommand and slot writes carry the Draft revision like every other Draft write");
@@ -555,14 +555,17 @@ setTimeout(function () {
   T.nestedState.stepEdit = "first";
   check(T.findValidationTarget(stepRow, { area: "Steps" }) === d.getElementById("step-row-5"), "45d. another step's form is not marked");
   T.nestedState.stepEdit = null;
+  // the parts of a command (M43c) have their fields in the panel that stands open under the row
+  T.state.kind = "commands";
+  T.state.detail = { name: "alpha", form: {} };
   var subField = d.createElement("input");
-  subField.id = "sub-field-message";
+  subField.id = "part-field-message";
   nestedHost.appendChild(subField);
   var subRow = { level: "ERROR", detail: "x", field: "subcommands.help.message" };
   check(T.findValidationTarget(subRow, { area: "Subcommands" }) === d.getElementById("sub-row-help"), "45e. a subcommand problem targets the child's row");
-  T.nestedState.subEdit = "help";
+  T.tree().panel = { part: "help", node: subField };
   check(T.findValidationTarget(subRow, { area: "Subcommands" }) === subField, "45f. or its form field while it is being edited");
-  T.nestedState.subEdit = null;
+  T.tree().panel = null;
   check(T.findValidationTarget({ level: "ERROR", detail: "x", field: "subcommands.gone.message", actionIndex: 1 }, { area: "Subcommands" }) !== d.getElementById("action-block-1"),
     "45g. a problem of a child that is not shown never marks an action block of the top-level list");
 
@@ -830,7 +833,7 @@ setTimeout(function () {
     var catalogue = JSON.parse(fs.readFileSync(path.join(root, "tools", "check", "fixtures", "reference-catalog.json"), "utf8"));
     var expected = {
       commandTypes: catalogue.commandTypes.length + (catalogue.commonCommandFields.length ? 1 : 0),
-      actionTypes: catalogue.actionTypes.length,
+      actionTypes: catalogue.actionTypes.length + ((catalogue.commonActionFields || []).length ? 1 : 0),
       events: catalogue.events.length,
       conditions: catalogue.conditions.leaves.length + catalogue.conditions.groups.length,
       // M17h: the page also lists every value a trigger run fills, and one entry for command parameters

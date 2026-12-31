@@ -32,6 +32,10 @@ public final class ActionParser {
     * this length loads and runs in 0.2 s; beyond it, a script that writes files has most likely gone wrong.
     */
    public static final int MAX_ACTIONS = 10_000;
+   /** M43d: so many lists may stand inside one another; a story that needs more is easier to read as triggers. */
+   public static final int MAX_INSIDE = 8;
+   /** Branches of one action. Beyond it, a script that writes files has most likely gone wrong. */
+   public static final int MAX_BRANCHES = 1_000;
    private static final int MAX_TICKS = (int)(MAX_DURATION_MILLIS / 50L);
    /** Action vocabularies are derived from the registry so parser and editor stay in sync. */
    private static List<String> types(ActionTypeRegistry registry, boolean allowRunTrigger) {
@@ -48,9 +52,13 @@ public final class ActionParser {
     * list it is in ({@code actions}, {@code on_failure}, {@code on_error}). It also builds the dotted {@code fieldPath}
     * of a field inside that entry, so a diagnostic from a handler list names the handler list and never the primary one.
     */
-   public static record ActionLocation(String where, int index, Diagnostic.Kind kind, String listKey) {
+   public static record ActionLocation(String where, int index, Diagnostic.Kind kind, String listKey, Inside inside) {
       public ActionLocation(String where, int index, Diagnostic.Kind kind) {
          this(where, index, kind, "actions");
+      }
+
+      public ActionLocation(String where, int index, Diagnostic.Kind kind, String listKey) {
+         this(where, index, kind, listKey, new Inside(ActionTypeRegistry.builtIn(), "", kind == Diagnostic.Kind.TRIGGER, false, 0, index, false));
       }
 
       String path() {
@@ -63,7 +71,26 @@ public final class ActionParser {
 
       /** M32d: public so another plugin's action (parsed outside this package) can mark the field it is about. */
       public Diagnostic diagnostic(String code, String key) {
-         return Diagnostic.of(code, key == null ? this.path() : this.path(key), this.index, this.kind);
+         return Diagnostic.of(code, key == null ? this.path() : this.path(key), this.inside.outermost(), this.kind);
+      }
+
+      /** M43d: the conditions a list of this kind can have. */
+      com.bachcter.velocityconduit.triggers.ConditionRegistry conditions() {
+         return this.inside.registry().conditions();
+      }
+   }
+
+   /**
+    * M43d: what an action that holds lists has to know to read them.
+    *
+    * @param label     the command or trigger, for the console
+    * @param depth     how many lists stand around this one
+    * @param outermost the action of the outermost list it stands in, from 1
+    * @param loop      whether a {@code repeat} is around it
+    */
+   public record Inside(ActionTypeRegistry registry, String label, boolean allowRunTrigger, boolean proxyWide, int depth, int outermost, boolean loop) {
+      private Inside of(int outermost) {
+         return new Inside(this.registry, this.label, this.allowRunTrigger, this.proxyWide, this.depth, outermost, this.loop);
       }
    }
 
@@ -154,29 +181,12 @@ public final class ActionParser {
          return null;
       }
 
-      List<ActionSequence.Step> steps = new ArrayList<>();
-      boolean hasAction = false;
-
-      for (int index = 0; index < entries.size(); index++) {
-         ActionLocation at = new ActionLocation(where + " > action " + (index + 1), index + 1, kind, listKey);
-         Map<String, Object> fields = asFields(entries.get(index));
-         if (fields == null) {
-            problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.eachEntrySectionLikeType"), at.diagnostic(Diagnostic.Codes.ACTION_NOT_SECTION, null));
-            continue;
-         }
-
-         ActionSequence.Step step = parseEntry(fields, parameters, at, problems, allowRunTrigger, proxyWide, registry);
-         if (step != null) {
-            steps.add(step);
-            hasAction |= !step.isDelay();
-         }
-      }
-
+      List<ActionSequence.Step> steps = steps(entries, parameters, where, problems, kind, listKey, new Inside(registry, label, allowRunTrigger, proxyWide, 0, 0, false));
       if (problems.errors() > errorsBefore) {
          return null;
       }
 
-      if (!hasAction) {
+      if (steps.stream().allMatch(ActionSequence.Step::isDelay)) {
          problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.fieldActionsOnlyContainsDelays"), Diagnostic.of(Diagnostic.Codes.ACTIONS_ONLY_DELAYS, listKey, null, kind));
          return null;
       }
@@ -197,7 +207,81 @@ public final class ActionParser {
       return ActionSequence.create(label, steps);
    }
 
-   private static Map<String, Object> asFields(Object entry) {
+   /** @param inside where the list stands; its {@code outermost} is 0 for a list that is itself the outermost */
+   private static List<ActionSequence.Step> steps(
+      List<?> entries, List<CommandParameter> parameters, String where, Problems problems, Diagnostic.Kind kind, String listKey, Inside inside
+   ) {
+      List<ActionSequence.Step> steps = new ArrayList<>();
+      for (int index = 0; index < entries.size(); index++) {
+         ActionLocation at = new ActionLocation(where + " > action " + (index + 1), index + 1, kind, listKey, inside.of(inside.outermost() == 0 ? index + 1 : inside.outermost()));
+         Map<String, Object> fields = asFields(entries.get(index));
+         if (fields == null) {
+            problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.eachEntrySectionLikeType"), at.diagnostic(Diagnostic.Codes.ACTION_NOT_SECTION, null));
+            continue;
+         }
+
+         ActionSequence.Step step = parseEntry(fields, parameters, at, problems, inside.allowRunTrigger(), inside.proxyWide(), inside.registry());
+         if (step != null) {
+            steps.add(step);
+         }
+      }
+
+      return steps;
+   }
+
+   /**
+    * M43d: a list inside the action at {@code at}.
+    *
+    * @param raw        what stands there
+    * @param key        its place in the action, for instance {@code branches.2.actions}
+    * @param prose      the same for people, for instance {@code branch 2}; empty when the action has only this list
+    * @param required   whether it must hold an action; otherwise an empty one is as good as none
+    * @param loop       whether it runs in turns; null when it does if the list around it does
+    * @param withPlayer whether it runs for a player although the list around it may not
+    * @return null after reporting an error
+    */
+   static ActionSequence inner(
+      Object raw, String key, String prose, boolean required, List<CommandParameter> parameters, Boolean loop, boolean withPlayer, ActionLocation at, Problems problems
+   ) {
+      Inside around = at.inside();
+      String where = prose.isEmpty() ? at.where() : at.where() + " > " + prose;
+      String listKey = at.path(key);
+      Diagnostic place = Diagnostic.of(Diagnostic.Codes.ACTIONS_EMPTY, listKey, around.outermost(), at.kind());
+      if (raw != null && !(raw instanceof List<?>)) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.listOfActions", "key", key.substring(key.lastIndexOf('.') + 1)), place);
+         return null;
+      }
+
+      List<?> entries = raw == null ? List.of() : (List<?>)raw;
+      if (entries.isEmpty() && required) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.fieldActionsEmpty"), place);
+         return null;
+      }
+
+      if (around.depth() + 1 > MAX_INSIDE) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.tooDeep", "max", MAX_INSIDE), place);
+         return null;
+      }
+
+      if (entries.size() > MAX_ACTIONS) {
+         problems.error(where, com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.tooManyActions", "count", entries.size(), "max", MAX_ACTIONS), place);
+         return null;
+      }
+
+      int errorsBefore = problems.errors();
+      Inside inside = new Inside(around.registry(), around.label(), around.allowRunTrigger(), around.proxyWide() && !withPlayer, around.depth() + 1, around.outermost(), loop == null ? around.loop() : loop);
+      List<ActionSequence.Step> steps = steps(entries, parameters, where, problems, at.kind(), listKey, inside);
+      if (problems.errors() > errorsBefore) {
+         return null;
+      }
+
+      AnimationAction.join(steps);
+      // the console says where: "welcome > action 3 > branch 2: action 1 ..."
+      String way = where.substring(where.indexOf(" > action ") < 0 ? 0 : where.indexOf(" > action "));
+      return ActionSequence.create(around.label() + way, steps);
+   }
+
+   static Map<String, Object> asFields(Object entry) {
       if (entry instanceof Section section) {
          return new LinkedHashMap<>(section.getStringRouteMappedValues(false));
       }
@@ -224,7 +308,9 @@ public final class ActionParser {
       }
 
       if (hasDelay) {
-         return parseDelay(fields, at, problems);
+         ActionSequence.Step pause = parseDelay(fields, at, problems);
+         ActionCheck when = check(fields, ActionTypeRegistry.IF, proxyWide, at, problems);
+         return pause == null || when == null ? null : when == ALWAYS ? pause : new ActionSequence.Step(null, pause.delayMillis(), when, null, false);
       }
 
       if (!hasType) {
@@ -285,11 +371,48 @@ public final class ActionParser {
       // The registry's field contract is the accepted-key list: no parse method keeps its own allow-list.
       warnUnknown(fields, registered.acceptedKeys(), registered.requiredKeys(), at, problems);
       Action action = registered.handler().parse(fields, parameters, allowRunTrigger, proxyWide, at, problems);
-      return action == null || problems.errors() > errorsBefore ? null : ActionSequence.Step.of(action);
+      ActionCheck when = registered.shares(ActionTypeRegistry.IF) ? check(fields, ActionTypeRegistry.IF, proxyWide, at, problems) : ALWAYS;
+      Recipients to = registered.shares(ActionTypeRegistry.TO) ? to(registered, fields, parameters, proxyWide, at, problems) : null;
+      boolean waits = registered.shares(ActionTypeRegistry.WAIT) && Boolean.TRUE.equals(bool(fields, ActionTypeRegistry.WAIT, at, problems));
+      return action == null || problems.errors() > errorsBefore ? null : new ActionSequence.Step(action, 0L, when == ALWAYS ? null : when, to, waits);
+   }
+
+   private static final ActionCheck ALWAYS = context -> null;
+
+   /** M43d: conditions in a field of an action: {@link #ALWAYS} when there are none, null after reporting what is wrong. */
+   static ActionCheck check(Map<String, Object> fields, String key, boolean proxyWide, ActionLocation at, Problems problems) {
+      Object raw = fields.get(key);
+      if (raw == null || raw instanceof List<?> list && list.isEmpty()) {
+         return ALWAYS;
+      }
+
+      return com.bachcter.velocityconduit.triggers.Facts.read(raw, at.where() + " > " + key, proxyWide, problems, at.conditions());
+   }
+
+   /** M43d: who an action is for; null for the player it runs for. */
+   private static Recipients to(ActionTypeRegistry.Type type, Map<String, Object> fields, List<CommandParameter> parameters, boolean proxyWide, ActionLocation at, Problems problems) {
+      Object raw = fields.get(ActionTypeRegistry.TO);
+      if (raw == null) {
+         if (proxyWide) {
+            problems.error(at.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.actionParser.toNeeded", "type", type.id()), at.diagnostic(Diagnostic.Codes.FIELD_MISSING, ActionTypeRegistry.TO));
+         }
+         return null;
+      }
+
+      if (proxyWide) {
+         for (ActionTypeRegistry.Field field : type.fields()) {
+            Object value = fields.get(field.key());
+            String text = value instanceof List<?> list ? list.stream().map(String::valueOf).collect(Collectors.joining("\n")) : value instanceof String one ? one : "";
+            CommandValidator.rejectPlayerPlaceholders(text, field.key(), at.where(), problems);
+         }
+      }
+
+      Recipients found = Recipients.read(raw, ActionTypeRegistry.TO, parameters, proxyWide, at, problems);
+      return found == null || !found.others() ? null : found;
    }
 
    private static ActionSequence.Step parseDelay(Map<String, Object> fields, ActionLocation at, Problems problems) {
-      warnUnknown(fields, Set.of(ActionTypeRegistry.DELAY_FIELD.key()), Set.of(), at, problems);
+      warnUnknown(fields, Set.of(ActionTypeRegistry.DELAY_FIELD.key(), ActionTypeRegistry.IF), Set.of(), at, problems);
       Duration duration = duration(fields.get("delay"), "delay", at, problems);
       return duration == null ? null : ActionSequence.Step.delay(duration.toMillis());
    }
@@ -737,7 +860,7 @@ public final class ActionParser {
       return null;
    }
 
-   private static String scalar(Object raw) {
+   static String scalar(Object raw) {
       if (raw == null || raw instanceof Section || raw instanceof Map || raw instanceof List) {
          return null;
       }
@@ -746,7 +869,7 @@ public final class ActionParser {
       return text.isEmpty() ? null : text;
    }
 
-   private static String requiredText(Map<String, Object> fields, String key, boolean allowList, ActionLocation at, Problems problems) {
+   static String requiredText(Map<String, Object> fields, String key, boolean allowList, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
          String found = fields.keySet().stream().filter(other -> !other.equals(key) && com.bachcter.velocityconduit.util.DidYouMean.nearestField(other, List.of(key)).isPresent()).findFirst().orElse(null);
@@ -819,7 +942,7 @@ public final class ActionParser {
       return value;
    }
 
-   private static double decimal(Map<String, Object> fields, String key, double fallback, double min, double max, ActionLocation at, Problems problems) {
+   static double decimal(Map<String, Object> fields, String key, double fallback, double min, double max, ActionLocation at, Problems problems) {
       Object raw = fields.get(key);
       if (raw == null) {
          return fallback;
@@ -887,7 +1010,7 @@ public final class ActionParser {
     * The unknown fields of one entry, each once. A required field that is missing and has a near-miss here
     * ("text" for "message") is left to the missing-required error, which names the near-miss itself: one mistake, one message.
     */
-   private static void warnUnknown(Map<String, Object> fields, Set<String> allowed, Set<String> required, ActionLocation at, Problems problems) {
+   static void warnUnknown(Map<String, Object> fields, Set<String> allowed, Set<String> required, ActionLocation at, Problems problems) {
       for (String key : fields.keySet()) {
          if (!allowed.contains(key)) {
             // M34a: a field another plugin would call by this name, or a typo of one that is allowed here

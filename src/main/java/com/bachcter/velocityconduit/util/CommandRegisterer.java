@@ -1,18 +1,23 @@
 package com.bachcter.velocityconduit.util;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.proxy.Player;
+import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.i18n.Messages;
 import com.bachcter.velocityconduit.VelocityConduit;
+import com.bachcter.velocityconduit.triggers.ConditionContext;
+import com.bachcter.velocityconduit.types.ArgumentType;
 import com.bachcter.velocityconduit.types.BaseCommand;
 import com.bachcter.velocityconduit.types.CommandCooldowns;
 import com.bachcter.velocityconduit.types.CommandParameter;
+import com.bachcter.velocityconduit.types.Reached;
 import java.util.List;
+import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 
 public class CommandRegisterer {
@@ -22,7 +27,7 @@ public class CommandRegisterer {
     */
    @FunctionalInterface
    public interface Executor {
-      int execute(BaseCommand command, CommandContext<CommandSource> context) throws CommandSyntaxException;
+      int execute(Reached reached, CommandContext<CommandSource> context) throws CommandSyntaxException;
    }
 
    /** M32b: told when a player uses a command definition and holds its permission (the API posts ConduitCommandUseEvent). */
@@ -32,13 +37,50 @@ public class CommandRegisterer {
        * @param command the command definition the line names
        * @param reached the definition that runs: {@code command} itself, or one of its subcommands
        */
-      void used(BaseCommand command, BaseCommand reached, com.velocitypowered.api.proxy.Player player, String line);
+      void used(BaseCommand command, BaseCommand reached, Player player, String line);
    }
 
    private static volatile UseListener useListener;
 
-   /** M38d: who ran which command when; one for the life of the proxy, so a reload does not end a wait. */
-   private static final CommandCooldowns COOLDOWNS = new CommandCooldowns();
+   /** M38d: who ran which command when, and what they are asked or wait for; one for the life of the proxy, so a reload does not end a wait. */
+   private static final CommandUse.Memory MEMORY = new CommandUse.Memory(new CommandCooldowns(), new Confirmations(System::nanoTime), new Warmups(System::nanoTime, ActionSequence.proxyScheduler()));
+
+   private static volatile ArgumentType.Facts facts = ArgumentType.Facts.ANY;
+   private static volatile Function<String, com.bachcter.velocityconduit.actions.ChainLink> chains = typed -> null;
+
+   /**
+    * M43c: what the commands ask the rest of the plugin.
+    *
+    * @param where what a player's conditions can look at now
+    * @param known the servers there are and who has been here
+    */
+   public static void connect(Function<Player, ConditionContext> where, ArgumentType.Facts known) {
+      com.bachcter.velocityconduit.triggers.Facts.use(where);
+      facts = known;
+   }
+
+   /** M43d: lets the actions of a command start triggers. @param links gives what they need for that, by what is typed */
+   public static void chains(Function<String, com.bachcter.velocityconduit.actions.ChainLink> links) {
+      chains = links;
+   }
+
+   static com.bachcter.velocityconduit.actions.ChainLink chainOf(String typed) {
+      return chains.apply(typed);
+   }
+
+   private static ArgumentType.Facts facts() {
+      return facts;
+   }
+
+   static ConditionContext standing(Player player) {
+      return com.bachcter.velocityconduit.triggers.Facts.of(player);
+   }
+
+   /** M43c: a player has left the proxy: what they were asked is forgotten. */
+   public static void left(Player player) {
+      MEMORY.confirmations().left(player.getUniqueId());
+      com.bachcter.velocityconduit.actions.PrivateMessages.left(player);
+   }
 
    /** M32b: the one listener of command uses, or null for none. */
    public static void onUse(UseListener listener) {
@@ -62,97 +104,34 @@ public class CommandRegisterer {
    }
 
    /**
-    * The Brigadier tree of one command under {@code label} (its name, or one of its aliases): its parameters in order,
-    * then one literal per subcommand with that subcommand's own parameters. The proxy registers this tree and the
+    * The Brigadier tree of one command under {@code label} (its name, or one of its aliases): its arguments in order, for
+    * each way to type it ({@link CommandTree}), then its subcommands with theirs. The proxy registers this tree and the
     * dry run parses a typed line with the very same one, so both read a line alike. Null when the command's own
     * parameters cannot be registered (a greedy or optional parameter that is not the last one).
     *
-    * @param log whether to log why a command or subcommand is skipped (the proxy does; the dry run reports it itself)
+    * @param log whether the proxy asks: then it is logged why a command or subcommand is skipped, and a typed server or player has to be one it knows; the dry run reports the first itself and knows nothing of the second
     */
    public static LiteralArgumentBuilder<CommandSource> tree(String label, BaseCommand command, List<BaseCommand> children, Executor executor, boolean log) {
-      LiteralArgumentBuilder<CommandSource> root = BrigadierCommand.literalArgumentBuilder(label);
-      boolean parameters = hasParameters(command);
-      if (!parameters || firstParameterOptional(command)) {
-         root.executes(context -> executor.execute(command, context));
+      if (!validateParameters(command, log)) {
+         return null;
       }
 
-      if (parameters) {
-         if (!validateParameters(command, log)) {
-            return null;
-         }
-
-         root.then(buildParameterChain(command, 0, executor));
+      List<BaseCommand> below = children == null ? List.of() : children.stream().filter(child -> validateParameters(child, log)).toList();
+      if (command.children() != children) {
+         command.adopt(below);
       }
 
-      if (children != null) {
-         for (BaseCommand child : children) {
-            root.then(buildSubcommand(child, executor, log));
-         }
-      }
-
-      return root;
-   }
-
-   private static LiteralArgumentBuilder<CommandSource> buildSubcommand(BaseCommand command, Executor executor, boolean log) {
-      LiteralArgumentBuilder<CommandSource> node = BrigadierCommand.literalArgumentBuilder(command.name);
-      boolean parameters = hasParameters(command);
-      if (!parameters || firstParameterOptional(command)) {
-         node.executes(context -> executor.execute(command, context));
-      }
-
-      if (parameters) {
-         if (!validateParameters(command, log)) {
-            return node;
-         }
-
-         node.then(buildParameterChain(command, 0, executor));
-      }
-
-      return node;
-   }
-
-   static RequiredArgumentBuilder<CommandSource, ?> buildParameterChain(BaseCommand command, int index, Executor executor) {
-      CommandParameter parameter = command.parameters.get(index);
-      RequiredArgumentBuilder<CommandSource, String> node = parameter.createArgumentBuilder();
-      boolean last = index == command.parameters.size() - 1;
-      // the line may end here when this is the last parameter, or when the next one (which is then the last) is
-      // optional: "/warp lobby" for "/warp [target:word] [note:greedy_string?]"
-      if (last || command.parameters.get(index + 1).isOptional()) {
-         node.executes(context -> executor.execute(command, context));
-      }
-
-      if (!last) {
-         node.then(buildParameterChain(command, index + 1, executor));
-      }
-
-      return node;
-   }
-
-   private static boolean hasParameters(BaseCommand command) {
-      return command.parameters != null && !command.parameters.isEmpty();
-   }
-
-   private static boolean firstParameterOptional(BaseCommand command) {
-      return hasParameters(command) && command.parameters.get(0).isOptional();
+      return new CommandTree(executor, log ? CommandRegisterer::facts : () -> ArgumentType.Facts.ANY).build(label, command, below, 0);
    }
 
    private static boolean validateParameters(BaseCommand command, boolean log) {
-      List<CommandParameter> parameters = command.parameters;
-
-      for (int index = 0; index < parameters.size(); index++) {
+      List<CommandParameter> parameters = command.parameters == null ? List.of() : command.parameters;
+      for (int index = 0; index < parameters.size() - 1; index++) {
          CommandParameter parameter = parameters.get(index);
-         String type = parameter.type == null ? "" : parameter.type.replace("?", "");
-         if ("greedy_string".equalsIgnoreCase(type) && index != parameters.size() - 1) {
+         boolean greedy = parameter.argument().kind() == ArgumentType.Kind.GREEDY_STRING;
+         if (greedy || parameter.isOptional() && !parameters.get(index + 1).isOptional()) {
             if (log) {
-               Usefuls.log(Messages.server("log.register.greedyLast", "parameter", parameter.name));
-               Usefuls.log(Messages.server("log.register.skipped", "command", command.name));
-            }
-            return false;
-         }
-
-         if (parameter.isOptional() && index != parameters.size() - 1) {
-            if (log) {
-               Usefuls.log(Messages.server("log.register.optionalLast", "parameter", parameter.name));
+               Usefuls.log(Messages.server(greedy ? "log.register.greedyLast" : "log.register.optionalLast", "parameter", parameter.name));
                Usefuls.log(Messages.server("log.register.skipped", "command", command.name));
             }
             return false;
@@ -171,54 +150,50 @@ public class CommandRegisterer {
    }
 
    /**
-    * What the proxy's tree of {@code root} runs at each executable node: the permission check, the cooldown (M38d), the
-    * use reported to {@link #onUse} (M32b), then the command. Public so a check can drive the very same executor.
+    * What the proxy's tree of {@code root} runs at each executable node: the permission check, then the command as
+    * {@link CommandUse} lets it start. Public so a check can drive the very same executor.
     */
    public static Executor proxyExecutor(BaseCommand root) {
-      return proxyExecutor(root, COOLDOWNS);
+      return (reached, context) -> execute(root, reached, context, MEMORY);
    }
 
    /** The same with its own memory of the last runs, for a check that moves the clock. */
    public static Executor proxyExecutor(BaseCommand root, CommandCooldowns cooldowns) {
-      return (reached, context) -> executeWithPermission(root, reached, context, cooldowns);
+      return proxyExecutor(root, cooldowns, new Confirmations(System::nanoTime), new Warmups(System::nanoTime, ActionSequence.proxyScheduler()));
    }
 
-   /** Whether the player has to wait; they are told how long. A subcommand has its own cooldown and its own wait. */
-   private static boolean mustWait(BaseCommand root, BaseCommand command, com.velocitypowered.api.proxy.Player player, CommandCooldowns cooldowns) {
-      if (command.cooldownMillis() <= 0L || player.hasPermission(CommandCooldowns.BYPASS)) {
-         return false;
-      }
-
-      String name = command == root ? root.name : root.name + " " + command.name;
-      long left = cooldowns.tryRun(player.getUniqueId(), name, command.cooldownMillis());
-      if (left > 0L) {
-         player.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(player, "chat.command.cooldown",
-            "command", "/" + name, "time", CommandCooldowns.words(Messages.language(player), left)))));
-      }
-
-      return left > 0L;
+   /** M43c: the same with all of its own memory. */
+   public static Executor proxyExecutor(BaseCommand root, CommandCooldowns cooldowns, Confirmations confirmations, Warmups warmups) {
+      CommandUse.Memory memory = new CommandUse.Memory(cooldowns, confirmations, warmups);
+      return (reached, context) -> execute(root, reached, context, memory);
    }
 
-   private static int executeWithPermission(BaseCommand root, BaseCommand command, CommandContext<CommandSource> context, CommandCooldowns cooldowns) throws CommandSyntaxException {
+   private static int execute(BaseCommand root, Reached reached, CommandContext<CommandSource> context, CommandUse.Memory memory) {
       CommandSource source = context.getSource();
-      if (!hasPermission(source, command.permission)) {
-         sendNoPermission(source);
-         return 1;
-      }
-
-      if (source instanceof com.velocitypowered.api.proxy.Player player && mustWait(root, command, player, cooldowns)) {
-         return 1;
-      }
-
-      UseListener listener = useListener;
-      if (listener != null && source instanceof com.velocitypowered.api.proxy.Player player) {
-         try {
-            listener.used(root, command, player, context.getInput());
-         } catch (RuntimeException ignored) {
-            // telling other plugins must never stop the command
+      BaseCommand command = reached.command();
+      for (BaseCommand one : CommandUse.both(command)) {
+         if (!hasPermission(source, one.permission)) {
+            sendNoPermission(source);
+            return 1;
          }
       }
 
-      return command.run(context);
+      if (!(source instanceof Player player)) {
+         return command.run(context); // it says that only a player can use it
+      }
+
+      switch (reached.what()) {
+         case FITS -> new CommandUse(root, reached, player, context.getInput(), memory, useListener).begin();
+         case WRONG -> CommandUse.sayWrong(player, reached);
+         default -> {
+            if (command.rules().missing() == null) {
+               return BrigadierCommand.FORWARD; // as always: the server behind says that it does not know the line
+            }
+
+            CommandUse.sayMissing(player, command.owner(), reached, command.rules().missing());
+         }
+      }
+
+      return 1;
    }
 }

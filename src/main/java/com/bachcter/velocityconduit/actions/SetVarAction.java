@@ -29,6 +29,10 @@ public final class SetVarAction implements OutcomeAction {
       return this.name;
    }
 
+   String value() {
+      return this.value;
+   }
+
    public PlayerVars.Op op() {
       return this.op;
    }
@@ -36,12 +40,12 @@ public final class SetVarAction implements OutcomeAction {
    @Override
    public CompletionStage<ActionOutcome> runWithOutcome(ExecutionContext context) {
       StateStore store = PlayerVars.store();
-      if (context.player() == null || store == null) {
+      if (context.receiver() == null || store == null) {
          return CompletableFuture.completedFuture(ActionOutcome.failure(com.bachcter.velocityconduit.i18n.Text.of("diag.playerVars.noPlayer")));
       }
 
       String filled = this.value == null ? null : context.fill(this.value, this.parameters);
-      PlayerVars.Change change = store.changeVar(context.player().getUniqueId(), this.name, this.op, filled);
+      PlayerVars.Change change = store.changeVar(context.receiver().getUniqueId(), this.name, this.op, filled);
       return CompletableFuture.completedFuture(change.ok() ? ActionOutcome.success() : ActionOutcome.failure(change.reason()));
    }
 }

@@ -29,7 +29,7 @@ public final class TablistAction implements Action {
 
    @Override
    public void run(ExecutionContext context) {
-      Player player = context.player();
+      Player player = context.receiver();
       if (player == null) {
          return;
       }

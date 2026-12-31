@@ -50,7 +50,7 @@ textarea.field-textarea:hover:not(:focus) { border-color: var(--border-hover); }
 textarea.field-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
 textarea.field-textarea:disabled { opacity: .55; }
 .field-inputs > label:has(+ .field-control > textarea) { align-self: start; padding-top: 9px; }
-.field-inputs > label:has(+ .field-control > :is(.param-list, .field-hint, .trigger-condition-suggest)) { align-self: start; padding-top: 8px; }
+.field-inputs > label:has(+ .field-control > :is(.command-args, .use-set, .own-words, .field-hint, .act-to, .trigger-condition-suggest, .trigger-condition-editor)) { align-self: start; padding-top: 8px; }
 .field-hint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 
 /* Line-numbered "Server view": one row per real line the server will show (no colours) */
@@ -279,7 +279,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { outline: 1px
 @container stage-body (max-width: 560px) {
   .field-inputs { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .field-inputs > label { margin-top: 8px; }
-  .field-inputs > label:has(+ .field-control > textarea), .field-inputs > label:has(+ .field-control > :is(.param-list, .field-hint, .trigger-condition-suggest)) { padding-top: 0; }
+  .field-inputs > label:has(+ .field-control > textarea), .field-inputs > label:has(+ .field-control > :is(.command-args, .use-set, .own-words, .field-hint, .act-to, .trigger-condition-suggest, .trigger-condition-editor)) { padding-top: 0; }
 }
 .field-inputs > label.required::after { content: " *"; color: var(--danger-text); }
 

@@ -216,6 +216,14 @@ async function run(id, port) {
     say(await value() === "Join our <underlined>Discord</underlined> server", "Ctrl+U underlines", await value());
     await page.keyboard.press("Control+u");
     if (!how.touch) {
+      // the field is saved when it is left for a tool: the form is drawn anew, and the keyboard is still on that tool
+      var saved = page.waitForResponse(function (r) { return r.request().method() === "POST" && /\/api\/commands\/info\/form$/.test(r.url()); });
+      await page.locator(field).evaluate(function (node) { window.vcOld = node; node.value += "!"; node.dispatchEvent(new Event("input", { bubbles: true })); node.dispatchEvent(new Event("change", { bubbles: true })); });
+      await page.locator(tool("insert")).focus();
+      await saved;
+      await page.waitForFunction(function () { return !window.vcOld.isConnected; });
+      say(await page.evaluate(function () { return document.activeElement.dataset.tool; }) === "insert", "a save that draws the form anew leaves the keyboard on its tool", await focus());
+      await page.locator(field).evaluate(function (node) { node.value = node.value.slice(0, -1); node.dispatchEvent(new Event("input", { bubbles: true })); });
       await page.locator(tool("colour")).focus();
       await page.keyboard.press("ArrowRight");
       say(await page.evaluate(function () { return document.activeElement.dataset.tool; }) === "bold", "the arrows go from tool to tool");
@@ -350,8 +358,8 @@ async function run(id, port) {
 
     // ---- a subcommand ----
     await open("commands", "reload_all");
-    await press("#nested-subcommands li.block .block-open");
-    field = "#sub-field-message";
+    await press("#nested-subcommands .way > .way-head > .way-open");
+    field = "#part-field-message";
     await page.waitForSelector(field);
     await mark("quick");
     await style("bold", 1);
@@ -367,8 +375,8 @@ async function run(id, port) {
     async function action(name, slot) {
       await open("triggers", name);
       if (slot) await press("#action-slot-tab-" + slot);
-      await page.evaluate(function () { document.getElementById("action-add-fold").open = true; });
-      await page.locator("#action-editor select").first().evaluate(function (node) { node.value = "message"; node.dispatchEvent(new Event("change", { bubbles: true })); });
+      await page.waitForFunction(function () { var list = document.getElementById("action-editor"); return list && !list.inert && document.querySelector("#action-add > .act-plus"); });
+      await page.evaluate(function () { document.querySelector("#action-add > .act-plus").click(); var find = document.querySelector("#action-add .pick-input"); find.value = "message"; find.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("#action-add .pick-item[data-id='" + "message" + "']").click(); });
       await page.waitForSelector(field);
       await page.locator(field).fill("Hi ");
       await mark("");

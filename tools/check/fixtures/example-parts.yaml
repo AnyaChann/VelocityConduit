@@ -1,0 +1,53 @@
+# M43c: commands with everything that can stand below one, for the mock server (VC_MOCK_PARTS=1) and web-parts-acceptance.cjs.
+commands:
+  warp:
+    command: /warp
+    missing: true
+    actions:
+    - type: message
+      message: "<gray>Places: <white>shop, arena, mine"
+    on_failure:
+    - type: message
+      message: "<red>That place is closed."
+    usages:
+    - arguments: "[place:choice(shop,arena,mine)]"
+      warmup: 3s
+      actions:
+      - type: connect
+        server: "%place%"
+      - type: message
+        message: "<green>Welcome to %place%"
+    - arguments: "[place:choice(shop,arena,mine)] [who:player]"
+      permission: network.staff
+      conditions:
+      - server: lobby
+      actions:
+      - type: message
+        message: "<gray>You asked for %who%."
+    subcommands:
+      help:
+        aliases: [h]
+        actions:
+        - type: message
+          message: "<gray>Type /warp and a place."
+      set:
+        permission: network.admin
+        subcommands:
+          place:
+            command: /place [name:word]
+            confirm: 15s
+            actions:
+            - type: console_command
+              command: setwarp %name%
+            - delay: 1s
+            - type: sound
+              sound: ui.button.click
+          icon:
+            type: message_self
+            command: /icon
+            message: "<gray>Not yet."
+  who:
+    type: list
+    command: /who
+    line: "<gray>- <white>%player_name%"
+    header: "<aqua>Online: %list_count%"

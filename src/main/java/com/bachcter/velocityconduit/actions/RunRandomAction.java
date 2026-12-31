@@ -35,6 +35,11 @@ public final class RunRandomAction implements Action {
       random = replacement == null ? () -> ThreadLocalRandom.current().nextDouble() : replacement;
    }
 
+   /** A number in [0, 1). */
+   static double draw() {
+      return random.getAsDouble();
+   }
+
    /** One call per possible target, in the order written. */
    public List<RunTriggerAction> choices() {
       return this.choices;
@@ -60,6 +65,6 @@ public final class RunRandomAction implements Action {
 
    @Override
    public void run(ExecutionContext context) {
-      this.pick(random.getAsDouble()).run(context);
+      this.pick(draw()).run(context);
    }
 }

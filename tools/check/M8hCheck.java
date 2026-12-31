@@ -1216,14 +1216,15 @@ public class M8hCheck {
       check(source.plain().contains("reload ") && source.plain().contains("[Edit]"), "the subcommand listing shows each child with an Edit button");
       source.clear();
       run(env, source, "velocityconduit editor sub show cc reload");
-      check(source.plain().contains("inactive, kept: aliases"), "a subcommand's own screen shows aliases as inactive");
+      check(!source.plain().contains("inactive, kept: aliases") && source.plain().contains("aliases"), "a subcommand's own screen shows its aliases");
 
       run(env, source, "velocityconduit editor sub add cc info message_self command=\"cc info\" message=\"info text\"");
       check(com.bachcter.velocityconduit.editor.SubcommandForms.names(draft(env).get().document(), "cc").equals(List.of("reload", "info")),
          "a subcommand add appends the child");
       run(env, source, "velocityconduit editor sub add cc deep message_self aliases=[x] command=\"cc deep\" message=m");
-      check(com.bachcter.velocityconduit.editor.SubcommandForms.names(draft(env).get().document(), "cc").equals(List.of("reload", "info")),
-         "aliases cannot be added to a subcommand");
+      check(com.bachcter.velocityconduit.editor.SubcommandForms.names(draft(env).get().document(), "cc").equals(List.of("reload", "info", "deep")),
+         "a subcommand may be added with aliases");
+      run(env, source, "velocityconduit editor sub delete cc deep");
 
       run(env, source, "velocityconduit editor sub edit cc reload message_self");
       var document = draft(env).get().document();

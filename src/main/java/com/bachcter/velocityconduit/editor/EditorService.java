@@ -510,7 +510,8 @@ public final class EditorService {
             }
             int integer = (int)value;
             int min = switch (key) {
-               case "chain.max-depth", "chain.max-runs" -> 1;
+               case "chain.max-depth" -> 1;
+               case "chain.max-runs" -> ChainSettings.NO_LIMIT;
                case "chain.retries" -> 0;
                case "editor.backups.max-per-file" -> ManagedFileWriter.MIN_KEEP_BACKUPS;
                default -> Integer.MIN_VALUE;

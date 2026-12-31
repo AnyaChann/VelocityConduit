@@ -222,6 +222,11 @@
 [data-command-type="console_command"] .event-card-icon::before { --ic: var(--ic-terminal); }
 [data-command-type="server"] .event-card-icon::before { --ic: var(--ic-shuffle); }
 [data-command-type="alias"] .event-card-icon::before, [data-command-type="redirect"] .event-card-icon::before { --ic: var(--ic-link); }
+[data-command-type="list"] .event-card-icon::before { --ic: var(--ic-layers); }
+[data-command-type="find"] .event-card-icon::before { --ic: var(--ic-find); }
+[data-command-type="reply"] .event-card-icon::before { --ic: var(--ic-reply); }
+[data-command-type="toggle"] .event-card-icon::before { --ic: var(--ic-toggle); }
+[data-command-type="block"] .event-card-icon::before { --ic: var(--ic-shield); }
 .event-card:hover { border-color: var(--line-strong); background: var(--panel-3); }
 .event-card:has(input:checked) { border-color: var(--accent); }
 
@@ -238,9 +243,6 @@
 .stage-body > .trigger-after { margin-top: 0; padding-top: 0; border-top: 0; }
 
 /* M36e: what each [name:type] of a command takes, under the command itself */
-.param-list { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
-.param-list li { display: inline-flex; align-items: baseline; gap: 6px; }
-.param-list code { font-family: var(--mono); font-size: 12px; color: var(--text); }
 .event-chosen-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 8px; gap: 6px 8px; }
 .event-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; flex: 0 1 auto; }
 .event-chip { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13px; padding: 0 6px 0 0; gap: 4px; }

@@ -1,5 +1,7 @@
 package com.bachcter.velocityconduit.triggers;
 
+import java.util.Set;
+
 /** A validated trigger condition. Pure: it only looks at the {@link ConditionContext}. */
 @FunctionalInterface
 public interface Condition {
@@ -21,12 +23,40 @@ public interface Condition {
    }
 
    /**
+    * M43b: the servers (lower case) without which it cannot hold, or null when it can hold anywhere. A look at everybody
+    * leaves out what cannot hold where a player is.
+    */
+   default Set<String> servers() {
+      return null;
+   }
+
+   /** M43b: about what it costs to ask, from 0 for what is at hand to 9 for what another plugin answers. {@link #test} asks the cheap ones first. */
+   default int cost() {
+      return 5;
+   }
+
+   /**
     * A condition that names itself when it fails, from a check that only answers true or false.
     *
     * @param label the condition as written, for example {@code server: [lobby]}
     */
    static Condition labeled(String label, Condition check) {
+      return labeled(label, check, check.cost());
+   }
+
+   /** The same, knowing what it costs to ask. */
+   static Condition labeled(String label, Condition check, int cost) {
       return new Condition() {
+         @Override
+         public Set<String> servers() {
+            return check.servers();
+         }
+
+         @Override
+         public int cost() {
+            return cost;
+         }
+
          @Override
          public boolean test(ConditionContext context) {
             return check.test(context);

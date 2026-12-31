@@ -29,6 +29,27 @@ public final class ActionSchema {
       return registry.kindOf(key);
    }
 
+   /** The kind of a field of this type; a field the type does not have reads as in {@link #kindOf(ActionTypeRegistry, String)}. */
+   public static FieldKind kindOf(ActionTypeRegistry registry, String type, String key) {
+      ActionTypeRegistry.Type registered = registry.find(type);
+      if (registered != null) {
+         for (List<ActionTypeRegistry.Field> fields : List.of(registered.fields(), registered.commonFields())) {
+            for (ActionTypeRegistry.Field field : fields) {
+               if (field.key().equals(key)) {
+                  return field.kind();
+               }
+            }
+         }
+      }
+
+      return ActionTypeRegistry.IF.equals(key) ? FieldKind.CONDITION_TREE : registry.kindOf(key);
+   }
+
+   /** Whether the type itself has a field of this kind. */
+   public static boolean holds(ActionTypeRegistry registry, String type, String key, FieldKind kind) {
+      return registry.fieldsOf(type).stream().anyMatch(field -> field.key().equals(key) && field.kind() == kind);
+   }
+
    /** The action types offered for a scope, in form order (delay is always offered last, as a special entry). */
    public static List<String> types(ActionTypeRegistry registry, ActionTypeRegistry.Scope scope) {
       List<String> types = new ArrayList<>(registry.types(scope));
@@ -44,19 +65,37 @@ public final class ActionSchema {
       return DELAY.equals(normalise(type));
    }
 
-   /** The fields of an action type (never includes {@code type} itself, or {@code delay} for a delay entry). */
+   /**
+    * The fields of an action type (never includes {@code type} itself, or {@code delay} for a delay entry): its own ones,
+    * then those many types share ({@link ActionTypeRegistry.Type#commonFields}).
+    */
    public static List<FieldSpec> fieldsOf(ActionTypeRegistry registry, String type) {
       String normalised = normalise(type);
       if (normalised.equals(DELAY)) {
-         return List.of(FieldSpec.required(ActionTypeRegistry.DELAY_FIELD.key(), ActionTypeRegistry.DELAY_FIELD.help()));
+         return List.of(FieldSpec.required(ActionTypeRegistry.DELAY_FIELD.key(), ActionTypeRegistry.DELAY_FIELD.help()), spec(ActionTypeRegistry.IF_FIELD));
       }
 
       List<FieldSpec> fields = new ArrayList<>();
       for (ActionTypeRegistry.Field field : registry.fieldsOf(normalised)) {
-         fields.add(new FieldSpec(field.key(), field.required(), field.help(), field.kind(), field.formatted(), field.offer()));
+         fields.add(spec(field));
+      }
+
+      ActionTypeRegistry.Type registered = registry.find(normalised);
+      if (registered != null) {
+         registered.commonFields().forEach(field -> fields.add(spec(field)));
       }
 
       return List.copyOf(fields);
+   }
+
+   private static FieldSpec spec(ActionTypeRegistry.Field field) {
+      return new FieldSpec(field.key(), field.required(), field.help(), field.kind(), field.formatted(), field.offer());
+   }
+
+   /** Whether many types have this field of a type, so a form can keep it apart from what the type is about. */
+   public static boolean isCommon(ActionTypeRegistry registry, String type, String key) {
+      ActionTypeRegistry.Type registered = registry.find(type);
+      return registered == null ? ActionTypeRegistry.IF.equals(key) : registered.commonFields().stream().anyMatch(field -> field.key().equals(key));
    }
 
    public static NodeSpec form(ActionTypeRegistry registry, String type) {
@@ -84,6 +123,7 @@ public final class ActionSchema {
       keys.add("type");
       keys.add(DELAY);
       keys.addAll(registry.allFieldKeys());
+      keys.addAll(List.of(ActionTypeRegistry.TO, ActionTypeRegistry.IF, ActionTypeRegistry.WAIT));
       return keys;
    }
 

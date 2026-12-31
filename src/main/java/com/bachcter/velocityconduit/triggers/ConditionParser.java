@@ -97,12 +97,45 @@ public final class ConditionParser {
       return allOf(List.copyOf(parts));
    }
 
+   /** M43b: the cheap ones first, for whoever only wants to know whether they hold. */
+   private static Condition[] cheapFirst(List<Condition> conditions) {
+      return conditions.stream().sorted(java.util.Comparator.comparingInt(Condition::cost)).toArray(Condition[]::new);
+   }
+
+   private static int cost(List<Condition> conditions) {
+      return conditions.stream().mapToInt(Condition::cost).max().orElse(0);
+   }
+
    /** Every part must hold; {@link Condition#failure} names the first one that does not (and evaluates no further). */
    private static Condition allOf(List<Condition> all) {
+      Condition[] quick = cheapFirst(all);
+      int cost = cost(all);
+      Set<String> servers = null;
+      for (Condition condition : all) {
+         Set<String> its = condition.servers();
+         if (its != null && servers != null) {
+            servers = new LinkedHashSet<>(servers);
+            servers.retainAll(its);
+         } else if (its != null) {
+            servers = its;
+         }
+      }
+
+      Set<String> only = servers;
       return new Condition() {
          @Override
+         public Set<String> servers() {
+            return only;
+         }
+
+         @Override
+         public int cost() {
+            return cost;
+         }
+
+         @Override
          public boolean test(ConditionContext context) {
-            for (Condition condition : all) {
+            for (Condition condition : quick) {
                if (!condition.test(context)) {
                   return false;
                }
@@ -191,7 +224,7 @@ public final class ConditionParser {
 
       Condition check = leaf.player().parse(value, at, problems);
       // M20: a leaf names itself as written when it fails, so the run history can say which condition stopped a trigger
-      return check == null ? null : Condition.labeled(describe(key, value), check);
+      return check == null ? null : Condition.labeled(describe(key, value), check, leaf.fact().cost);
    }
 
    static Condition server(Object value, String at, Problems problems) {
@@ -200,8 +233,18 @@ public final class ConditionParser {
          return null;
       }
 
-      Set<String> allowed = lowerCase(names);
-      return context -> context.server() != null && allowed.contains(context.server().toLowerCase(Locale.ROOT));
+      Set<String> allowed = Collections.unmodifiableSet(lowerCase(names));
+      return new Condition() {
+         @Override
+         public Set<String> servers() {
+            return allowed;
+         }
+
+         @Override
+         public boolean test(ConditionContext context) {
+            return context.server() != null && allowed.contains(context.server().toLowerCase(Locale.ROOT));
+         }
+      };
    }
 
    static Condition permission(Object value, String at, Problems problems) {
@@ -351,10 +394,34 @@ public final class ConditionParser {
          }
 
          List<Condition> any = List.copyOf(parts);
+         Condition[] quick = cheapFirst(any);
+         int cost = cost(any);
+         Set<String> servers = new LinkedHashSet<>();
+         for (Condition condition : any) {
+            Set<String> its = condition.servers();
+            if (its == null) {
+               servers = null; // one of them can hold anywhere
+               break;
+            }
+
+            servers.addAll(its);
+         }
+
+         Set<String> only = servers;
          return new Condition() {
             @Override
+            public Set<String> servers() {
+               return only;
+            }
+
+            @Override
+            public int cost() {
+               return cost;
+            }
+
+            @Override
             public boolean test(ConditionContext context) {
-               for (Condition condition : any) {
+               for (Condition condition : quick) {
                   if (condition.test(context)) {
                      return true;
                   }
@@ -393,6 +460,11 @@ public final class ConditionParser {
       // 'not' fails exactly when the conditions inside it all hold: it names itself as written
       String label = describe(kind, value);
       return new Condition() {
+         @Override
+         public int cost() {
+            return inner.cost();
+         }
+
          @Override
          public boolean test(ConditionContext context) {
             return !inner.test(context);

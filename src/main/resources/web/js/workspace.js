@@ -95,7 +95,8 @@ window.addEventListener("pagehide", function () { tabsSend("bye"); });
 // committed value changed in the meantime is not restored but kept for copying (the per-field baseline rule).
 var RECOVERY_KEY = "velocityconduit:m15-recovery:v1";
 var RECOVERY_LIMITS = { scopes: 5, fields: 40, value: 16384, total: 131072, ttlMs: 4 * 60 * 60 * 1000, debounceMs: 400, label: 80 };
-var RECOVERY_HOSTS = ["command-form", "trigger-settings", "trigger-after", "nested-steps", "nested-subcommands", "action-fields", "yaml-editor"];
+var RECOVERY_HOSTS = ["command-form", "trigger-settings", "trigger-after", "nested-steps", "action-fields", "yaml-editor"];
+var RECOVERY_PART = /^[A-Za-z0-9_.\/-]{0,200}(#\d{1,4})?$/; // which part of a command it stands in (ways.js)
 var RECOVERY_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 var RECOVERY_SLOTS = { actions: true, on_failure: true, on_error: true };
 var recoveryTimer = null;
@@ -169,7 +170,7 @@ function sanitizeRecoveryEntry(raw, now) {
   var action = null;
   var a = raw.action;
   if (a && typeof a === "object" && (a.mode === "add" || a.mode === "edit") && RECOVERY_SLOTS[a.slot] === true && typeof a.type === "string" && /^[A-Za-z0-9_.-]{0,64}$/.test(a.type)) {
-    action = { mode: a.mode, slot: a.slot, type: a.type, index: typeof a.index === "number" && a.index >= 0 && a.index < 10000 && Math.floor(a.index) === a.index ? a.index : null };
+    action = { mode: a.mode, part: typeof a.part === "string" && RECOVERY_PART.test(a.part) ? a.part : "", slot: a.slot, type: a.type, index: typeof a.index === "number" && a.index >= 0 && a.index < 10000 && Math.floor(a.index) === a.index ? a.index : null };
   }
   return { savedAt: raw.savedAt, hosts: hosts, action: action, skipped: typeof raw.skipped === "number" && raw.skipped > 0 && raw.skipped < 1000 ? Math.floor(raw.skipped) : 0 };
 }
@@ -281,8 +282,7 @@ function collectConfigInputs() {
 // What the add/edit action form was doing, so a restore can reopen it the same way.
 function currentActionFormState() {
   if (!formState || !formState.select || !document.body.contains(formState.select)) return null;
-  var slot = state.kind === "triggers" ? currentActionSlot() : "actions";
-  return { mode: formState.editIndex === null ? "add" : "edit", slot: slot, type: formState.editIndex === null ? String(formState.select.value || "") : String(formState.editType || ""), index: formState.editIndex === null ? null : formState.editIndex };
+  return { mode: formState.editIndex === null ? "add" : "edit", part: formState.place.part, slot: formState.place.slot, type: formState.editIndex === null ? String(formState.select.value || "") : String(formState.editType || ""), index: formState.editIndex === null ? null : formState.editIndex };
 }
 
 function mergeRecoveryHosts(older, newer) {
@@ -432,27 +432,19 @@ function renderRecoveryBanner() {
 // Brings the add/edit action form into the state the record was taken in. "wait" means the editor has not loaded yet.
 function prepareRecoveredActionForm(action) {
   if (!action) return "ok";
-  if (!formState || !formState.select || !document.body.contains(formState.select)) return "wait";
-  var slot = state.kind === "triggers" ? currentActionSlot() : "actions";
-  if (action.slot !== slot) return "fail";
+  if (!treeHere()) return "wait";
+  var place = { part: action.part || "", slot: action.slot }, open = formState.select && samePlace(formState.place, place);
+  if (state.kind === "triggers" && place.slot !== currentActionSlot()) return "fail";
   if (action.mode === "edit") {
-    var items = flowStore().actions[action.slot];
-    if (!items) return "wait";
-    var item = items[action.index];
+    var item = itemsAt(place)[action.index];
     if (!item || item.type !== action.type) return "fail";
-    if (formState.editIndex !== action.index) fillForm(item);
-    return "ok";
+    return open && formState.editIndex === action.index || openAction(place, action.index) ? "ok" : "fail";
   }
-  if (formState.editIndex !== null) return "fail";
-  if (action.type && formState.select.value !== action.type) {
-    if (!formState.schemas || !formState.schemas[action.type]) return "fail";
-    formState.select.value = action.type;
-    if (formState.select._selectUiSync) formState.select._selectUiSync();
-    formState.currentSpecs = formState.schemas[action.type];
-    renderFieldInputs(formState.currentSpecs);
-  }
-  openAddFold("action-add-fold");
-  return "ok";
+  if (open && formState.editIndex === null && formState.select.value === action.type) return "ok";
+  if (formState.select || !(tree.alist.schemas || {})[action.type] || !addHost(place)) return "fail";
+  closeAct();
+  tree.at = { place: place, index: null };
+  return openForm(place, null, action.type) ? "ok" : "fail";
 }
 
 // One field of the record against the page as it is now: "ok" (restored), "kept" (the person already typed here),
@@ -563,7 +555,7 @@ function sanitizeDetailRoute(raw) {
   var edit = raw.edit;
   if (edit && typeof edit === "object" && RECOVERY_SLOTS[edit.slot] === true && typeof edit.index === "number" && edit.index >= 0 && edit.index < 10000 && Math.floor(edit.index) === edit.index
     && typeof edit.type === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(edit.type)) {
-    out.edit = { slot: edit.slot, index: edit.index, type: edit.type };
+    out.edit = { part: typeof edit.part === "string" && RECOVERY_PART.test(edit.part) ? edit.part : "", slot: edit.slot, index: edit.index, type: edit.type };
   }
   if (raw.folds && typeof raw.folds === "object") {
     Object.keys(raw.folds).slice(0, 64).forEach(function (id) { if (/^[a-z0-9-]{1,64}$/.test(id) && typeof raw.folds[id] === "boolean") out.folds[id] = raw.folds[id]; });
@@ -582,7 +574,7 @@ function currentDetailRoute() {
   var folds = {};
   Object.keys(state.openFolds || {}).slice(0, 64).forEach(function (id) { if (/^[a-z0-9-]{1,64}$/.test(id) && typeof state.openFolds[id] === "boolean") folds[id] = state.openFolds[id]; });
   var slot = state.kind === "triggers" && state.actionSlotFor === state.kind + ":" + state.detail.name ? state.actionSlot : null;
-  var edit = formState && formState.editIndex !== null && formState.editType ? { slot: state.kind === "triggers" ? (state.actionSlot || "actions") : "actions", index: formState.editIndex, type: formState.editType } : null;
+  var edit = formState.editIndex !== null && formState.editType && formState.place ? { part: formState.place.part, slot: formState.place.slot, index: formState.editIndex, type: formState.editType } : null;
   return { kind: state.kind, name: state.detail.name, slot: slot, edit: edit, folds: folds, testPlayer: state.conditionTestPlayer || "" };
 }
 
@@ -594,7 +586,7 @@ function applySavedDetailRoute(saved) {
   state.openFolds = state.openFolds || Object.create(null);
   Object.keys(route.folds).forEach(function (id) { state.openFolds[id] = route.folds[id]; });
   if (route.testPlayer) state.conditionTestPlayer = route.testPlayer;
-  if (route.edit) state.restoreEdit = { name: route.name, slot: route.edit.slot, index: route.edit.index, type: route.edit.type };
+  if (route.edit) state.restoreEdit = { name: route.name, part: route.edit.part, slot: route.edit.slot, index: route.edit.index, type: route.edit.type };
 }
 
 // Reopens the action that was being edited, once the action editor has loaded. A moved index or a different type just
@@ -604,13 +596,10 @@ function pollRestoreEdit(attempts) {
   if (!edit) return;
   // The selection is applied after the list loads, so "nothing selected yet" is still waiting; a different one is not.
   if (!state.session || attempts > 30 || (state.selected && state.selected !== edit.name)) { state.restoreEdit = null; return; }
-  var ready = state.detail && state.detail.name === edit.name && formState && formState.select && document.body.contains(formState.select);
-  var slot = state.kind === "triggers" ? currentActionSlot() : "actions";
-  var items = ready ? flowStore().actions[slot] : null;
-  if (ready && items && slot === edit.slot) {
+  if (state.detail && state.detail.name === edit.name && treeHere() && (state.kind !== "triggers" || currentActionSlot() === edit.slot)) {
     state.restoreEdit = null;
-    var item = items[edit.index];
-    if (item && item.type === edit.type && formState.editIndex === null && !hasUnsavedInput()) fillForm(item);
+    var place = { part: edit.part || "", slot: edit.slot }, item = itemsAt(place)[edit.index];
+    if (item && item.type === edit.type && !tree.at && !hasUnsavedInput()) openAction(place, edit.index);
     return;
   }
   setTimeout(function () { pollRestoreEdit(attempts + 1); }, 150);

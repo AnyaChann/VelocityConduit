@@ -22,7 +22,7 @@ var CONFIG_FIELD_DEFS = [
   { key: "editor.look.sliding", label: "configs.field.lookSliding", group: "look", type: "boolean", help: "configs.field.lookSlidingHelp" },
   { key: "state.prune-after", label: "configs.field.pruneAfter", group: "state", type: "text", placeholder: "off / 365d", help: "configs.field.pruneAfterHelp" },
   { key: "chain.max-depth", label: "configs.field.maxDepth", group: "chains", type: "number", min: 1, max: 1000, step: 1, help: "configs.field.maxDepthHelp" },
-  { key: "chain.max-runs", label: "configs.field.maxRuns", group: "chains", type: "number", min: 1, max: 100000, step: 1, help: "configs.field.maxRunsHelp" },
+  { key: "chain.max-runs", label: "configs.field.maxRuns", group: "chains", type: "number", min: 0, max: 100000, step: 1, none: "configs.field.maxRunsNone", help: "configs.field.maxRunsHelp" },
   { key: "chain.retries", label: "configs.field.retries", group: "chains", type: "number", min: 0, max: 100, step: 1, help: "configs.field.retriesHelp" },
   { key: "chain.retry-delay", label: "configs.field.retryDelay", group: "chains", type: "text", placeholder: "1s", help: "configs.field.retryDelayHelp" },
   { key: "editor.backups.max-per-file", label: "configs.field.backupsPerFile", group: "backups", type: "number", min: 1, max: 100, step: 1, help: "configs.field.backupsPerFileHelp" }
@@ -354,6 +354,13 @@ function renderConfigField(field, snapshot) {
   }));
   control.appendChild(inputRow);
   control.appendChild(el("p", { class: "config-field-error hidden", id: id + "-error" }));
+
+  if (field.none) { // 0 stands for something else than a number: say so beside it
+    var none = el("span", { class: "config-none", text: t(field.none) });
+    inputRow.insertBefore(none, input.nextSibling);
+    extras = function (value) { none.classList.toggle("hidden", String(value).trim() !== "0"); };
+    extras(input.value);
+  }
 
   if (field.type === "colours" || field.type === "growth") {
     extras = lookExtras(field, inputRow, control, input, usable, function (text) { input.value = text; apply(text); });

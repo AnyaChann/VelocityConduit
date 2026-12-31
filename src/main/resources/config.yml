@@ -1,0 +1,9 @@
+# VelocityConduit on a server behind the proxy.
+# (On the proxy its settings are in config.yaml, not in this file.)
+
+# The console commands the proxy may run here with server_command: a command runs when it begins with one of these words,
+# for example [give, "lp user"]. Empty: every command.
+allow: []
+
+# Writes a line to the console of this server for every command the proxy runs here.
+log: true

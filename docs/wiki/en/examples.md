@@ -308,6 +308,60 @@ commands:
     message: "<green>Welcome to Survival, %player_name%!"
 ```
 
+## One command, several ways to type it
+
+`/warp` alone lists the places, `/warp shop` goes to one after three seconds of standing by, and `/warp shop Alex` is only for the staff. Each entry under [`usages`](commands#several-ways-to-type-it) is tried from the top; the game suggests the places while the player types. `/warp help` is a subcommand.
+
+```yaml
+commands:
+  warp:
+    command: /warp
+    actions:
+      - type: message
+        message: "<gray>Places: <white>shop, arena, mine"
+    usages:
+      - arguments: "[place:choice(shop,arena,mine)]"
+        warmup: 3s
+        actions:
+          - type: connect
+            server: "%place%"
+      - arguments: "[place:choice(shop,arena,mine)] [who:player]"
+        permission: network.staff
+        actions:
+          - type: message
+            message: "<gray>You asked for %who% at %place%."
+    subcommands:
+      help:
+        aliases: [h]
+        actions:
+          - type: message
+            message: "<gray>Type /warp and a place."
+```
+
+## Letting players switch something off
+
+`/greetings` turns a variable of the player on and off, and the trigger asks for it. The variable is `on` or `off`.
+
+```yaml
+commands:
+  greetings:
+    type: toggle
+    command: /greetings
+    variable: greetings
+    starts_on: true
+    message_on: "<green>You will be greeted."
+    message_off: "<gray>No more greetings."
+triggers:
+  greeting:
+    on: join
+    conditions:
+      - not:
+          - var: "greetings = off"
+    actions:
+      - type: title
+        title: "<gold>Welcome, %player_name%"
+```
+
 ## A tab list for everyone and an evening surprise
 
 On every join the [tab list](action-types#tablist) shows the network's name and the player's server. Between 20:00 and 23:00, one player in ten also gets a small surprise: the [time](conditions#time) and [chance](conditions#chance) conditions decide.
@@ -492,4 +546,240 @@ triggers:
         pick: fewest
       - type: message
         message: "<yellow>%stopped_server% has stopped. You are back in the lobby."
+```
+
+## A daily gift by chance
+
+`/daily` works once a day. [By chance](action-types#random) draws one of three lists of actions: out of ten players, six get coins, three a key and one something rare. The gift itself is given by a [command on the server](action-types#server-command) the player is on, so VelocityConduit has to be in that server's `plugins` folder too. The rare one is [written to a file](action-types#log): `logs/gifts.log`.
+
+```yaml
+commands:
+  daily:
+    command: /daily
+    cooldown: 1d
+    actions:
+      - type: random
+        branches:
+          - weight: 6
+            actions:
+              - type: server_command
+                command: "eco give %player_name% 500"
+              - type: message
+                message: "<green>500 coins for you. See you tomorrow!"
+          - weight: 3
+            actions:
+              - type: server_command
+                command: "crate give %player_name% vote 1"
+              - type: message
+                message: "<aqua>A key for the vote crate!"
+          - weight: 1
+            actions:
+              - type: server_command
+                command: "give %player_name% netherite_ingot 1"
+              - type: broadcast
+                message: "<light_purple>%player_name% has drawn the rare gift of the day!"
+              - type: log
+                message: "%player_name% drew the rare gift on %server_name%"
+                file: gifts
+```
+
+## One greeting for each rank
+
+[Choose](action-types#choose) goes through its branches from the top and runs the first one whose conditions hold; `else` is for everybody else. One trigger is enough where you would otherwise need three that exclude each other.
+
+```yaml
+triggers:
+  greet-by-rank:
+    on: join
+    actions:
+      - type: choose
+        branches:
+          - if:
+              - permission: network.staff
+            actions:
+              - type: message
+                message: "<aqua>Have a good shift, %player_name%."
+          - if:
+              - permission: network.vip
+            actions:
+              - type: title
+                title: "<gold>Welcome back, %player_name%"
+              - type: broadcast
+                message: "<gold>%player_name% (VIP) is here!"
+        else:
+          - type: message
+            message: "<gray>Hello, %player_name%."
+```
+
+## Calling the staff
+
+[For each player](action-types#for-each) runs its actions once for every staff member who is online, wherever they are. Inside it `%player_name%` is that staff member, and `%started_by%` the player who called. A click takes them there. The call also goes into `logs/help.log`.
+
+```yaml
+commands:
+  helpme:
+    command: /helpme [reason:greedy_string]
+    cooldown: 1m
+    actions:
+      - type: for_each
+        players: "permission:network.staff"
+        actions:
+          - type: message
+            message: "<yellow>%started_by% needs help: <white>%reason%</white> <click:run_command:'/server %server_name%'><aqua>[%server_name%]</aqua></click>"
+          - type: sound
+            sound: block.note_block.bell
+      - type: log
+        message: "%player_name% on %server_name%: %reason%"
+        file: help
+      - type: message
+        message: "<gray>The staff have been told."
+```
+
+## Going somewhere first, then getting something
+
+`/starter` moves the player to `survival` and gives them the kit there. [Wait until](action-types#wait-for) holds the list until the player has arrived; if that takes more than 30 seconds, `otherwise` runs and the rest does not. The first two actions have a condition of their own (`if`), and [stop](action-types#stop) ends the command there: who already has the kit gets no further.
+
+```yaml
+commands:
+  starter:
+    command: /starter
+    actions:
+      - type: message
+        message: "<red>You have had your starter kit."
+        if:
+          - var: "starter = yes"
+      - type: stop
+        if:
+          - var: "starter = yes"
+      - type: connect
+        server: survival
+      - type: wait_for
+        until:
+          - server: survival
+        within: 30s
+        otherwise:
+          - type: message
+            message: "<red>Survival did not answer. Try again later."
+      - type: server_command
+        server: survival
+        command: "give %player_name% iron_pickaxe 1"
+      - type: set_var
+        name: starter
+        value: "yes"
+      - type: message
+        message: "<green>Your pickaxe is in your inventory. Have fun!"
+```
+
+## An event server that opens for an evening
+
+`/event open` makes the proxy know one more server and [repeats](action-types#repeat) an invitation five times, a minute apart. `/event close` brings everybody back and makes the proxy [forget the server](action-types#remove-server) again. Nothing has to be written into `velocity.toml`.
+
+```yaml
+commands:
+  event:
+    command: /event
+    permission: network.staff
+    actions:
+      - type: message
+        message: "<gray>/event open, /event close"
+    subcommands:
+      open:
+        actions:
+          - type: add_server
+            name: event
+            address: "10.0.0.5:25566"
+          - type: repeat
+            times: 5
+            every: 1m
+            actions:
+              - type: broadcast
+                message: "<gold>The event is open! <click:run_command:'/server event'><aqua>[Join]</aqua></click> <gray>Said %turns_left% more times."
+      close:
+        confirm: 15s
+        actions:
+          - type: for_each
+            players: "server:event"
+            actions:
+              - type: connect
+                server: lobby
+              - type: message
+                message: "<yellow>The event is over. Thank you for coming!"
+          - delay: 5s
+          - type: remove_server
+            name: event
+```
+
+## Votes counted for the whole network
+
+[Set a network variable](action-types#set-global) keeps one number for everybody, also when the proxy restarts. Every text shows it with `%global:votes%`.
+
+```yaml
+triggers:
+  count-votes:
+    on: nuvotifier_vote
+    actions:
+      - type: set_global
+        name: votes
+        op: add
+      - type: broadcast
+        message: "<green>%vote_player% has voted. That makes <white>%global:votes%</white> votes!"
+```
+
+## A quiet screen
+
+`/quiet` takes away what stands on the player's screen: the [chat](action-types#clear-chat), the [boss bars](action-types#clear-bossbar), the title and the [sounds](action-types#stop-sound).
+
+```yaml
+commands:
+  quiet:
+    command: /quiet
+    actions:
+      - type: clear_chat
+      - type: clear_bossbar
+      - type: clear_title
+      - type: stop_sound
+```
+
+## Links in the pause menu and words in the chat
+
+When a player joins, their pause menu gets [your links](action-types#server-links) (Minecraft 1.21 and newer) and the chat offers [some words](action-types#suggestions) with Tab (1.19.1 and newer). Players with an older game notice nothing.
+
+```yaml
+triggers:
+  extras:
+    on: join
+    actions:
+      - type: server_links
+        links:
+          - "website | https://example.com"
+          - "<aqua>Our Discord | https://example.com/discord"
+      - type: suggestions
+        words: [":heart:", ":star:", "gg"]
+        op: add
+```
+
+## To another network, with a note, and a menu from another plugin
+
+`/partner` puts a [cookie](action-types#set-cookie) into the player's game and [transfers](action-types#transfer) them; the other network can read where they came from (Minecraft 1.20.5 and newer). `/menu` sends a [plugin message](action-types#plugin-message) to the server the player is on: channel and data are what the plugin there expects.
+
+```yaml
+commands:
+  partner:
+    command: /partner
+    confirm: 15s
+    actions:
+      - type: set_cookie
+        key: "mynetwork:origin"
+        value: "%server_name%"
+      - type: transfer
+        host: play.example.net
+        port: 25565
+  menu:
+    command: /menu
+    actions:
+      - type: plugin_message
+        channel: "myplugin:main"
+        data:
+          - open-menu
+          - "%player_name%"
 ```

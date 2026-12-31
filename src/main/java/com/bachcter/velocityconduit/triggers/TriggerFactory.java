@@ -6,6 +6,7 @@ import com.bachcter.velocityconduit.actions.ActionTypeRegistry;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.ChainSettings;
+import com.bachcter.velocityconduit.actions.OneAtATime;
 import com.bachcter.velocityconduit.actions.RunTriggerAction;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.types.CommandParameter;
@@ -73,6 +74,11 @@ public final class TriggerFactory {
 
    /** Like the chain flavour, against explicit registries (production passes the plugin's own set). */
    public static TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain, RegistrySet registries) {
+      return parse(sources, problems, chain, registries, List.of());
+   }
+
+   /** @param fromCommands M43d: the triggers that commands start: they are looked for as well, and count as somebody who calls */
+   public static TriggerSet parse(List<ConfigManager.Source> sources, Problems problems, ChainSettings chain, RegistrySet registries, List<RunTriggerAction> fromCommands) {
       List<Trigger> loaded = new ArrayList<>();
       Map<String, String> definedIn = new HashMap<>();
       Set<String> disabledNames = new HashSet<>();
@@ -150,7 +156,7 @@ public final class TriggerFactory {
          }
       }
 
-      warnAboutCalls(kept, disabledNames, skippedNames, problems);
+      warnAboutCalls(kept, fromCommands, disabledNames, skippedNames, problems);
       return new TriggerSet(kept, disabled, skipped);
    }
 
@@ -170,7 +176,7 @@ public final class TriggerFactory {
     * does not listen to 'chain'. These are not errors, so one broken trigger never blocks a reload; at run time such a
     * call stops the chain. Also warns about a chain-only trigger that nobody calls.
     */
-   private static void warnAboutCalls(List<Trigger> triggers, Set<String> disabledNames, Set<String> skippedNames, Problems problems) {
+   private static void warnAboutCalls(List<Trigger> triggers, List<RunTriggerAction> fromCommands, Set<String> disabledNames, Set<String> skippedNames, Problems problems) {
       Map<String, Trigger> byName = new HashMap<>();
       for (Trigger trigger : triggers) {
          byName.put(ChainGraph.key(trigger.name()), trigger);
@@ -178,23 +184,26 @@ public final class TriggerFactory {
 
       Set<String> called = new HashSet<>();
 
-      for (Trigger trigger : triggers) {
-         for (RunTriggerAction call : ChainGraph.calls(trigger)) {
-            String name = ChainGraph.key(call.target());
-            Trigger target = byName.get(name);
-            com.bachcter.velocityconduit.i18n.Text reason;
-            if (target == null) {
-               reason = com.bachcter.velocityconduit.i18n.Text.of(disabledNames.contains(name) ? "diag.triggerFactory.targetDisabled"
-                  : skippedNames.contains(name) ? "diag.triggerFactory.targetSkipped" : "diag.triggerFactory.targetMissing");
-            } else if (!target.listensToChain()) {
-               reason = com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.targetNoChain");
-            } else {
-               called.add(name);
-               continue;
-            }
-
-            problems.warn(call.where(), com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.callsTriggerWhichChainStops", "target", call.target(), "reason", reason));
+      List<RunTriggerAction> calls = new ArrayList<>();
+      triggers.forEach(trigger -> calls.addAll(ChainGraph.calls(trigger)));
+      int own = calls.size();
+      calls.addAll(fromCommands);
+      for (int at = 0; at < calls.size(); at++) {
+         RunTriggerAction call = calls.get(at);
+         String name = ChainGraph.key(call.target());
+         Trigger target = byName.get(name);
+         com.bachcter.velocityconduit.i18n.Text reason;
+         if (target == null) {
+            reason = com.bachcter.velocityconduit.i18n.Text.of(disabledNames.contains(name) ? "diag.triggerFactory.targetDisabled"
+               : skippedNames.contains(name) ? "diag.triggerFactory.targetSkipped" : "diag.triggerFactory.targetMissing");
+         } else if (!target.listensToChain()) {
+            reason = com.bachcter.velocityconduit.i18n.Text.of("diag.triggerFactory.targetNoChain");
+         } else {
+            called.add(name);
+            continue;
          }
+
+         problems.warn(call.where(), com.bachcter.velocityconduit.i18n.Text.of(at < own ? "diag.triggerFactory.callsTriggerWhichChainStops" : "diag.triggerFactory.commandCallsNothing", "target", call.target(), "reason", reason));
       }
 
       for (Trigger trigger : triggers) {
@@ -258,6 +267,7 @@ public final class TriggerFactory {
 
       int maxTimes = readMaxTimes(section, where, problems);
       long cooldownMillis = readCooldown(section, where, problems);
+      OneAtATime.Mode whileRunning = CommandValidator.whileRunning(section, where, problems, Diagnostic.trigger(Diagnostic.Codes.FIELD_INVALID_VALUE, OneAtATime.FIELD));
       long everyMillis = readEvery(section, on, events, where, problems);
       boolean startOnJoin = readStart(section, on, events, proxyWide, where, problems);
       TriggerSchedule schedule = readSchedule(section, on, events, where, problems);
@@ -338,7 +348,7 @@ public final class TriggerFactory {
 
       return new Trigger(
          name, file, Collections.unmodifiableSet(on), from, to, condition, cooldownMillis, maxTimes, actions, everyMillis,
-         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, external
+         startOnJoin, proxyWide, schedule, proxyCondition, onFailure, onError, commands, cancel, arguments, packStatuses, external, whileRunning
       );
    }
 

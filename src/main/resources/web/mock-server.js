@@ -24,6 +24,7 @@ var draft = null;
 // M36: one draft per kind, like DraftSessionManager; `draft` is the one of the request in hand (its path, else the
 // page's X-VC-Kind header) and is written back when the answer goes out
 var drafts = { commands: null, triggers: null };
+var bases = { commands: null, triggers: null }; // the definition of a draft as it was before: what is thrown away is not kept
 var draftKind = "commands";
 var draftTouchedAt = 0;   // M15c.4: when the draft was last renewed (opened, edited or touched)
 var applyCodes = {};      // M15c.7: every code handed out for the console, like ApplyCodes: { code, kind, name, revision, target, ended }
@@ -42,8 +43,10 @@ var EFFECT = { message: "message", title: "title", sound: "sound", delay: "delay
   console_command: "command", player_command: "command", run_trigger: "trigger", run_random: "trigger" };
 var PRIVILEGED_ACTIONS = ["console_command", "player_command", "run_trigger"];
 var SCHEMAS = {};
-CATALOGUE.actionTypes.forEach(function (type) { SCHEMAS[type.id] = type.fields.map(fieldSpec); });
-SCHEMAS.delay = [{ key: "delay", required: true, help: "a pause, e.g. 3s (units: ms, s, m, h)" }];
+function sharedSpec(key) { return Object.assign(fieldSpec(CATALOGUE.commonActionFields.filter(function (field) { return field.key === key; })[0]), { common: true }); }
+CATALOGUE.actionTypes.forEach(function (type) { SCHEMAS[type.id] = type.fields.map(fieldSpec).concat(type.common.map(sharedSpec)); });
+SCHEMAS.delay = [{ key: "delay", required: true, help: "a pause, e.g. 3s (units: ms, s, m, h)", kind: "STRING" }, sharedSpec("if")];
+var branches = require(path.join(__dirname, "mock-branches.js"))({ schemas: SCHEMAS, act: act, isBlank: isBlank });
 function actionTypes(scope) {
   return CATALOGUE.actionTypes.filter(function (type) { return type.scopes.indexOf(scope) >= 0; }).map(function (type) { return type.id; }).concat(["delay"]);
 }
@@ -74,7 +77,7 @@ var store = {
       { key: "1", fields: { "executes-on": "console", "runs-on": "velocity", command: "say reloading" }, foreign: [] },
       { key: "first", fields: { "executes-on": "player", "runs-on": "velocity", command: "say hello" }, foreign: ["note"] }
     ], children: [
-      { name: "quick", type: "message_self", fields: { command: "/reload_all quick", message: "quick reload" }, inactive: ["aliases"], foreign: [] }
+      { name: "quick", type: "message_self", fields: { command: "/reload_all quick", aliases: "q", message: "quick reload" }, inactive: [], foreign: [] }
     ] },
     empty_seq: { type: "sequence", enabled: true, origin: "manual", file: "commands/empty_seq.yml", actions: [] },
     spawn: { type: "server", enabled: true, origin: "editor", file: "commands/spawn.yml", form: { command: "/spawn", server: "lobby" } },
@@ -126,13 +129,14 @@ var COMMAND_FIELD_KEYS = CATALOGUE.commonCommandFields.concat.apply(CATALOGUE.co
 function exampleText(value) { return value === null || value === undefined ? "" : (typeof value === "object" ? JSON.stringify(value) : String(value)); }
 function exampleAction(raw) {
   if (!raw || typeof raw !== "object") return act("message", { message: exampleText(raw) });
-  if (raw.type === undefined && raw.delay !== undefined) return act("delay", { delay: exampleText(raw.delay) });
-  var fields = {};
-  Object.keys(raw).forEach(function (key) { if (key !== "type") fields[key] = Array.isArray(raw[key]) && typeof raw[key][0] === "string" ? raw[key].join(", ") : exampleText(raw[key]); });
-  return act(String(raw.type), fields);
+  var fields = {}, type = raw.type === undefined && raw.delay !== undefined ? "delay" : String(raw.type), inside = branches.read(type, raw, exampleAction);
+  Object.keys(raw).forEach(function (key) { if (key !== "type" && !branches.isInside(type, key)) fields[key] = Array.isArray(raw[key]) && typeof raw[key][0] === "string" ? raw[key].join(", ") : exampleText(raw[key]); });
+  return Object.assign(act(type, fields), inside);
 }
+var parted = require(path.join(__dirname, "mock-parts.js")).made({ alist: function (entry, slot) { return alist(entry, slot); }, applyFields: function (a, b, c) { return applyFields(a, b, c); },
+  commandFields: function (type) { return commandFields(type).map(fieldSpec); }, exampleText: exampleText, exampleAction: exampleAction });
 function exampleCommand(raw) {
-  var entry = { type: String(raw.type), enabled: raw.enabled !== false, origin: "default", file: "commands/default.yaml", form: {} };
+  var entry = { type: String(raw.type || "sequence"), enabled: raw.enabled !== false, origin: "default", file: "commands/default.yaml", form: {} };
   COMMAND_FIELD_KEYS.forEach(function (key) { if (raw[key] != null) entry.form[key] = Array.isArray(raw[key]) ? raw[key].join(key === "aliases" || key === "server" ? ", " : "\n") : exampleText(raw[key]); });
   if (entry.type === "sequence") entry.actions = (raw.actions || []).map(exampleAction);
   else if (entry.type === "console_command") {
@@ -141,14 +145,8 @@ function exampleCommand(raw) {
       return { key: key, fields: { "executes-on": exampleText(step["executes-on"]), "runs-on": exampleText(step["runs-on"]), command: exampleText(step.command) }, foreign: [] };
     });
   }
-  if (raw.subcommands) {
-    entry.children = Object.keys(raw.subcommands).map(function (child) {
-      var sub = raw.subcommands[child] || {};
-      var fields = {};
-      COMMAND_FIELD_KEYS.forEach(function (key) { if (key !== "aliases" && sub[key] != null) fields[key] = exampleText(sub[key]); });
-      return { name: child, type: String(sub.type || "message_self"), fields: fields, inactive: [], foreign: [] };
-    });
-  }
+  delete entry.form.conditions;
+  parted.below(entry, raw, COMMAND_FIELD_KEYS);
   return entry;
 }
 function exampleTrigger(raw) {
@@ -157,7 +155,7 @@ function exampleTrigger(raw) {
   var entry = { type: events.join(", "), enabled: raw.enabled !== false, on: events, origin: "default", file: "triggers/default.yaml", actions: (raw.actions || []).map(exampleAction) };
   var list = function (value) { return Array.isArray(value) ? value.map(String) : [String(value)]; };
   ["then", "from", "to", "at", "days"].forEach(function (key) { if (raw[key] != null) entry[key] = list(raw[key]); });
-  ["every", "scope", "start", "timezone", "cooldown"].forEach(function (key) { if (raw[key] != null) entry[key] = String(raw[key]); });
+  ["every", "scope", "start", "timezone", "cooldown", "while-running"].forEach(function (key) { if (raw[key] != null) entry[key] = String(raw[key]); });
   if (raw.once != null) entry.once = raw.once === true;
   if (raw.max_times != null) entry.max_times = raw.max_times;
   if (raw.commands != null) entry.commands = list(raw.commands);
@@ -173,7 +171,7 @@ function exampleTrigger(raw) {
 (function loadShippedExamples() {
   try {
     var parseExampleYaml = require(path.join(__dirname, "..", "..", "..", "..", "tools", "check", "example-yaml.cjs")).parseExampleYaml;
-    [["commands", EXAMPLES.commands, exampleCommand], ["triggers", EXAMPLES.triggers, exampleTrigger]].forEach(function (source) {
+    [["commands", EXAMPLES.commands, exampleCommand]].concat(process.env.VC_MOCK_PARTS === "1" ? [["commands", path.join(FIXTURES, "example-parts.yaml"), exampleCommand], ["commands", path.join(FIXTURES, "example-branches.yaml"), exampleCommand], ["triggers", path.join(FIXTURES, "example-branches.yaml"), exampleTrigger]] : [], [["triggers", EXAMPLES.triggers, exampleTrigger]]).forEach(function (source) {
       var kind = source[0];
       var parsed = parseExampleYaml(fs.readFileSync(source[1], "utf8")) || {};
       Object.keys(parsed[kind] || {}).forEach(function (name) {
@@ -217,19 +215,20 @@ function commandFields(type) {
 }
 // EditorBrowser.commandFormView: the fields of the type with their text, the ones the type does not use, and what the
 // parser reads from the command text ("[name:type]").
-function commandForm(name, e, canEdit) {
-  var specs = commandFields(e.type);
+function commandForm(name, e, canEdit, usage) {
+  var specs = commandFields(e.type), common = CATALOGUE.commonCommandFields.map(function (spec) { return spec.key; });
+  if (usage) specs = [{ key: "arguments", required: true, help: "what is typed after the command's name", kind: "string" }].concat(specs.filter(function (spec) { return ["command", "aliases", "usages"].indexOf(spec.key) < 0; }));
   var used = specs.map(function (spec) { return spec.key; });
-  var form = e.form || {};
-  var parameters = [];
-  String(form.command || "").replace(/\[([^:\]\s]+):([a-z_]+)(\?)?\]/gi, function (all, id, type, optional) { parameters.push({ name: id, type: type, optional: !!optional }); return all; });
+  var form = parted.formOf(e);
+  var parameters = parted.args(form.command).map(function (one) { return { name: one.name, type: one.type, optional: one.optional }; });
   return {
     type: e.type, types: FORM_TYPES,
-    capabilities: e.type === "sequence" ? ["action_list"] : e.type === "console_command" ? ["step_list"] : [],
+    capabilities: (e.type === "sequence" ? ["action_list"] : e.type === "console_command" ? ["step_list"] : []).concat(!usage && require("./mock-yaml.js").turns(e.type) ? ["full_form"] : []),
     fields: [{ key: "type", required: true, help: "one of: " + FORM_TYPES.join(", "), value: e.type }].concat(specs.map(function (spec) {
-      return Object.assign(fieldSpec(spec), { value: spec.key === "enabled" ? (e.enabled ? "" : "false") : isStructured(spec) ? "" : form[spec.key] || "" });
+      var tall = spec.kind === "condition_tree";
+      return Object.assign(fieldSpec(spec), { common: common.indexOf(spec.key) >= 0 || undefined, value: spec.key === "enabled" ? (e.enabled !== false ? "" : "false") : isStructured(spec) ? "" : tall ? (e.conditions ? JSON.stringify(e.conditions) : "") : form[spec.key] || "" }, tall ? { tree: e.conditions } : {});
     })),
-    extraFields: [],
+    extraFields: [], conditionSchema: triggerForm("", exampleTrigger({ on: "join", actions: [] })).conditionSchema, actionSlots: ACTION_SLOTS.map(function (slot) { return Object.assign({}, slot, { id: slot.id.replace("trigger", "command") }); }),
     inactiveFields: Object.keys(form).filter(function (key) { return used.indexOf(key) < 0; }).map(function (key) { return { key: key, value: form[key] }; })
       .concat(e.type !== "sequence" && e.actions ? [{ key: "actions", value: e.actions.length + " item(s)" }] : []),
     parameters: parameters, canEditHere: canEdit
@@ -248,7 +247,7 @@ function applyFields(target, specs, provided) {
 function summary(a) { return Object.keys(a.fields).map(function (k) { return a.fields[k]; }).join(" | "); }
 // ActionLists.line: the values of the fields the registry puts in an action's summary, in field order.
 var LINE_FIELDS = { animation: ["show", "text"], title: ["title", "subtitle"], sound: ["sound"], set_var: ["name", "value"], connect: ["server"], tablist: ["header", "footer"], clear_title: [],
-  resource_pack: ["url"], transfer: ["host"], console_command: ["command"], player_command: ["command"], run_trigger: ["trigger"], run_random: ["triggers"], delay: ["delay"] };
+  resource_pack: ["url"], transfer: ["host"], server_command: ["command", "server"], set_global: ["name", "value"], plugin_message: ["channel", "server"], add_server: ["name", "address"], remove_server: ["name"], console_command: ["command"], player_command: ["command"], run_trigger: ["trigger"], run_random: ["triggers"], delay: ["delay"] };
 function line(a) {
   return (LINE_FIELDS[a.type] || ["message"]).map(function (key) { return a.fields[key]; })
     .filter(function (value) { return !isBlank(value); }).join(a.type === "set_var" ? " = " : " / ");
@@ -263,16 +262,17 @@ function traceHead(lines, depth, name, entry) {
   lines.push(traceLine(depth, "INFO", "preview.flow.scope", { scope: { key: proxy ? "preview.scope.proxy" : "preview.scope.player", params: {} } }, "scope: " + (proxy ? "proxy (no player)" : "player")));
   if (entry.cooldown) lines.push(traceLine(depth, "INFO", "preview.dry.limits", { list: "cooldown " + entry.cooldown }, "limits: cooldown " + entry.cooldown + " (not evaluated: the dry run reads no state)"));
 }
-function traceBody(lines, depth, name, entry, started, path) {
+function traceBody(lines, depth, name, entry, started, path, facts) {
   var raw = entry.conditions || entry.proxy_conditions || [];
   var conditions = traceLine(depth, "PASS", "preview.dry.conditions", { shape: raw.length ? JSON.stringify(raw) : "(always)", result: "PASS" }, "conditions: PASS");
   conditions.conditions = raw;
   lines.push(conditions);
   if (!started) { lines.push(traceLine(depth, "UNDETERMINED", "preview.dry.actionsUndetermined", {}, "actions: not predicted (whether this trigger even fires is undetermined)")); return; }
   lines.push(traceLine(depth, "INFO", "preview.dry.actions", {}, "actions (would execute):"));
-  traceSteps(lines, depth + 1, name, entry, path);
+  traceSteps(lines, depth + 1, name, entry, path, facts);
 }
-function traceSteps(lines, depth, name, entry, path) {
+function traceSteps(lines, depth, name, entry, path, facts) {
+  facts = facts || {};
   var steps = (entry.actions || []).map(function (a) { return { action: a, target: a.type === "run_trigger" ? a.fields.trigger : null }; })
     .concat((entry.then || []).map(function (target) { return { action: null, target: target }; }));
   if (!steps.length) { lines.push(traceLine(depth, "INFO", "preview.none", {}, "(none)")); return; }
@@ -283,6 +283,16 @@ function traceSteps(lines, depth, name, entry, path) {
       : traceLine(depth, effect === "command" ? "NOT_SIMULATED" : "WOULD_EXECUTE", "preview.flow.stepAction", { number: number, name: type }, number + ". " + type);
     if (step.action) row.action = { type: type, label: (TYPE_INFO[type] || {}).label || "", line: line(step.action), effect: effect };
     lines.push(row);
+    if (step.action) {
+      var only = (step.action.conditions || {})["if"], held = only ? branches.ask(only, facts) : "PASS";
+      if (held === "FAIL") { row.state = "FAIL"; lines.push(Object.assign(traceLine(depth + 1, "FAIL", "preview.dry.leftOut", { shape: JSON.stringify(only) }, "left out"), { conditions: only })); return; }
+      if (step.action.fields.to && type !== "animation") lines.push(traceLine(depth + 1, "INFO", "preview.dry.to", { who: step.action.fields.to }, "for: " + step.action.fields.to));
+      if (held !== "PASS") lines.push(Object.assign(traceLine(depth + 1, held, "preview.dry.maybe", { shape: JSON.stringify(only) }, "only when its conditions hold"), { conditions: only }));
+      branches.traced(step.action, facts).forEach(function (one) {
+        lines.push(Object.assign(traceLine(depth + 1, one.state, one.key, one.params, one.key), one.conditions ? { conditions: one.conditions } : {}));
+        if (one.actions && one.state !== "FAIL") traceSteps(lines, depth + 2, name, { actions: one.actions }, path, facts);
+      });
+    }
     if (type !== "run_trigger") return;
     var called = store.triggers[step.target];
     if (path.indexOf(step.target) >= 0) lines.push(traceLine(depth + 1, "UNKNOWN", "preview.dry.cycle", { target: step.target }, "-> '" + step.target + "' (real cycle)"));
@@ -290,7 +300,7 @@ function traceSteps(lines, depth, name, entry, path) {
       lines.push(traceLine(depth + 1, "FAIL", "preview.chain.unresolved", { target: step.target, reason: { key: called && called.enabled ? "preview.chain.noChainEvent" : "preview.chain.missing", params: {} } }, "-> '" + step.target + "' UNRESOLVED"));
     } else {
       traceHead(lines, depth + 1, step.target, called);
-      traceBody(lines, depth + 1, step.target, called, true, path.concat([step.target]));
+      traceBody(lines, depth + 1, step.target, called, true, path.concat([step.target]), facts);
     }
   });
 }
@@ -302,7 +312,7 @@ var ACTION_SLOTS = [
 ];
 // The list a slot key names: the primary actions, or an optional handler list (absent until it has an action).
 function listOf(entry, slot) {
-  if (!slot || slot === "actions") return entry.actions;
+  if (!slot || slot === "actions") return entry.actions || [];
   entry.handlers = entry.handlers || {};
   return entry.handlers[slot] || (entry.handlers[slot] = []);
 }
@@ -312,25 +322,27 @@ function alist(entry, slot) {
   return {
     slot: entry.actions && entry.on ? "trigger_" + (key === "actions" ? "actions" : key) : "command_actions",
     maxActions: MAX_ACTIONS, types: actionTypes(entry.on ? "trigger" : "command"), schemas: SCHEMAS, typeInfo: TYPE_INFO,
-    items: list.map(function (a, i) {
-      var effect = EFFECT[a.type] || "other";
-      var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0 || a.type === "animation";
-      return { index: i, type: a.type, effect: effect, summary: summary(a), line: line(a), fields: a.fields, foreignFields: a.foreign,
-        result: renderable ? "STATIC" : "NOT_SIMULATED", previewMode: renderable ? "rendered" : "raw" };
-    })
+    typesInside: entry.on && proxyWide(entry) ? actionTypes("trigger") : undefined,
+    items: list.map(itemView)
   };
+}
+function itemView(a, i) {
+  var effect = EFFECT[a.type] || "other";
+  var renderable = ["message", "title", "sound", "delay"].indexOf(effect) >= 0 || a.type === "animation";
+  return Object.assign({ index: i, type: a.type, effect: effect, summary: summary(a), line: line(a), fields: a.fields, foreignFields: a.foreign,
+    result: renderable ? "STATIC" : "NOT_SIMULATED", previewMode: renderable ? "rendered" : "raw" }, branches.view(a, itemView));
 }
 function preview(entry) {
   return entry.actions.map(function (a, i) {
     var eff = EFFECT[a.type] || "other";
-    return { index: i, type: a.type, effect: eff, result: eff === "command" || eff === "trigger" ? "NOT_SIMULATED" : "STATIC",
-      previewMode: eff === "message" || eff === "title" || a.type === "animation" ? "rendered" : "raw", line: line(a), fields: a.fields };
+    return Object.assign({ index: i, type: a.type, effect: eff, result: eff === "command" || eff === "trigger" || a.lists || a.branches ? "NOT_SIMULATED" : "STATIC",
+      previewMode: eff === "message" || eff === "title" || a.type === "animation" ? "rendered" : "raw", line: line(a), fields: a.fields }, branches.view(a, itemView));
   });
 }
 function hasActions(entry) { return !!entry.on || entry.type === "sequence"; }
 function isBlank(value) { return value == null || String(value).trim() === ""; }
 function missingRequired(type, fields) {
-  return (SCHEMAS[type] || []).filter(function (spec) { return spec.required && isBlank(fields && fields[spec.key]); }).map(function (spec) { return spec.key; });
+  return branches.plain(SCHEMAS[type] || []).filter(function (spec) { return spec.required && isBlank(fields && fields[spec.key]); }).map(function (spec) { return spec.key; });
 }
 function validate(entry) {
   var feedback = [];
@@ -341,10 +353,11 @@ function validate(entry) {
     return { ok: feedback.length === 0, warnings: 0, feedback: feedback };
   }
   entry.actions.forEach(function (a, i) {
-    (SCHEMAS[a.type] || []).forEach(function (s) {
+    branches.plain(SCHEMAS[a.type] || []).forEach(function (s) {
       if (s.required && isBlank(a.fields[s.key])) feedback.push({ level: "ERROR", detail: "missing required field '" + s.key + "'", definition: a.type, where: "action " + (i + 1) });
     });
   });
+  branches.problems(entry.actions, "actions", "action ").forEach(function (row) { feedback.push(row); });
   if (!entry.actions.length) feedback.push({ level: "WARN", detail: "sequence has no actions" });
   var errors = feedback.filter(function (f) { return f.level === "ERROR"; }).length;
   return { ok: errors === 0, warnings: feedback.length - errors, feedback: errors || feedback.length ? feedback : [] };
@@ -409,7 +422,7 @@ function isFresh() {
   return Object.keys(store).every(function (kind) {
     return Object.keys(store[kind]).every(function (name) {
       var e = store[kind][name];
-      return e.origin === "default" && (e.enabled === false || (kind === "commands" && ["showcase", "train", "liftoff", "fortune", "network"].indexOf(name.toLowerCase()) >= 0));
+      return e.origin === "default" && (e.enabled === false || (kind === "commands" && ["showcase", "train", "liftoff", "fortune", "network", "chest", "note", "online"].indexOf(name.toLowerCase()) >= 0));
     });
   });
 }
@@ -476,7 +489,7 @@ function triggerForm(name, e) {
   var schedule = events.indexOf("schedule") >= 0;
   var serverSwitch = events.indexOf("server_switch") >= 0;
   var forProxy = proxyWide(e);
-  var shown = ["on_failure", "on_error"];
+  var shown = ["on_failure", "on_error", "while-running"];
   var hidden = ["scope", "every", "start", "at", "days", "timezone", "from", "to",
     "conditions", "proxy_conditions", "once", "max_times", "cooldown", "then"];
   if (interval) {
@@ -497,7 +510,7 @@ function triggerForm(name, e) {
   }
   var values = {};
   ["scope", "every", "start", "at", "days", "timezone", "from", "to", "conditions", "proxy_conditions",
-    "once", "max_times", "cooldown", "then", "on_failure", "on_error", "commands", "cancel", "arguments"].forEach(function (key) {
+    "once", "max_times", "cooldown", "while-running", "then", "on_failure", "on_error", "commands", "cancel", "arguments"].forEach(function (key) {
     if (Object.prototype.hasOwnProperty.call(e, key)) values[key] = e[key];
   });
   var SPEC = {
@@ -514,14 +527,17 @@ function triggerForm(name, e) {
     once: ["Run once per player", "boolean", "It runs a single time for each player and never again.", "Per-player limits"],
     max_times: ["Maximum runs per player", "number", "How many times it may run for each player. Empty: no limit.", "Per-player limits", "3"],
     cooldown: ["Cooldown", "text", "How long before it can run again for the same player, such as 30s, 10m or 2h. Empty: no wait.", "Per-player limits", "30m"],
+    "while-running": ["When it starts again", "select", "What happens when it starts again before it is over. Each player counts on their own.", "If it is still running"],
     conditions: ["Player conditions", "condition-tree", "What must be true of the player for the actions to run.", "Only when"],
     proxy_conditions: ["Proxy conditions", "condition-tree", "What must be true of the network for the actions to run, such as how many players are online.", "Only when"],
     then: ["Triggers to start", "list", "The triggers to start once every action of this one has finished.", "After it runs", "after_login, give_reward"]
   };
-  var OPTIONS = { start: [{ value: "", label: "Default: after one interval" }, { value: "after", label: "After one interval" }, { value: "join", label: "When the player joins" }] };
+  var OPTIONS = { start: [{ value: "", label: "Default: after one interval" }, { value: "after", label: "After one interval" }, { value: "join", label: "When the player joins" }],
+    "while-running": [{ value: "", label: "Default: both run" }, { value: "together", label: "Both run" }, { value: "skip", label: "The new one is left out" }, { value: "restart", label: "It starts over" }, { value: "queue", label: "The new one waits its turn" }] };
   var GROUP_HELP = {
     "Event details": "What the chosen event is about: the servers, the commands or the answers it is limited to.",
     "Per-player limits": "Keep it from running too often for the same player.",
+    "If it is still running": "What happens when it starts again before it is over.",
     "Timing": "How often it runs, or at which times.",
     "Only when": "Conditions that must be true for the actions to run. If they are not, nothing happens.",
     "After it runs": "Other triggers to start once this trigger's actions have finished."
@@ -529,11 +545,11 @@ function triggerForm(name, e) {
   // as the plugin's TriggerFieldRegistry says it, so the page decides what applies to which event
   var WHEN = { from: "capability:server_switch", to: "capability:server_switch", commands: "capability:command", cancel: "capability:command", arguments: "capability:command",
     every: "capability:interval", start: "capability:interval&context:player", at: "capability:schedule", days: "capability:schedule", timezone: "capability:schedule" };
-  var ORDER = ["Event details", "Timing", "Per-player limits", "Only when", "After it runs"];
+  var ORDER = ["Event details", "Timing", "Per-player limits", "If it is still running", "Only when", "After it runs"];
   var fieldSpecs = Object.keys(SPEC).filter(function (k) { return shown.indexOf(k) >= 0; }).map(function (k) {
     var v = SPEC[k];
     return { key: k, label: v[0], kind: v[1], placeholder: v[4] || "", help: v[2], group: v[3], groupHelp: GROUP_HELP[v[3]],
-      placement: v[3] === "After it runs" ? "after-actions" : (v[3] === "Timing" || v[3] === "Event details" ? "event" : "settings"), advanced: v[3] === "Only when" || v[3] === "Per-player limits", required: k === "every" || k === "at" || (k === "conditions" && events.indexOf("conditions_met") >= 0), when: WHEN[k] || "", options: OPTIONS[k] || [] };
+      placement: v[3] === "After it runs" ? "after-actions" : (v[3] === "Timing" || v[3] === "Event details" ? "event" : "settings"), advanced: ["Only when", "Per-player limits", "If it is still running"].indexOf(v[3]) >= 0, required: k === "every" || k === "at" || (k === "conditions" && events.indexOf("conditions_met") >= 0), when: WHEN[k] || "", options: OPTIONS[k] || [] };
   }).sort(function (x, y) { return ORDER.indexOf(x.group) - ORDER.indexOf(y.group); });
   return {
     fieldSpecs: fieldSpecs,
@@ -953,7 +969,12 @@ function api(req, res, url, session, body) {
   var head = parts[0];
 
   if (head === "draft") {
-    if (parts[1] === "discard" && method === "POST") { draft = null; return send(res, 200, {}); }
+    if (parts[1] === "discard" && method === "POST") {
+      var before = draft && !draft.op && bases[draft.kind];
+      if (before && before.name === draft.name) store[draft.kind][draft.name] = JSON.parse(before.json);
+      draft = null;
+      return send(res, 200, {});
+    }
     if (parts[1] === "touch" && method === "POST") {
       // M15c.4: the activity heartbeat keeps the actor's own draft alive.
       if (draft) draftTouchedAt = Date.now();
@@ -1127,7 +1148,7 @@ function api(req, res, url, session, body) {
       else if (match === "FAIL") lines.push(traceLine(0, "FAIL", "preview.dry.eventNoMatch", { event: assumed, list: on.join(", ") }, "event: '" + assumed + "' does not match on: " + on.join(", ")));
       else if (match === "UNDETERMINED") lines.push(traceLine(0, "UNDETERMINED", "preview.dry.eventMissing", {}, "event: (not supplied) -> whether this trigger fires is undetermined"));
       else lines.push(traceLine(0, "NOT_SIMULATED", "preview.dry.eventChain", {}, "event: 'chain' is not an event-start -> NOT_SIMULATED"));
-      if (match !== "FAIL") traceBody(lines, 0, name, e, match === "PASS", [name]);
+      if (match !== "FAIL") traceBody(lines, 0, name, e, match === "PASS", [name], body);
     }
     return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: match, lines: lines,
       notes: match === "UNDETERMINED" ? [{ message: "no event was supplied, so the root event match is UNDETERMINED and no action is predicted", text: { key: "preview.dry.noteEventMissing", params: {} } }] : [] });
@@ -1142,7 +1163,8 @@ function api(req, res, url, session, body) {
     var cmdLines = [traceLine(0, "INFO", "preview.dry.cmd.header", { name: "/" + name, type: e.type }, "/" + name + " (" + e.type + ")"),
       typed ? traceLine(0, "INFO", "preview.dry.cmd.line", { line: "/" + typed }, "line: /" + typed)
         : traceLine(0, "INFO", "preview.dry.cmd.lineAlone", { line: "/" + name }, "line: (not supplied) -> /" + name + ", typed alone")];
-    if (label !== name.toLowerCase()) {
+    var own = parted.ways(name, e, typed, body.permissions, body.player ? null : null), aliases = String((e.form && e.form.aliases) || "").toLowerCase().split(/\s*,\s*/);
+    if (label !== name.toLowerCase() && aliases.indexOf(label) < 0) {
       cmdLines.push(traceLine(0, "FAIL", "preview.dry.cmd.otherCommand", { label: "/" + label, name: "/" + name }, "/" + label + " is not /" + name + " or one of its aliases"));
       return send(res, 200, { name: name, fromDraft: false, match: "FAIL", lines: cmdLines,
         notes: [{ message: "/" + label + " is another command: dry-run that one instead", text: { key: "preview.dry.cmd.noteOtherCommand", params: { label: "/" + label } } }] });
@@ -1151,9 +1173,11 @@ function api(req, res, url, session, body) {
     cmdLines.push(traceLine(0, "PASS", "preview.dry.cmd.permissionNone", {}, "permission: none needed"));
     if (e.form && e.form.cooldown) cmdLines.push(traceLine(0, "INFO", "preview.dry.cmd.cooldown", { cooldown: e.form.cooldown }, "cooldown: " + e.form.cooldown + " between two runs of the same player (not evaluated: the dry run reads no state)"));
     cmdLines.push(traceLine(0, "INFO", "preview.dry.actions", {}, "actions (would execute):"));
-    if (Array.isArray(e.actions)) traceSteps(cmdLines, 1, name, e, [name]);
+    var done = own.taken ? parted.find(e, own.taken.part) : e;
+    if (own.ways.length && !own.taken) return send(res, 200, { name: name, fromDraft: false, match: "FAIL", lines: cmdLines.slice(0, 2), notes: [], ways: own.ways });
+    if (Array.isArray(done.actions)) traceSteps(cmdLines, 1, name, done, [name], body);
     else cmdLines.push(traceLine(1, "WOULD_EXECUTE", "preview.dry.cmd.messageSelf", { player: who, text: (e.form && e.form.message) || "" }, "message to " + whoWords));
-    return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: "PASS", lines: cmdLines, notes: [] });
+    return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: "PASS", lines: cmdLines, notes: [], ways: own.ways });
   }
   if (parts[2] === "reset" && kind === "triggers") {
     if (method !== "POST") return send(res, 405, { message: "method not allowed" });
@@ -1168,10 +1192,17 @@ function api(req, res, url, session, body) {
     if (method !== "POST") return send(res, 405, { message: "method not allowed" });
   }
 
+  // M43d: a short form as a list of actions
+  if (parts[2] === "full" && kind === "commands") {
+    var turned = require(path.join(__dirname, "mock-yaml.js")).turn(name, e, String(url.searchParams.get("part") || ""));
+    if (turned) turned.notes = turned.noteTexts.map(function (one) { return presets.words(one.key, one.params).message; });
+    return turned ? send(res, 200, turned) : send(res, 422, presets.words("diag.fullForm.notThis", { name: name }));
+  }
+
   if (session.role !== "editor" && method !== "GET") return send(res, 403, { message: "Read-only session." });
 
   // M13F F2: mirror the real server's guarded mutation routes: compare-and-set revision, and no implicit Draft switch.
-  if (method === "POST" && ["form", "field", "actions", "trigger", "steps", "subcommands", "yaml"].indexOf(parts[2]) >= 0) {
+  if (method === "POST" && ["form", "field", "actions", "trigger", "steps", "subcommands", "usages", "yaml"].indexOf(parts[2]) >= 0) {
     var targetDraft = draft && draft.kind === kind && draft.name === name ? draft : null;
     if (body.revision !== undefined && body.revision !== null) {
       if (typeof body.revision !== "number" || Math.floor(body.revision) !== body.revision) return send(res, 400, { message: "'revision' must be a whole number" });
@@ -1269,11 +1300,17 @@ function api(req, res, url, session, body) {
 
   if (parts[2] === "actions") {
     var slot = method === "GET" ? url.searchParams.get("slot") : body.slot;
-    if (slot && (SLOT_KEYS.indexOf(slot) < 0 || (slot !== "actions" && kind !== "triggers"))) {
+    var whole = slot;
+    if (slot) slot = slot.split(".")[0];
+    if (slot && SLOT_KEYS.indexOf(slot) < 0) {
       return send(res, method === "GET" ? 404 : 400, { message: "a " + kind.slice(0, -1) + " has no action list '" + slot + "'" });
     }
-    var list = listOf(e, slot);
-    if (method === "GET") return send(res, 200, { actions: alist(e, slot) });
+    var held = kind === "commands" ? parted.find(e, (method === "GET" ? url.searchParams.get("part") : body.part) || "") : e;
+    if (!held) return send(res, method === "GET" ? 404 : 400, { message: "that part of the command is no longer there" });
+    if (method === "POST" && !held.actions) held.actions = [];
+    var list = branches.find(listOf(held, slot), whole);
+    if (!list) return send(res, 400, { message: "that place is no longer there" });
+    if (method === "GET") return send(res, 200, { actions: alist(held, slot) });
     var b = body, i = b.index;
     var built = null;
     if ((b.op === "add" || b.op === "copy") && list.length >= MAX_ACTIONS) return send(res, 400, { message: "this action list has " + (list.length + 1) + " actions, more than the limit of " + MAX_ACTIONS,
@@ -1287,7 +1324,7 @@ function api(req, res, url, session, body) {
       if (unknownKey) return send(res, 400, { message: "field '" + unknownKey + "' is not valid for a " + builtType + " action" });
       var kept = {};
       if (b.op === "edit") Object.keys(list[i].fields).forEach(function (key) { if (allowedKeys.indexOf(key) >= 0) kept[key] = list[i].fields[key]; });
-      built = act(builtType, applyFields(kept, specs, b.fields), b.op === "edit" ? list[i].foreign : []);
+      built = Object.assign(act(builtType, applyFields(kept, branches.plain(specs), branches.texts(builtType, b.fields)), b.op === "edit" ? list[i].foreign : []), branches.built(builtType, b.fields, b.op === "edit" ? list[i] : null));
       var missing = missingRequired(builtType, built.fields);
       if (missing.length) return send(res, 400, { message: "Required field(s) must not be blank: " + missing.join(", ") + "." });
     }
@@ -1296,6 +1333,7 @@ function api(req, res, url, session, body) {
     else if (b.op === "remove" && list[i]) list.splice(i, 1);
     else if (b.op === "move" && list[i] && list[i + b.delta]) { var t = list[i]; list[i] = list[i + b.delta]; list[i + b.delta] = t; }
     else if (b.op === "edit" && list[i]) list[i] = built;
+    else if (b.op === "branch" && list[i]) { var wrong = branches.change(list[i], b); if (wrong) return send(res, 400, { message: wrong }); }
     else if (b.op === "replace" && Array.isArray(b.list) && b.list.length && i >= 0 && i + b.count <= list.length) { // M41: actions that belong together, in one edit
       var strange = b.list.filter(function (one) { return !SCHEMAS[one.type]; })[0], silent = b.list.filter(function (one) { return SCHEMAS[one.type] && (missingRequired(one.type, one.fields).length || (one.type === "animation" && isBlank(one.fields.text) && isBlank(one.fields.frames))); })[0];
       if (strange) return send(res, 400, { message: "'" + strange.type + "' is not a valid action type here" });
@@ -1306,7 +1344,7 @@ function api(req, res, url, session, body) {
     }
     else return send(res, 400, { message: "Invalid operation '" + b.op + "'." });
     touch(kind, name);
-    return send(res, 200, { draft: pub(draft), validation: validate(e), actions: alist(e, slot) });
+    return send(res, 200, { draft: pub(draft), validation: validate(e), actions: alist(held, slot), parts: kind === "commands" ? parted.view(name, e, true) : undefined });
   }
 
   // M13F F4.2/F4.3: the console step list and the one-level subcommand builder, in the shape the real routes answer.
@@ -1340,50 +1378,11 @@ function api(req, res, url, session, body) {
     return send(res, 200, { draft: pub(draft), validation: validate(e), steps: stepsView() });
   }
 
-  if (kind === "commands" && parts[2] === "subcommands") {
-    e.children = e.children || [];
-    var CHILD_SCHEMAS = {};
-    FORM_TYPES.forEach(function (type) {
-      CHILD_SCHEMAS[type] = commandFields(type).filter(function (field) { return field.key !== "aliases"; })
-        .map(function (field) { return Object.assign(fieldSpec(field), { structured: isStructured(field) }); });
-    });
-    var childView = function () {
-      return { canEdit: session.role === "editor", malformed: false, types: FORM_TYPES, schemas: CHILD_SCHEMAS, children: e.children.map(function (child) {
-        // the fields of its type, and the known ones that type does not use
-        var used = CHILD_SCHEMAS[child.type].map(function (spec) { return spec.key; });
-        var shown = {}, unused = [];
-        CHILD_SCHEMAS[child.type].forEach(function (spec) { shown[spec.key] = child.fields[spec.key] || ""; });
-        Object.keys(child.fields).forEach(function (key) { if (used.indexOf(key) < 0) unused.push(key); });
-        return { name: child.name, type: child.type, fields: shown, inactive: child.inactive.concat(unused), foreign: child.foreign };
-      }) };
-    };
-    if (method === "GET") return send(res, 200, { draft: pub(draft), subcommands: childView() });
-    var cb = body;
-    var ci = e.children.findIndex(function (c) { return c.name === cb.child; });
-    var clash = function (candidate, except) {
-      return e.children.some(function (c) { return c.name !== except && c.name.toLowerCase() === String(candidate).toLowerCase(); });
-    };
-    if (cb.op === "add") {
-      if (!/^[A-Za-z0-9_-]+$/.test(cb.child || "")) return send(res, 400, { message: "invalid subcommand name '" + cb.child + "' (use letters, digits, '_' or '-')" });
-      if (clash(cb.child, null)) return send(res, 400, { message: "a subcommand named '" + cb.child + "' already exists (names are not case sensitive)" });
-      if (isBlank((cb.fields || {}).command)) return send(res, 400, { message: "a subcommand needs a 'command' line" });
-      if ((cb.fields || {}).aliases !== undefined) return send(res, 400, { message: "aliases are not supported on subcommands; the parser ignores them, so the builder does not write them" });
-      e.children.push({ name: cb.child, type: cb.type, fields: applyFields({}, CHILD_SCHEMAS[cb.type], cb.fields), inactive: [], foreign: [] });
-    } else if (ci < 0) {
-      return send(res, 400, { message: "no subcommand '" + cb.child + "'" });
-    } else if (cb.op === "edit") {
-      if ((cb.fields || {}).aliases !== undefined) return send(res, 400, { message: "aliases are not supported on subcommands; the parser ignores them, so the builder does not write them" });
-      e.children[ci].type = cb.type || e.children[ci].type;
-      applyFields(e.children[ci].fields, CHILD_SCHEMAS[e.children[ci].type], cb.fields);
-    } else if (cb.op === "rename") {
-      if (!/^[A-Za-z0-9_-]+$/.test(cb.to || "")) return send(res, 400, { message: "invalid subcommand name '" + cb.to + "' (use letters, digits, '_' or '-')" });
-      if (clash(cb.to, cb.child)) return send(res, 400, { message: "a subcommand named '" + cb.to + "' already exists (names are not case sensitive)" });
-      e.children[ci].name = cb.to;
-    } else if (cb.op === "remove") e.children.splice(ci, 1);
-    else if (cb.op === "move" && e.children[ci + cb.delta]) { var ct = e.children[ci]; e.children[ci] = e.children[ci + cb.delta]; e.children[ci + cb.delta] = ct; }
-    else return send(res, 400, { message: "unknown op '" + cb.op + "'" });
+  if (kind === "commands" && (parts[2] === "subcommands" || parts[2] === "usages")) {
+    if (method !== "POST") return send(res, 405, { message: "method not allowed" });
+    try { parted[parts[2]](e, body); } catch (refusal) { if (!refusal.status) throw refusal; return send(res, refusal.status, { message: refusal.message }); }
     touch(kind, name);
-    return send(res, 200, { draft: pub(draft), validation: validate(e), subcommands: childView() });
+    return send(res, 200, { draft: pub(draft), validation: validate(e), parts: parted.view(name, e, true) });
   }
 
   if (kind === "triggers" && parts[2] === "trigger") {
@@ -1395,7 +1394,7 @@ function api(req, res, url, session, body) {
       if (body.scope && e.on.indexOf("interval") >= 0) e.scope = body.scope; else delete e.scope;
     } else if (body.op === "field") {
       var key = body.field;
-      var editable = ["scope", "from", "to", "once", "max_times", "cooldown", "every", "start", "at",
+      var editable = ["scope", "from", "to", "once", "max_times", "cooldown", "while-running", "every", "start", "at",
         "days", "timezone", "conditions", "proxy_conditions", "then", "on_failure", "on_error", "commands", "cancel", "arguments"];
       if (editable.indexOf(key) < 0) return send(res, 400, { message: "Unknown trigger field '" + key + "'." });
       if (body.clear === true) delete e[key];
@@ -1410,22 +1409,29 @@ function api(req, res, url, session, body) {
     return send(res, 200, { draft: pub(draft), validation: validate(e), trigger: triggerForm(name, e) });
   }
 
+  // M43c: what stands below a command, and the form of one part of it
+  if (kind === "commands" && parts[2] === "parts") return send(res, 200, { parts: parted.view(name, e, session.role === "editor") });
   if (kind === "commands" && (parts[2] === "form" || parts[2] === "field")) {
+    var partOf = (method === "GET" ? url.searchParams.get("part") : body.part) || "", whole = e, usage = partOf.indexOf("#") >= 0;
+    e = parted.find(e, partOf);
+    if (!e) return send(res, 400, { message: "that part of the command is no longer there" });
+    if (method === "GET") return send(res, 200, { form: commandForm(name, e, session.role === "editor", usage) });
     // CommandForms.apply, set and clear: a type switch keeps every field; only the ones sent change
     var sent = parts[2] === "form" ? Object.assign({}, body.fields) : {};
     var nextType = parts[2] === "form" ? body.type || e.type : e.type;
     if (parts[2] === "field" && body.clear !== true) sent[body.field] = body.value;
-    var formSpecs = commandFields(nextType);
+    var formSpecs = commandFields(nextType).concat(usage ? { key: "arguments", kind: "string" } : []);
     if (FORM_TYPES.indexOf(nextType) < 0) return send(res, 400, { message: "'" + nextType + "' is not a known command type" });
     var refused = Object.keys(sent).filter(function (key) { return !formSpecs.some(function (spec) { return spec.key === key; }); })[0];
     if (refused) return send(res, 400, { message: "Field '" + refused + "' is not valid for type " + nextType + "." });
     e.type = nextType;
     if (nextType === "sequence" && !e.actions) e.actions = [];
-    if (parts[2] === "field" && body.clear === true) { if (body.field === "actions") delete e.actions; else delete e.form[body.field]; }
+    if (parts[2] === "field" && body.clear === true) { if (body.field === "actions" || body.field === "conditions") delete e[body.field]; else if (SLOT_KEYS.indexOf(body.field) >= 0) delete (e.handlers || {})[body.field]; else delete parted.formOf(e)[body.field]; }
+    if (sent.conditions !== undefined) { e.conditions = sent.conditions && sent.conditions.length ? sent.conditions : undefined; delete sent.conditions; }
     if (sent.enabled !== undefined) { e.enabled = String(sent.enabled) !== "false"; delete sent.enabled; }
-    applyFields(e.form, formSpecs, sent);
+    applyFields(parted.formOf(e), formSpecs, sent);
     touch(kind, name);
-    return send(res, 200, { draft: pub(draft), validation: validate(e), form: commandForm(name, e, session.role === "editor") });
+    return send(res, 200, { draft: pub(draft), validation: validate(whole), form: commandForm(name, e, session.role === "editor", usage), parts: parted.view(name, whole, true) });
   }
   return send(res, 404, { message: "Unknown route." });
 }
@@ -1591,6 +1597,8 @@ http.createServer(function (req, res) {
       draftKind = /^\/api\/triggers(\/|$)/.test(p) ? "triggers" : /^\/api\/commands(\/|$)/.test(p) ? "commands"
         : (req.headers["x-vc-kind"] === "triggers" ? "triggers" : "commands");
       draft = drafts[draftKind];
+      var aimed = /^\/api\/(commands|triggers)\/([^/]+)/.exec(p), aimedAt = aimed && decodeURIComponent(aimed[2]);
+      if (aimed && req.method !== "GET" && !draft && Object.prototype.hasOwnProperty.call(store[draftKind], aimedAt)) bases[draftKind] = { name: aimedAt, json: JSON.stringify(store[draftKind][aimedAt]) };
       if (p === "/api/session") {
         return send(res, 200, { actor: { console: false, id: "069f3c1a-0000-0000-0000-000000000000" }, csrfToken: session.csrf,
           // a set on the server, so in no order the page may count on
@@ -1673,6 +1681,8 @@ http.createServer(function (req, res) {
       if (p === "/api/show/stop" && req.method === "POST") return show.stop(res, body);
       if (p === "/api/show/try" && req.method === "POST") return session.role === "editor" ? show.tryOut(res, body) : send(res, 403, { message: "Read-only session." });
       if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
+      // whether a server can run commands for the proxy: the lobby can, the others have not got the plugin
+      if (p === "/api/live/server") return send(res, 200, url.searchParams.get("name") === "lobby" ? { state: "RAN", message: "it answers" } : { state: "NO_SERVER", message: "it does not answer" });
       if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }), onlinePlayers: Object.keys(LIVE_PLAYERS).length });
       if (p === "/api/conditions/test" && req.method === "POST") return mockConditionTest(res, body);
       api(req, res, url, session, body);

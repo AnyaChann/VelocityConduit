@@ -29,7 +29,7 @@ public class M13F4WebCheck {
       check(List.of("aliases").equals(children.get(0).get("inactive")), "aliases are reported as inactive");
       Map<String, Object> schemas = cast(sub.get("schemas"));
       List<Map<String, Object>> broadcast = cast(schemas.get("broadcast"));
-      check(broadcast.stream().noneMatch(f -> "aliases".equals(f.get("key")) || "type".equals(f.get("key"))), "the child form never offers aliases or type");
+      check(broadcast.stream().noneMatch(f -> "type".equals(f.get("key"))) && broadcast.stream().anyMatch(f -> "aliases".equals(f.get("key"))), "the child form never offers type; since M43c it offers aliases");
       check(broadcast.stream().anyMatch(f -> "view_permission".equals(f.get("key"))), "the child form offers the type's own fields");
       List<Map<String, Object>> seq = cast(schemas.get("sequence"));
       check(seq.stream().anyMatch(f -> "actions".equals(f.get("key")) && Boolean.TRUE.equals(f.get("structured"))), "structured fields are marked as not editable here");

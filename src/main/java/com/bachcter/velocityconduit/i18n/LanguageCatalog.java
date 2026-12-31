@@ -56,7 +56,8 @@ public final class LanguageCatalog {
    public static final Pattern WIKI_PAGE = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+){0,7}");
    /** A language file larger than this is skipped. The bundled vi.yml alone is past 256 KiB (diacritics are two bytes). */
    static final int MAX_FILE_BYTES = 1024 * 1024;
-   static final int MAX_MESSAGES = 5_000;
+   /** A file cannot hold more than its size allows; this only keeps one of tiny lines small in memory. The bundled ones are past 5,000. */
+   static final int MAX_MESSAGES = 50_000;
    static final int MAX_VALUE_CHARS = 4_000;
    static final int MAX_WIKI_PAGE_BYTES = 64 * 1024;
    private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+){0,9}");

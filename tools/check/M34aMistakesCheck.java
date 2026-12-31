@@ -90,8 +90,8 @@ public final class M34aMistakesCheck {
          "unknown condition 'servr' (did you mean 'server'?)");
       mistake("a trigger event nothing is near names where the list is", triggers(trigger("banana", GOOD_ACTION, "")), 1,
          "invalid trigger 'banana' in 'on' (", "the Wiki's Reference pages list them");
-      mistake("an action type nothing is near lists the types, as there are few", triggers(trigger("join", "      - type: teleport\n        message: hi\n", "")), 1,
-         "invalid type 'teleport' (valid action types: message, broadcast");
+      mistake("an action type nothing is near names where the list is", triggers(trigger("join", "      - type: teleport\n        message: hi\n", "")), 1,
+         "invalid type 'teleport' (", "the Wiki's Reference pages list them");
       mistake("a command type with a typo", command("alpha:\n  type: broadcat\n  command: /alpha\n  message: hi\n"), 1,
          "invalid type 'broadcat' (did you mean 'broadcast'?)");
       mistake("a command type nothing is near lists the types", command("alpha:\n  type: nope\n  command: /alpha\n"), 1,

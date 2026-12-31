@@ -125,6 +125,19 @@ public final class ActionTypeRegistry {
    /** The preview of the bare {@code delay} step. */
    public static final Preview DELAY_PREVIEW = new Preview("delay", true);
 
+   /** M43d: what has to hold for an action, or a pause: every one can have it. */
+   public static final String IF = "if";
+   /** M43d: who an action is for. */
+   public static final String TO = "to";
+   /** M43d: whether the next action waits until this one is done. */
+   public static final String WAIT = "wait";
+
+   /** M43d: the fields that mean the same wherever they stand. */
+   public static final Field IF_FIELD = Field.optional(IF, "conditions, as a trigger has them: when they do not hold, this action is left out").of(FieldKind.CONDITION_TREE);
+   public static final Field TO_FIELD = Field.optional(TO, "who it is for: player (default), server, everyone, server:NAME, permission:NODE, or an argument that holds a player's name")
+      .offering(FieldOffer.RECIPIENTS);
+   public static final Field WAIT_FIELD = Field.optional(WAIT, "the next action waits until this one is done (true or false; default false)").of(FieldKind.BOOLEAN);
+
    /** The key of a bare pause step. */
    public static final String DELAY = "delay";
 
@@ -160,9 +173,16 @@ public final class ActionTypeRegistry {
     * @param label       M17c: a short name for people ("Chat message"); the Wiki and the type pickers show it
     * @param description M17c: one sentence on what the action does
     * @param example     M17c: one short YAML action entry, as written in an action list (not translated)
+    * @param common      M43d: the fields it shares with others: {@link #TO} when others than the player can get it, {@link #WAIT}
+    *                    when it takes a while and the list can wait for it. {@link #IF} goes with every type
     */
    public record Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler, Preview preview,
-                      String label, String description, String example, String requires) {
+                      String label, String description, String example, String requires, Set<String> common) {
+      /** Every part but M43d's {@code common}. */
+      public Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler, Preview preview, String label, String description, String example, String requires) {
+         this(id, scopes, fields, handler, preview, label, description, example, requires, Set.of());
+      }
+
       public Type(String id, Set<Scope> scopes, List<Field> fields, Handler handler) {
          this(id, scopes, fields, handler, Preview.OTHER);
       }
@@ -197,26 +217,60 @@ public final class ActionTypeRegistry {
          description = description == null ? "" : description.trim();
          example = example == null ? "" : example.strip();
          requires = requires == null ? "" : requires.trim().toLowerCase(java.util.Locale.ROOT);
+         common = common == null ? Set.of() : Set.copyOf(common);
+      }
+
+      /** M43d: a copy that others than the player can get. */
+      public Type addressed() {
+         return this.sharing(TO);
+      }
+
+      /** M43d: a copy the list can wait for. */
+      public Type awaited() {
+         return this.sharing(WAIT);
+      }
+
+      private Type sharing(String key) {
+         Set<String> all = new LinkedHashSet<>(this.common);
+         all.add(key);
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, this.example, this.requires, all);
+      }
+
+      /** M43d: the fields it shares with others, in the order a form shows them; one the type has itself is not among them. */
+      public List<Field> commonFields() {
+         List<Field> all = new ArrayList<>();
+         for (Field field : List.of(TO_FIELD, IF_FIELD, WAIT_FIELD)) {
+            if ((field == IF_FIELD || this.common.contains(field.key())) && this.fields.stream().noneMatch(own -> own.key().equals(field.key()))) {
+               all.add(field);
+            }
+         }
+
+         return all;
+      }
+
+      /** Whether the shared field is one of this type. */
+      public boolean shares(String key) {
+         return this.commonFields().stream().anyMatch(field -> field.key().equals(key));
       }
 
       /** M32d: a copy that declares the integration (another plugin) it comes from. */
       public Type needing(String integrationId) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, this.example, integrationId);
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, this.example, integrationId, this.common);
       }
 
       /** The same type with this preview classification. */
       public Type withPreview(String effect, boolean renderable) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, new Preview(effect, renderable), this.label, this.description, this.example, this.requires);
+         return new Type(this.id, this.scopes, this.fields, this.handler, new Preview(effect, renderable), this.label, this.description, this.example, this.requires, this.common);
       }
 
       /** M17c: the same type with the name and sentence people read it by. */
       public Type shown(String label, String description) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, label, description, this.example, this.requires);
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, label, description, this.example, this.requires, this.common);
       }
 
       /** M17c: the same type with its documented example (one YAML action entry). */
       public Type withExample(String yaml) {
-         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, yaml, this.requires);
+         return new Type(this.id, this.scopes, this.fields, this.handler, this.preview, this.label, this.description, yaml, this.requires, this.common);
       }
 
       /** The keys of this type's required fields. */
@@ -239,14 +293,25 @@ public final class ActionTypeRegistry {
             keys.add(field.key());
          }
 
+         for (Field field : this.commonFields()) {
+            keys.add(field.key());
+         }
+
          return keys;
       }
    }
 
    private final Map<String, Type> types;
+   /** M43d: the conditions {@code if} and the like can have. */
+   private final com.bachcter.velocityconduit.triggers.ConditionRegistry conditions;
 
-   private ActionTypeRegistry(Map<String, Type> types) {
+   private ActionTypeRegistry(Map<String, Type> types, com.bachcter.velocityconduit.triggers.ConditionRegistry conditions) {
       this.types = Collections.unmodifiableMap(new LinkedHashMap<>(types));
+      this.conditions = conditions;
+   }
+
+   public com.bachcter.velocityconduit.triggers.ConditionRegistry conditions() {
+      return this.conditions;
    }
 
    /** A mutable builder, used only while composing; {@link Builder#build()} publishes the immutable registry. */
@@ -267,8 +332,15 @@ public final class ActionTypeRegistry {
    /** Collects types in registration order and rejects duplicate ids when the registry is built. */
    public static final class Builder {
       private final List<Type> collected = new ArrayList<>();
+      private com.bachcter.velocityconduit.triggers.ConditionRegistry conditions;
 
       private Builder() {
+      }
+
+      /** M43d: the conditions {@code if} and the like can have; the built-in ones when this is not said. */
+      public Builder conditions(com.bachcter.velocityconduit.triggers.ConditionRegistry conditions) {
+         this.conditions = conditions;
+         return this;
       }
 
       public Builder add(Type type) {
@@ -298,16 +370,16 @@ public final class ActionTypeRegistry {
             }
          }
 
-         return new ActionTypeRegistry(map);
+         return new ActionTypeRegistry(map, this.conditions != null ? this.conditions : com.bachcter.velocityconduit.triggers.ConditionRegistry.builtIn());
       }
    }
 
    private static void registerDefaults(Builder builder) {
-      builder.add(new Type("message", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+      builder.add(new Type("message", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(Field.required("message", "text sent to the player").of(FieldKind.MULTILINE_TEXT).playerText()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseMessage(fields, parameters, at, problems)).withPreview("message", true)
          .shown("Chat message", "Sends a chat message to the player the action runs for.")
-         .withExample("- type: message\n  message: \"<green>Welcome back, %player_name%!\""));
+         .withExample("- type: message\n  message: \"<green>Welcome back, %player_name%!\"").addressed());
       builder.add(new Type("broadcast", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("message", "text shown to everyone").of(FieldKind.MULTILINE_TEXT).playerText(),
@@ -316,7 +388,7 @@ public final class ActionTypeRegistry {
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseBroadcast(fields, parameters, proxyWide, at, problems)).withPreview("broadcast", true)
          .shown("Broadcast", "Sends a chat message to every player online, or only to players with a permission.")
          .withExample("- type: broadcast\n  message: \"<gold>%player_name% joined the network\"\n  view_permission: network.staff"));
-      builder.add(new Type("title", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+      builder.add(new Type("title", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.optional("title", "big title line").playerText(),
             Field.optional("subtitle", "second line").playerText(),
@@ -326,13 +398,13 @@ public final class ActionTypeRegistry {
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseTitle(fields, parameters, at, problems)).withPreview("title", true)
          .shown("Title", "Shows a big title and a subtitle in the middle of the player's screen.")
-         .withExample("- type: title\n  title: \"<gold>Welcome\"\n  subtitle: \"<gray>to the network\"\n  stay: 60"));
-      builder.add(new Type("actionbar", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: title\n  title: \"<gold>Welcome\"\n  subtitle: \"<gray>to the network\"\n  stay: 60").addressed());
+      builder.add(new Type("actionbar", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(Field.required("message", "text shown on the action bar").of(FieldKind.MULTILINE_TEXT).playerText()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseActionBar(fields, parameters, at, problems)).withPreview("actionbar", true)
          .shown("Action bar", "Shows a short line above the player's hotbar.")
-         .withExample("- type: actionbar\n  message: \"<aqua>Ping: %player_ping%ms\""));
-      builder.add(new Type("bossbar", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: actionbar\n  message: \"<aqua>Ping: %player_ping%ms\"").addressed());
+      builder.add(new Type("bossbar", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("message", "boss bar label").of(FieldKind.MULTILINE_TEXT).playerText(),
             Field.optional("color", "pink, blue, red, green, yellow, purple or white"),
@@ -342,7 +414,7 @@ public final class ActionTypeRegistry {
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseBossBar(fields, parameters, at, problems)).withPreview("bossbar", true)
          .shown("Boss bar", "Shows a bar with a label at the top of the player's screen for a while.")
-         .withExample("- type: bossbar\n  message: \"<yellow>The event starts soon\"\n  color: yellow\n  progress: 0.5\n  duration: 10s"));
+         .withExample("- type: bossbar\n  message: \"<yellow>The event starts soon\"\n  color: yellow\n  progress: 0.5\n  duration: 10s").addressed());
       builder.add(new Type("animation", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.optional("text", "the text that moves; more lines are shown one after another. For a countdown write count (the seconds left) or bar (a bar that empties) between < and >").of(FieldKind.MULTILINE_TEXT).playerText(),
@@ -381,7 +453,7 @@ public final class ActionTypeRegistry {
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseAnimation(fields, parameters, proxyWide, at, problems)).withPreview("animation", true)
          .shown("Animation", "Moves a text on the action bar, as a title, as a subtitle or on a boss bar.")
          .withExample("- type: animation\n  show: title\n  text: \"<gold><b>TOURNAMENT</b></gold>\"\n  in: unfold\n  while: shine\n  stay: 4s"));
-      builder.add(new Type("sound", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+      builder.add(new Type("sound", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("sound", "Minecraft sound id, e.g. ui.toast.in").inSummary(),
             Field.optional("volume", "0.0 to 10.0 (default 1.0)").of(FieldKind.NUMBER),
@@ -389,25 +461,25 @@ public final class ActionTypeRegistry {
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseSound(fields, at, problems)).withPreview("sound", true)
          .shown("Sound", "Plays a Minecraft sound to the player.")
-         .withExample("- type: sound\n  sound: entity.player.levelup\n  volume: 0.8\n  pitch: 1.2"));
-      builder.add(new Type("set_var", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: sound\n  sound: entity.player.levelup\n  volume: 0.8\n  pitch: 1.2").addressed());
+      builder.add(new Type("set_var", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("name", "the variable: lower case letters, digits and _").inSummary(),
             Field.optional("value", "the value to store, or the number to add (placeholders allowed)").inSummary("= "),
-            Field.optional("op", "set (default), add or remove")
+            Field.optional("op", "set (default), add or remove").offering(FieldOffer.SET_ADD_REMOVE)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseSetVar(fields, parameters, at, problems))
          .shown("Set a variable", "Stores a value for the player under a name, adds to a number, or removes it. Conditions and placeholders can read it later.")
-         .withExample("- type: set_var\n  name: visits\n  op: add\n  value: 1"));
-      builder.add(new Type("connect", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: set_var\n  name: visits\n  op: add\n  value: 1").addressed());
+      builder.add(new Type("connect", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("server", "the backend server to send the player to (placeholders allowed), or several, separated by commas").of(FieldKind.STRING_LIST).inSummary("-> ").offering(FieldOffer.SERVERS),
             Field.optional(ServerChoice.PICK, "which of several servers comes first: first, fewest or random").offering(FieldOffer.PICK)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseConnect(fields, parameters, at, problems))
          .shown("Send to a server", "Sends the player to a backend server, or to one of several. It fails when the server is unknown, down or refuses the player, so on_failure can tell them.")
-         .withExample("- type: connect\n  server: [lobby-1, lobby-2]\n  pick: fewest"));
-      builder.add(new Type("tablist", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: connect\n  server: [lobby-1, lobby-2]\n  pick: fewest").addressed().awaited());
+      builder.add(new Type("tablist", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.optional("header", "text above the player list").of(FieldKind.MULTILINE_TEXT).playerText(),
             Field.optional("footer", "text below the player list").of(FieldKind.MULTILINE_TEXT).playerText(),
@@ -415,18 +487,18 @@ public final class ActionTypeRegistry {
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseTablist(fields, parameters, at, problems))
          .shown("Tab list", "Sets the text above and below the player list (Tab), or removes it. A side you leave out stays as it is.")
-         .withExample("- type: tablist\n  header: \"<gold>My Network\"\n  footer: \"<gray>You are on %server_name%\""));
-      builder.add(new Type("clear_title", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: tablist\n  header: \"<gold>My Network\"\n  footer: \"<gray>You are on %server_name%\"").addressed());
+      builder.add(new Type("clear_title", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(Field.optional("reset", "also forgets the fade times of earlier titles (true or false)").of(FieldKind.BOOLEAN)),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseClearTitle(fields, at, problems))
          .shown("Clear the title", "Removes the title the player sees now.")
-         .withExample("- type: clear_title"));
-      builder.add(new Type("kick", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: clear_title").addressed());
+      builder.add(new Type("kick", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(Field.optional("message", "shown on the player's disconnect screen").of(FieldKind.MULTILINE_TEXT).playerText()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseKick(fields, parameters, at, problems))
          .shown("Kick", "Disconnects the player from the network with a message on their disconnect screen.")
-         .withExample("- type: kick\n  message: \"<red>The network is closed for maintenance\""));
-      builder.add(new Type("resource_pack", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: kick\n  message: \"<red>The network is closed for maintenance\"").addressed());
+      builder.add(new Type("resource_pack", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("url", "http(s) address of the pack's .zip").inSummary(),
             Field.optional("hash", "the pack's SHA-1, 40 hex characters (lets the client cache it)"),
@@ -435,21 +507,21 @@ public final class ActionTypeRegistry {
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseResourcePack(fields, parameters, at, problems))
          .shown("Resource pack", "Offers the player a resource pack. Their answer starts an 'A player answers a resource pack' trigger.")
-         .withExample("- type: resource_pack\n  url: \"https://example.com/packs/network.zip\"\n  hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12\n  prompt: \"<gold>Our pack adds the custom items\""));
-      builder.add(new Type("transfer", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: resource_pack\n  url: \"https://example.com/packs/network.zip\"\n  hash: 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12\n  prompt: \"<gold>Our pack adds the custom items\"").addressed());
+      builder.add(new Type("transfer", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("host", "the address of the other server (placeholders allowed)").inSummary("-> "),
             Field.optional("port", "its port (default 25565)").of(FieldKind.NUMBER)
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseTransfer(fields, parameters, at, problems))
          .shown("Transfer to another address", "Moves the player to a server outside this proxy (Minecraft 1.20.5 and newer). The other server must accept transfers.")
-         .withExample("- type: transfer\n  host: play.example.net\n  port: 25565"));
-      builder.add(new Type("run_trigger", EnumSet.of(Scope.TRIGGER),
+         .withExample("- type: transfer\n  host: play.example.net\n  port: 25565").addressed());
+      builder.add(new Type("run_trigger", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
          List.of(Field.required("trigger", "the name of the trigger to start").inSummary("-> ")),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseRunTrigger(fields, at, problems)).withPreview("trigger", false)
          .shown("Start a trigger", "Starts another trigger, one that listens to the chain event, for the same player.")
          .withExample("- type: run_trigger\n  trigger: show-rules"));
-      builder.add(new Type("run_random", EnumSet.of(Scope.TRIGGER),
+      builder.add(new Type("run_random", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
          List.of(
             Field.required("triggers", "two or more trigger names; one of them is started").of(FieldKind.STRING_LIST).inSummary("-> one of "),
             Field.optional("weights", "one whole number per trigger: how likely each is (default: all equal)").of(FieldKind.STRING_LIST)
@@ -461,15 +533,17 @@ public final class ActionTypeRegistry {
          List.of(Field.required("command", "console command text (no leading '/')").inSummary()),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseCommand(fields, parameters, true, proxyWide, at, problems)).withPreview("command", false)
          .shown("Console command", "Runs a command as the proxy console.")
-         .withExample("- type: console_command\n  command: \"send %player_name% lobby\""));
-      builder.add(new Type("player_command", EnumSet.of(Scope.COMMAND, Scope.TRIGGER),
+         .withExample("- type: console_command\n  command: \"send %player_name% lobby\"").awaited());
+      builder.add(new Type("player_command", EnumSet.of(Scope.COMMAND, Scope.TRIGGER, Scope.PROXY_TRIGGER),
          List.of(
             Field.required("command", "command the player runs").inSummary(),
             Field.optional("runs-on", "velocity (default) or backend")
          ),
          (fields, parameters, allowRunTrigger, proxyWide, at, problems) -> ActionParser.parseCommand(fields, parameters, false, proxyWide, at, problems)).withPreview("command", false)
          .shown("Player command", "Makes the player run a command, on the proxy or on the backend server they are on.")
-         .withExample("- type: player_command\n  command: \"spawn\"\n  runs-on: velocity"));
+         .withExample("- type: player_command\n  command: \"spawn\"\n  runs-on: velocity").addressed().awaited());
+      PlainParser.register(builder);
+      FlowParser.register(builder);
    }
 
    /**

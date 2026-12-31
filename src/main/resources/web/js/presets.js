@@ -413,6 +413,7 @@ function openPresets(upload, job) {
       return out;
     }
     // One definition, drawn by the editor's own preview.
+    offeredConditions = all.conditionSchema;
     function definition(d) {
       var command = d.kind === "commands";
       var how = command ? d.command : d.details.length ? t("ui.presets.when", { events: typeNames(d.events), details: d.details.join(" · ") }) : typeNames(d.events);

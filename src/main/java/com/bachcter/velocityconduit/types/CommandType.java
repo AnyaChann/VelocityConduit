@@ -9,7 +9,17 @@ public enum CommandType {
    /** M17F: a shortcut that sends the player to a server. */
    SERVER("SERVER"),
    /** M17F.2: runs another command as the player (decision 5). */
-   ALIAS("ALIAS");
+   ALIAS("ALIAS"),
+   /** M43c: who is online, in pages. */
+   LIST("LIST"),
+   /** M43c: on which server a player is. */
+   FIND("FIND"),
+   /** M43c: answers the last private message. */
+   REPLY("REPLY"),
+   /** M43c: turns a player variable on and off. */
+   TOGGLE("TOGGLE"),
+   /** M43c: a command others may neither see nor run. */
+   BLOCK("BLOCK");
 
    final String type;
 

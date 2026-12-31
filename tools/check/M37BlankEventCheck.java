@@ -211,9 +211,9 @@ public final class M37BlankEventCheck {
             && schema.issues(Set.of("conditions_met"), null, true, false, false).isEmpty(), "the editor refuses a second event and accepts it alone");
       check(required(schema, "conditions_met") && !required(schema, "join"), "Only when is required for it and optional for the others");
       Set<String> fields = schema.fieldViews(Set.of("conditions_met"), null).stream()
-         .filter(view -> schema.rule(TriggerSchema.Field.valueOf(view.key().toUpperCase()), Set.of("conditions_met"), null).shown())
+         .filter(view -> schema.rule(TriggerSchema.Field.of(view.key()), Set.of("conditions_met"), null).shown())
          .map(TriggerSchema.FieldView::key).collect(Collectors.toSet());
-      check(fields.equals(Set.of("conditions", "once", "max_times", "cooldown", "then")), "it offers the conditions, the per-player limits and what comes after, no event details and no timing: " + fields);
+      check(fields.equals(Set.of("conditions", "once", "max_times", "cooldown", "while-running", "then")), "it offers the conditions, the per-player limits and what comes after, no event details and no timing: " + fields);
 
       section("it runs each time the conditions become true");
       World world = new World(trigger("arena", ARENA));

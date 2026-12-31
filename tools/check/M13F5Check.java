@@ -84,6 +84,7 @@ public class M13F5Check {
       SAMPLES.put("once", "true");
       SAMPLES.put("max_times", "2");
       SAMPLES.put("cooldown", "10s");
+      SAMPLES.put("while-running", "skip");
       SAMPLES.put("then", "other");
       SAMPLES.put("every", "10s");
       SAMPLES.put("start", "join");
@@ -221,12 +222,12 @@ public class M13F5Check {
    private static void fields() throws Exception {
       TriggerFieldRegistry registry = TriggerFieldRegistry.builtIn();
       check(registry.keys().equals(new LinkedHashSet<>(List.of(
-            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "external", "once", "max_times", "cooldown",
+            "on", "enabled", "scope", "every", "start", "at", "days", "timezone", "from", "to", "commands", "cancel", "arguments", "pack_status", "external", "once", "max_times", "cooldown", "while-running",
             "conditions", "proxy_conditions", "then", "on_failure", "on_error", "actions"))),
          "the registry lists every top-level trigger field");
       check(registry.find("on").required() && registry.find("actions").required() && !registry.find("every").required(), "required fields are marked");
       for (TriggerSchema.Field field : TriggerSchema.Field.values()) {
-         check(registry.find(field.name().toLowerCase()) != null, "the editor field " + field + " is a registered key");
+         check(registry.find(field.key) != null, "the editor field " + field + " is a registered key");
       }
 
       // The parser derives its known fields from the registry: a registered key is never reported unknown, a stranger is.
@@ -388,7 +389,7 @@ public class M13F5Check {
             for (Map.Entry<String, String> sample : SAMPLES.entrySet()) {
                probes++;
                String key = sample.getKey();
-               boolean shown = SCHEMA.rule(TriggerSchema.Field.valueOf(key.toUpperCase()), events, scope).shown();
+               boolean shown = SCHEMA.rule(TriggerSchema.Field.of(key), events, scope).shown();
                boolean reacts = reacts(parse(events, scope, Map.of(key, sample.getValue())), key);
                if (shown && reacts) {
                   offenders.add("editor offers '" + key + "' but the parser ignores/rejects it: " + events + " scope=" + scope);

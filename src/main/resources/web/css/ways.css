@@ -1,0 +1,357 @@
+/* The tree of actions (js/ways.js), the search that chooses one (js/pick.js) and the parts of a command (js/parts.js).
+   Everything hangs on the line (js/tree-wire.js): a number, a plus and the small ring of a branch stand where that has them. */
+.act-i { flex: none; width: var(--icon); height: var(--icon); }
+
+/* ---- the tree. Only the row under the pointer answers to it, not the rows that it stands in */
+.detail .stages :is(#action-editor, #nested-subcommands) .act-tree .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-subcommands) .act-tree .blocks > li.block.card:not(.editing):hover { background: none; z-index: auto; }
+.detail .stages :is(#action-editor, #nested-subcommands) .act-tree .block:not(.editing) > .card-head:hover { background: linear-gradient(90deg, transparent 34px, var(--panel-2) 34px); }
+.detail .act-tree .card-head .block-controls { opacity: 0; }
+.detail .act-tree .card-head:is(:hover, :focus-within) > .block-controls, .detail .act-tree .editing > .card-head > .block-controls { opacity: 1; }
+@media (hover: none) {
+  .detail .act-tree .card-head .block-controls { opacity: 1; }
+  .act-tree :is(.act-plus, .link.way-add) { min-height: 44px; }
+}
+.block-icon.is-drawn::before { content: none; }
+.block-icon.is-drawn > svg { display: block; width: var(--icon); height: var(--icon); }
+:is(.act-tree, .timeline) .preview.is-words { color: var(--muted); font-size: 13px; }
+
+/* for whom and only if: there when they are set, right after what it says, and quiet */
+.detail .act-tree .block > .card-head > .block-open { flex: 0 1 auto; }
+.act-chips { display: flex; flex: 0 0 auto; align-items: baseline; align-self: baseline; gap: 6px; min-width: 0; max-width: 60%; margin-left: 2px; }
+.act-chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 300px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.act-chip > svg { align-self: center; width: var(--icon-sm); height: var(--icon-sm); }
+.act-chip > span { overflow: hidden; text-overflow: ellipsis; }
+button.act-chip { cursor: pointer; }
+button.act-chip:hover { background: var(--accent-soft); color: var(--text); }
+button.act-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.act-chip.is-key > span { font-family: var(--mono); font-size: 11.5px; }
+
+/* ---- the branches of an action. The line goes on through their heads (js/tree-wire.js); under a head stands what it does, in rows with
+   an icon: a number has only what is on the line itself. So each level begins where the words of the one before do. */
+.act-tree { --half: calc(var(--ring) / 2); }
+.ways { margin-left: calc(var(--half) + 19px); padding: 0 0 8px; }
+.way-body .ways { margin-left: calc(11px - var(--half)); }
+.ways.is-main { margin-left: 0; padding: 0; }
+.act-add + .ways.is-main { margin-top: 22px; } /* the line comes back from the plus before the first branch leaves it */
+.way + .way { margin-top: 10px; }
+.detail .act-tree .way-head.card-head { position: relative; display: flex; align-items: center; flex-wrap: nowrap; gap: 0; min-height: 38px; padding: 0; background: none; }
+.way-head > .way-dot { flex: none; width: var(--ring); height: var(--ring); }
+.way-open {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  gap: 0 7px;
+  min-width: 0;
+  min-height: 32px;
+  margin-left: calc(13px - var(--half));
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+button.way-open { cursor: pointer; }
+button.way-open:hover { background: var(--panel-2); }
+button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
+.way-key { font-weight: 600; }
+.ways[data-kind] .way-key { color: var(--accent-fg); }
+.way-open strong { font-weight: 600; overflow-wrap: anywhere; }
+.way-open strong.is-empty { color: var(--muted); font-weight: 500; }
+.way-percent { min-width: 34px; font-variant-numeric: tabular-nums; }
+.way-share { align-self: center; width: 56px; height: 4px; border-radius: 2px; background: var(--line); }
+.way-share > span { display: block; min-width: 4px; height: 100%; border-radius: 2px; background: var(--accent); }
+.block-where { flex: none; max-width: 40%; overflow: hidden; color: var(--accent-fg); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.way-word { color: var(--muted); font-size: 13px; }
+.way-fold { display: grid; order: 9; flex: none; place-items: center; width: 28px; height: 28px; margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+.way-fold svg { width: var(--icon); height: var(--icon); transform: rotate(90deg); transition: transform .15s ease; }
+.way.is-folded .way-fold svg { transform: none; }
+.way-fold:hover { background: var(--panel-3); color: var(--text); }
+.way-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.way-head > .act-chips { align-self: center; }
+.way-head > .block-controls { margin-left: auto; }
+.way-head > .way-fold:last-of-type:not(:has(~ .block-controls)) { margin-left: auto; }
+.way-mini { display: none; }
+.way.is-folded > .way-body { display: none; }
+.way.is-folded > .way-head > .way-mini { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--faint); font-size: 12.5px; }
+.way-mini-icon { display: grid; }
+.way-mini-icon > svg { width: 14px; height: 14px; }
+
+/* what a branch does */
+.way-body { margin-left: calc(var(--half) + 18px); }
+.detail .stages :is(#action-editor, #nested-subcommands) .way-body .blocks > li.block.card, .detail .stages :is(#action-editor, #nested-subcommands) .way-body .blocks > li.block.card:last-child { border: 0; border-image: none; }
+.detail .act-tree .way-body .block.card > .card-head { min-height: 38px; padding: 0; border-radius: var(--radius-sm); }
+.stages :is(#action-editor, #nested-subcommands) .way-body .blocks > .block > .card-head > .step { display: none; }
+.act-tree .way-body .block-open { min-height: 34px; margin-left: 0; padding-left: 0; }
+.act-tree .way-body .block-type { font-weight: 500; }
+.detail .stages :is(#action-editor, #nested-subcommands) .way-body .block:not(.editing) > .card-head:hover { background: var(--panel-2); box-shadow: -7px 0 0 var(--panel-2); }
+
+.act-tree .way-body .block.editing > .card-head .block-icon { color: var(--accent-fg); }
+/* a search or a form that is open in it keeps to the same two columns: the icon, and the words */
+.way-body > .act-add:is(.is-open, .is-form) { display: block; }
+.way-body > .act-add:is(.is-open, .is-form) > .act-plus { display: none; }
+.way-body > .act-add > .pick .pick-glass { display: grid; place-items: center; width: 22px; color: var(--accent-fg); }
+.way-body > .act-add > .pick > .pick-items, .way-body > .act-add > .pick > .pick-groups { margin-left: 22px; }
+.way-body > .act-add > .pick > .pick-none { margin-left: 32px; }
+.way-body > .act-add.is-form > .act-form > .act-head > .block-icon { color: var(--accent-fg); }
+.way-body > .act-add.is-form > .act-form > :not(.act-head) { margin-left: 32px; }
+.way-body .block.editing > :is(.act-form, .pick) { padding-left: 32px; }
+
+/* where one more branch goes: a plus on the line, smaller than that for an action */
+.ways-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
+.link.way-add { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px; border-color: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+.link.way-add:hover { color: var(--text); }
+.link.way-add .btn-icon svg { width: var(--icon-sm); height: var(--icon-sm); }
+.ways-foot > .link.way-add:first-child { gap: 8px; padding-left: 0; }
+.ways-foot > .link.way-add:first-child > .btn-icon {
+  display: block;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 2;
+  width: var(--ring);
+  height: var(--ring);
+  background-image: linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor);
+  background-position: center;
+  background-size: var(--dot) var(--wire-w), var(--wire-w) var(--dot);
+  background-repeat: no-repeat;
+}
+.ways-foot > .link.way-add:first-child > .btn-icon svg { display: none; }
+
+/* one that has nothing in it: a subcommand that does its own thing, or whose list is in the file */
+.way.is-plain > .way-head { min-height: 34px; }
+.way-word.is-off { color: var(--warn-fg); }
+/* the name of a new subcommand is typed where it is going to stand */
+.way-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.way-new > input { width: 220px; max-width: 100%; }
+/* a field that this kind does not read */
+.part-idle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.part-idle-name { color: var(--muted); }
+
+/* what stands open under the head of a branch */
+.way-set { margin: 2px 0 10px calc(var(--half) + 21px); }
+.way-set > .form-actions { margin-top: 10px; }
+.way-weight { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.way-weight > label { color: var(--muted); font-size: 13px; font-weight: 500; }
+.way-weight > input { width: 90px; }
+/* the conditions of a branch or an action: the head of it says them in words, so here they are only what can be changed, without frames */
+.is-inner > :is(.trigger-condition-summary, .trigger-condition-test) { display: none; }
+.trigger-condition-editor.is-inner { gap: 4px; }
+.is-inner > .trigger-condition-list.is-root:not(.nested) > .trigger-condition-node, .is-inner > .trigger-condition-list.is-root:not(.nested) > .trigger-condition-node:hover { padding: 3px 0; border: 0; background: none; }
+.is-inner > .is-root > .trigger-condition-node > .trigger-condition-join.is-first { visibility: hidden; }
+.is-inner > .is-root > .trigger-condition-node:only-child { grid-template-columns: minmax(0, 1fr); }
+.is-inner > .is-root > .trigger-condition-node:only-child > .trigger-condition-join { display: none; }
+.is-inner > .trigger-condition-actions { margin-left: -6px; }
+.trigger-condition-actions[hidden] { display: none; }
+@container conditions (max-width: 520px) {
+  .is-inner > .is-root > .trigger-condition-node > .trigger-condition-node-head > .trigger-condition-remove { top: -1px; right: 0; }
+}
+
+/* ---- where the next one goes: the plus on the line, and beside it the search or the form */
+.act-add { margin-top: 10px; }
+.way-body > .act-add { margin-top: 0; }
+.act-plus { display: inline-flex; align-items: center; gap: 11px; min-height: 38px; padding: 0 10px 0 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--accent-fg); font-size: 13px; font-weight: 600; cursor: pointer; }
+.way-body > .act-add > .act-plus { gap: 10px; min-height: 34px; color: var(--muted); font-weight: 500; }
+.way-body > .act-add > .act-plus > .btn-icon { width: 22px; height: 22px; }
+/* its words come with the pointer: the same ones stand under the list itself. Where a branch does nothing yet they are there */
+@media (hover: hover) {
+  .way-body > .blocks + .act-add > .act-plus > .btn-label { opacity: 0; transform: translateX(-6px); transition: opacity .14s ease, transform .14s ease; }
+  .way-body > .blocks + .act-add > .act-plus:is(:hover, :focus-visible) > .btn-label { opacity: 1; transform: none; }
+}
+.act-plus:hover, .way-body > .act-add > .act-plus:hover { color: var(--text); }
+.act-plus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.act-plus > .btn-icon {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  background-image: linear-gradient(var(--plus-ink), var(--plus-ink)), linear-gradient(var(--plus-ink), var(--plus-ink));
+  background-position: center;
+  background-size: var(--plus) var(--wire-w), var(--wire-w) var(--plus);
+  background-repeat: no-repeat;
+}
+.act-plus > .btn-icon svg { display: none; }
+.act-plus:hover > .btn-icon { border: var(--wire-w) solid var(--accent); }
+.act-add:is(.is-open, .is-form) { display: grid; grid-template-columns: var(--ring) minmax(0, 1fr); column-gap: 12px; }
+.act-add:is(.is-open, .is-form) > .act-plus { align-self: start; width: var(--ring); padding: 0; }
+.act-add:is(.is-open, .is-form) > .act-plus > .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.act-add:is(.is-open, .is-form) > .act-plus > .btn-icon { border: 0; background-color: var(--accent); --plus-ink: var(--on-accent); }
+
+/* the search */
+.pick { min-width: 0; padding-bottom: 6px; }
+.block.editing > .pick { padding-left: 36px; }
+.pick-head { display: flex; align-items: center; gap: 10px; height: 38px; }
+.pick-glass { display: none; color: var(--muted); }
+.pick .pick-input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 auto; height: 38px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; }
+.pick-close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+.pick-close:hover { color: var(--text); }
+.pick-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pick-groups { display: flex; flex-wrap: wrap; gap: 2px; margin: 12px 0 6px -10px; }
+.pick-group { min-height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
+.pick-group:hover { color: var(--text); }
+.pick-group.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.pick-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pick-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; max-height: 336px; margin-left: -10px; overflow-y: auto; scrollbar-width: thin; }
+.pick-item { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 46px; padding: 4px 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pick-item.is-at { background: var(--panel-2); }
+.pick-icon { display: grid; flex: none; color: var(--muted); }
+.pick-item.is-at .pick-icon { color: var(--accent-fg); }
+.pick-words { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.35; }
+.pick-name { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.pick-say { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.pick-none { margin: 8px 0; color: var(--muted); font-size: 13px; }
+.pick-none:empty { display: none; }
+
+/* the form */
+.act-form { min-width: 0; padding: 0 0 12px; }
+.block.editing > .act-form { padding-left: 36px; }
+.act-head { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: 14px; }
+.act-head > .block-icon { color: var(--muted); }
+.act-about { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+.act-about .link { padding: 0; border: 0; font-size: 12.5px; }
+.act-about > .act-again { color: var(--accent-fg); }
+.act-form > .form-actions { flex-wrap: wrap; margin-top: 14px; }
+.act-form > .form-actions > button { max-width: 100%; }
+@container stage-body (max-width: 340px) {
+  .act-form > .form-actions > button { height: auto; min-height: 36px; white-space: normal; }
+}
+.act-form > .validation:empty { display: none; }
+.act-more { margin-top: 10px; }
+.act-more > .field-inputs { margin-bottom: 8px; }
+#action-fields:empty + .act-more { margin-top: 0; }
+.act-to, .act-if, .act-plain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.act-to > .select-control, .act-to > input:not([type="hidden"]) { flex: 1 1 0; min-width: 160px; }
+.act-to > input[hidden], .act-to > [hidden] { display: none; }
+.act-to > .trigger-condition-suggest { flex: 1 1 100%; }
+.act-if { flex-wrap: nowrap; align-items: start; }
+.act-if > .trigger-condition-editor { flex: 1 1 auto; min-width: 0; }
+.act-plain > :is(.select-control, input) { flex: 1 1 0; min-width: 0; }
+.act-plain > .field-hint { flex: 1 1 100%; margin: 0; }
+.act-if-label { align-self: start; padding-top: 11px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.act-server { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.act-server:empty { display: none; }
+.act-server::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.act-server.is-ready::before { background: var(--ok); }
+.act-server.is-absent::before { background: var(--warn); }
+.act-more-links { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 6px 0 0 158px; }
+.link.act-more-link { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; border-color: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+.link.act-more-link:hover { background: var(--panel-2); color: var(--text); }
+.link.act-more-link > svg { width: 14px; height: 14px; }
+.link.act-off { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border-color: transparent; color: var(--muted); }
+.link.act-off:hover { color: var(--text); }
+/* ---- the ways to type a command */
+.typed { font-size: 13px; }
+.typed b { font-weight: 600; }
+.typed-arg { color: var(--accent-fg); white-space: pre; }
+.use-args { display: grid; gap: 8px; max-width: 760px; }
+/* its name, what it is, and whether it may be left out; under them which ones it can be, and what it is when it was */
+.use-arg { display: grid; grid-template-columns: 130px minmax(0, 1fr) 132px 32px; align-items: center; gap: 6px 8px; }
+.use-arg > .use-name { grid-area: 1 / 1; }
+.use-arg > .use-type { grid-area: 1 / 2; }
+.use-arg > .use-free { grid-area: 1 / 3; }
+.use-arg > .act-off { grid-area: 1 / 4; }
+.use-arg > .use-more { grid-area: 2 / 2; }
+.use-arg > .use-value { grid-area: 2 / 3 / 3 / 5; }
+.use-arg:is(.has-more, .has-value) + .use-arg { margin-top: 6px; }
+.command-args { margin-top: 8px; }
+.command-args > .use-set > .way-add { margin-bottom: 0; }
+.own-words { margin-top: 8px; }
+.own-words[hidden] { display: none; }
+.use-plain { width: 100%; max-width: 760px; }
+.use-free { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.use-set > .way-add { margin: 4px 0 8px -8px; }
+
+/* trying a line */
+.try-ways { display: grid; margin: 10px 0 0; padding: 0; list-style: none; }
+.try-way { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; padding: 6px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.try-way:last-child { border-bottom: 1px solid var(--line); }
+.try-dot { align-self: center; flex: none; width: 10px; height: 10px; border: 2px solid var(--line-strong); border-radius: 50%; }
+.try-way:not(.is-taken) .typed-arg { color: inherit; }
+.try-way.is-taken .typed { color: var(--text); }
+.try-way.is-taken .try-dot { border-color: var(--accent); background: var(--accent); }
+.try-words { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; }
+.try-takes { color: var(--ok-fg); font-weight: 600; }
+.try-value b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+.try-said:empty { display: none; }
+.try-game { margin: 4px 0 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--game-bg); color: #ff5555; font-size: 13px; white-space: pre-line; }
+
+@container stage-body (max-width: 560px) {
+  /* a row: its number, what it is over what it says, and one menu; for whom and only if stand under them */
+  .detail .act-tree .block > .card-head { display: grid; grid-template-columns: var(--ring) minmax(0, 1fr) auto; align-items: center; gap: 0 4px; padding: 4px 0; }
+  .detail .act-tree .block > .card-head > .step { grid-area: 1 / 1; }
+  .detail .act-tree .block > .card-head > .block-open { grid-area: 1 / 2; align-self: center; }
+  .detail .act-tree .block > .card-head > .block-menu { grid-area: 1 / 3; }
+  .detail .act-tree .block > .card-head > .act-chips { grid-area: 2 / 2 / 3 / 4; flex-wrap: wrap; max-width: 100%; margin: -6px 0 4px 26px; }
+  .block-open > .block-where { flex: 1 1 100%; max-width: 100%; padding-left: 32px; }
+  .ways { margin-left: calc(var(--half) + 15px); }
+  /* in a branch it has no number, so there it begins with the icon */
+  .detail .act-tree .way-body .block > .card-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .detail .act-tree .way-body .block > .card-head > .block-open { grid-area: 1 / 1; }
+  .detail .act-tree .way-body .block > .card-head > .block-menu { grid-area: 1 / 2; }
+  .detail .act-tree .way-body .block > .card-head > .act-chips { grid-area: 2 / 1 / 3 / 3; }
+  /* the head of a branch: its words run on as one text, and who may stands under them. Its ring stands at the first line */
+  .detail .act-tree .way-head.card-head { align-items: flex-start; }
+  .way-head > .way-dot { margin-top: calc(16px - var(--half)); }
+  .way-head > .way-fold { margin-top: 2px; }
+  .way-open { display: block; padding: 6px 8px; line-height: 20px; }
+  .way-open > * + * { margin-left: 6px; }
+  .way-open > .way-share { display: inline-block; vertical-align: middle; }
+  .detail .act-tree .way-head.card-head:has(> .act-chips) { flex-wrap: wrap; }
+  .way-head > .way-open { flex: 1 1 0; }
+  .way-head > .act-chips { order: 10; flex: 1 1 100%; max-width: 100%; margin: -4px 0 2px calc(var(--half) + 15px); }
+  .act-more-links { margin-left: -8px; }
+  .pick-items { grid-template-columns: minmax(0, 1fr); }
+  .way-head > .block-controls { display: none; }
+  .way-head > .block-menu { display: block; margin-left: auto; }
+  .way-set { margin-left: calc(var(--half) + 21px); }
+  .use-args { gap: 14px; }
+  .use-arg { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 32px; }
+  .use-arg > .act-off { grid-area: 1 / 3; }
+  .use-arg > .use-more { grid-area: 2 / 1 / 3 / 3; }
+  .use-arg > .use-free { grid-area: 3 / 1; white-space: normal; }
+  .link.act-more-link { max-width: 100%; text-align: left; white-space: normal; }
+  .use-arg > .use-value { grid-area: 3 / 2; }
+}
+
+/* the folded part and the preview */
+.flow-chip-icon.is-drawn::before { content: none; }
+.flow-chip-icon.is-drawn > svg { display: block; width: 100%; height: 100%; }
+.sim-way { margin: 6px 0 0; }
+.sim-way-words { margin: 0 0 2px; color: var(--muted); font-size: 13px; }
+.sim-way-words > .way-key + strong { margin-left: .4em; }
+.sim-way .preview-sim-steps { margin-bottom: 0; }
+
+/* the same tree for somebody who may only look: no line and no buttons, each branch a step further in */
+.timeline .act-chip { cursor: default; }
+.timeline .block > .card-head > .block-open { flex: 0 1 auto; }
+.read-way { margin: 6px 0 14px 42px; padding-left: 16px; border-left: 2px solid var(--line); }
+.timeline > .read-way { margin-left: 0; }
+.read-way-words { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; min-height: 30px; margin: 0; }
+.read-way-words strong { font-weight: 600; }
+.read-way-words > .act-chips { margin-left: 10px; }
+.detail .read-way .blocks > li.block.card, .detail .read-way .blocks > li.block.card:last-child, .detail .read-way .blocks > li.block.card:hover { border: 0; border-image: none; background: none; }
+.detail .read-way .block.card > .card-head { min-height: 36px; padding: 0; }
+.detail .read-way .block.card > .card-head > .step { display: none; }
+.read-way .block-type { font-weight: 500; }
+.read-way .block-open { min-height: 32px; }
+@container (max-width: 560px) { .read-way { margin-left: 12px; padding-left: 10px; } }
