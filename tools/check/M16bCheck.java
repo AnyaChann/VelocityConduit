@@ -168,11 +168,13 @@ public final class M16bCheck {
       }
       check(manager.isActive("beta"), "failure-threshold 0 never switches an integration off");
 
-      // call(): result, exception, timeout, fallback when not active
+      // call(): result, exception, timeout, fallback when not active. What has to answer gets time for it, also on a busy computer
+      config.set(new IntegrationSettings(Set.of(), 10_000, 0));
       check("ok".equals(manager.call("beta", () -> "ok", "fallback")), "call() returns the read's value");
       check("fallback".equals(manager.call("beta", () -> {
          throw new IllegalStateException("nope");
       }, "fallback")), "a throwing read returns the fallback");
+      config.set(new IntegrationSettings(Set.of(), 150, 0));
       long before = manager.report("beta").orElseThrow().errors();
       long started = System.nanoTime();
       Object slow = manager.call("beta", () -> {
