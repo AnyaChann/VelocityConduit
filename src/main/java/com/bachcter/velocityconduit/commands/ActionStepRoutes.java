@@ -266,13 +266,18 @@ final class ActionStepRoutes {
       String what = words[0].toLowerCase(Locale.ROOT);
       int number = words.length > 1 && words[1].matches("\\d{1,6}") ? Integer.parseInt(words[1]) : 0;
       String rest = words.length > 2 ? words[2] : "";
+      EditorBrowser.ActionRow row = this.rowAt(source, kind, name, slotPart(rawKind), index);
+      if (row != null && !row.pieces().isEmpty()) {
+         return this.changePiece(source, kind, name, rawKind, index, row, what, number);
+      }
+
       ActionLists.BranchChange change = switch (what) {
          case "add" -> new ActionLists.BranchChange("add", -1, 0, Map.of());
          case "copy" -> new ActionLists.BranchChange("copy", number - 1, 0, Map.of());
          case "delete" -> new ActionLists.BranchChange("remove", number - 1, 0, Map.of());
          case "up", "down" -> new ActionLists.BranchChange("move", number - 1, what.equals("up") ? -1 : 1, Map.of());
          case "weight" -> new ActionLists.BranchChange("set", number - 1, 0, Map.of("weight", rest));
-         case "if" -> new ActionLists.BranchChange("set", number - 1, 0, Map.of("if", conditions(List.of(rest.split(",")))));
+         case "if" -> new ActionLists.BranchChange("set", number - 1, 0, Map.of("if", ChatBox.conditions(rest)));
          default -> null;
       };
       if (change == null || number == 0 && !what.equals("add")) {
@@ -284,29 +289,30 @@ final class ActionStepRoutes {
          EditorCommand.tr(source, "chat.editor.op.changeBranch", "number", index + 1, "name", name), what.equals("delete"));
    }
 
-   /** Conditions as they are typed in chat: {@code server: lobby}, one after another. Groups of them are made in Weditor or the file. */
-   private static List<Object> conditions(List<?> typed) {
-      List<Object> all = new ArrayList<>();
-      for (Object one : typed) {
-         String text = String.valueOf(one).trim();
-         int colon = text.indexOf(':');
-         if (colon > 0) {
-            Object value = text.substring(colon + 1).trim();
-            Boolean flag = CommandValidator.toBoolean(value);
-            all.add(new LinkedHashMap<>(Map.of(text.substring(0, colon).trim(), flag == null ? value : flag)));
-         } else if (!text.isEmpty()) {
-            all.add(text);
-         }
+   /** M44a: takes away or moves an item of a menu or a part of a dialog. What is in it is edited in Weditor. */
+   private int changePiece(CommandSource source, DraftTarget.Kind kind, String name, String rawKind, int index, EditorBrowser.ActionRow row, String what, int number) {
+      Map.Entry<String, Object> only = row.pieces().entrySet().iterator().next();
+      List<Object> pieces = new ArrayList<>(only.getValue() instanceof List<?> list ? list : List.of());
+      int to = what.equals("up") ? number - 2 : what.equals("down") ? number : number - 1;
+      if (!List.of("delete", "up", "down").contains(what) || number < 1 || number > pieces.size() || to < 0 || to >= pieces.size()) {
+         return this.owner.error(source, EditorCommand.tr(source, "chat.editor.piece.usage", "command", this.owner.commandRoot(source) + " action branch " + rawKind + " " + name + " " + index));
       }
 
-      return all;
+      Object moved = pieces.remove(number - 1);
+      if (!what.equals("delete")) {
+         pieces.add(to, moved);
+      }
+
+      EditorActor actor = this.owner.actor(source);
+      return this.owner.operate(source, actor, () -> this.owner.browser.editAction(actor, kind, name, slotPart(rawKind), index, null, Map.of(only.getKey(), pieces)),
+         EditorCommand.tr(source, "chat.editor.op.editAction", "index", index + 1, "name", name), what.equals("delete"));
    }
 
    /** The fields of an action as typed, with its conditions read as conditions. */
    private Map<String, Object> typedFields(String type, Map<String, Object> fields) {
       Map<String, Object> out = new LinkedHashMap<>(fields);
       out.replaceAll((key, value) -> ActionSchema.kindOf(this.owner.browser.registries().actions(), type, key) != FieldKind.CONDITION_TREE ? value
-         : conditions(value instanceof List<?> list ? list : String.valueOf(value).isBlank() ? List.of() : List.of(value)));
+         : ChatBox.conditions(value instanceof List<?> list ? String.join(",", list.stream().map(String::valueOf).toList()) : String.valueOf(value)));
       return out;
    }
 
@@ -325,6 +331,7 @@ final class ActionStepRoutes {
       return EditorCommand.tr(source, switch (part.key()) {
          case "else" -> "chat.editor.branch.else";
          case "otherwise" -> "chat.editor.branch.otherwise";
+         case "on_close" -> "chat.editor.branch.closed";
          default -> row.type().equals("for_each") ? "chat.editor.branch.each" : "chat.editor.branch.turn";
       });
    }
@@ -334,8 +341,10 @@ final class ActionStepRoutes {
       String place = kind.name().toLowerCase(Locale.ROOT) + "." + key + "." + (row.index() + 1) + ".";
       String branch = EditorCommand.ROOT + " action branch " + actionKindText(kind, key) + " " + name + " " + row.index() + " ";
       boolean console = source instanceof ConsoleCommandSource;
-      long branches = row.parts().stream().filter(part -> part.number() > 0).count();
-      for (EditorBrowser.RowPart part : row.parts()) {
+      this.pieceLines(source, name, place, branch, row, canEdit);
+      List<EditorBrowser.RowPart> lists = row.parts().stream().filter(part -> !row.pieces().containsKey(part.key())).toList();
+      long branches = lists.stream().filter(part -> part.number() > 0).count();
+      for (EditorBrowser.RowPart part : lists) {
          String open = (console ? this.owner.commandRoot(source) : EditorCommand.ROOT) + " actions " + place + part.path() + " " + name;
          Component line = Component.text("  ").append(Component.text(partWords(source, row, part), NamedTextColor.AQUA))
             .append(Component.text(" · " + EditorCommand.tr(source, "chat.editor.branch.count", "count", part.rows().size()) + " ", NamedTextColor.GRAY));
@@ -347,8 +356,9 @@ final class ActionStepRoutes {
          line = line.append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.actions") + "]", open, EditorCommand.tr(source, "chat.editor.actions.openListHover")));
          if (canEdit && part.number() > 0) {
             String own = part.conditions() != null ? "if " : "weight ";
+            String typed = part.conditions() != null ? ChatBox.typedConditions(part.conditions()) : part.weight();
             line = line.append(Component.text(" "))
-               .append(EditorCommand.suggestButton("[" + own.trim() + "]", branch + own + part.number() + " ", EditorCommand.tr(source, part.conditions() != null ? "chat.editor.branch.ifHover" : "chat.editor.branch.weightHover")));
+               .append(EditorCommand.suggestButton("[" + own.trim() + "]", ChatBox.with(branch + own + part.number() + " ", typed), EditorCommand.tr(source, part.conditions() != null ? "chat.editor.branch.ifHover" : "chat.editor.branch.weightHover")));
             if (part.number() > 1) {
                line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[↑]", branch + "up " + part.number(), EditorCommand.tr(source, "chat.editor.branch.upHover")));
             }
@@ -365,6 +375,60 @@ final class ActionStepRoutes {
 
       if (canEdit && branches > 0 && !console) {
          source.sendMessage(Component.text("  ").append(EditorCommand.control(source, "[+ " + EditorCommand.tr(source, "chat.editor.branch.add") + "]", branch + "add", EditorCommand.tr(source, "chat.editor.branch.addHover"))));
+      }
+   }
+
+   /**
+    * M44a: the items of a menu or the parts of a dialog, each by its name. Items without actions stand together in one line: a
+    * menu can have fifty, and there is nothing else to say about them here.
+    */
+   private void pieceLines(CommandSource source, String name, String place, String branch, EditorBrowser.ActionRow row, boolean canEdit) {
+      boolean console = source instanceof ConsoleCommandSource;
+      String root = (console ? this.owner.commandRoot(source) : EditorCommand.ROOT) + " actions " + place;
+      for (Map.Entry<String, Object> group : row.pieces().entrySet()) {
+         List<?> pieces = group.getValue() instanceof List<?> list ? list : List.of();
+         boolean items = group.getKey().equals("items");
+         Component quiet = Component.text("  " + EditorCommand.tr(source, "chat.editor.piece.quiet") + " ", NamedTextColor.GRAY);
+         boolean anyQuiet = false;
+         for (int at = 0; at < pieces.size(); at++) {
+            if (!(pieces.get(at) instanceof Map<?, ?> piece)) {
+               continue;
+            }
+
+            String words = ChatBox.piece(source, group.getKey(), at + 1, piece);
+            String open = root + group.getKey() + "." + (at + 1) + ".actions " + name;
+            int count = piece.get("actions") instanceof List<?> list ? list.size() : 0;
+            if (items && count == 0 && !console) {
+               quiet = quiet.append(EditorCommand.control(source, "[" + words + "]", open, EditorCommand.tr(source, "chat.editor.piece.quietHover"))).append(Component.text(" "));
+               anyQuiet = true;
+               continue;
+            }
+
+            Component line = Component.text("  ").append(Component.text(words, NamedTextColor.AQUA));
+            if (ChatBox.pressed(group.getKey(), piece)) {
+               line = line.append(Component.text(" · " + EditorCommand.tr(source, "chat.editor.branch.count", "count", count) + " ", NamedTextColor.GRAY));
+               line = line.append(console ? Component.text(open, NamedTextColor.DARK_GRAY)
+                  : EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.actions") + "]", open, EditorCommand.tr(source, "chat.editor.actions.openListHover")));
+            }
+
+            if (canEdit && !console) {
+               if (!items && at > 0) {
+                  line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[↑]", branch + "up " + (at + 1), EditorCommand.tr(source, "chat.editor.piece.upHover")));
+               }
+               if (!items && at + 1 < pieces.size()) {
+                  line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[↓]", branch + "down " + (at + 1), EditorCommand.tr(source, "chat.editor.piece.downHover")));
+               }
+               if (pieces.size() > 1) {
+                  line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[✕]", branch + "delete " + (at + 1), EditorCommand.tr(source, "chat.editor.piece.deleteHover")).color(NamedTextColor.RED));
+               }
+            }
+
+            source.sendMessage(line);
+         }
+
+         if (anyQuiet) {
+            source.sendMessage(quiet);
+         }
       }
    }
 
@@ -558,7 +622,7 @@ final class ActionStepRoutes {
             case "executes-on" -> "chat.editor.steps.fieldHelp.executesOn";
             case "runs-on" -> "chat.editor.steps.fieldHelp.runsOn";
             default -> "chat.editor.steps.fieldHelp.command";
-         }), base + "edit " + name + " " + key + " " + field + "=", false, list.canEditHere()));
+         }), base + "edit " + name + " " + key + " " + field + "=", row.fields().getOrDefault(field, ""), list.canEditHere()));
       }
 
       for (String foreign : row.foreignFields()) {
@@ -636,9 +700,16 @@ final class ActionStepRoutes {
       String base = EditorCommand.ROOT + " sub ";
       String editPrefix = base + "edit " + name + " " + child + " ";
       source.sendMessage(Usefuls.PREFIX.append(Component.text(EditorCommand.tr(source, "chat.editor.subs.itemHeading", "child", child, "name", name), NamedTextColor.GOLD)));
-      source.sendMessage(this.actionField(source, "type", row.type(), EditorCommand.tr(source, "chat.editor.actions.typeHover"), editPrefix, true, list.canEditHere()));
+      source.sendMessage(this.actionField(source, "type", row.type(), EditorCommand.tr(source, "chat.editor.actions.typeHover"), editPrefix, row.type(), list.canEditHere()));
+      EditorBrowser.CommandForm form = this.owner.browser.commandForm(this.owner.actor(source), name, child) instanceof EditorBrowser.CommandForm one ? one : null;
       for (var field : row.fields().entrySet()) {
-         source.sendMessage(this.actionField(source, field.getKey(), field.getValue(), EditorCommand.tr(source, "chat.editor.subs.fieldHelp"), editPrefix + field.getKey() + "=", false, list.canEditHere()));
+         EditorBrowser.FormField noText = form == null ? null : form.fields().stream().filter(one -> one.key().equals(field.getKey()) && !one.kind().textEditable()).findFirst().orElse(null);
+         if (noText != null) {
+            source.sendMessage(this.actionField(source, field.getKey(), this.formValue(source, name, child, form, noText), "", "", null, false));
+            continue;
+         }
+
+         source.sendMessage(this.actionField(source, field.getKey(), field.getValue(), EditorCommand.tr(source, "chat.editor.subs.fieldHelp"), editPrefix + field.getKey() + "=", field.getValue(), list.canEditHere()));
       }
 
       if (!row.inactive().isEmpty()) {
@@ -932,15 +1003,28 @@ final class ActionStepRoutes {
       }
 
       for (EditorBrowser.FormField field : form.fields()) {
-         String value = field.value().isBlank() ? "(" + EditorCommand.tr(source, "chat.editor.unset") + ")" : field.value();
+         String stands = this.formValue(source, name, "", form, field);
+         boolean unset = stands.isBlank();
+         String value = unset ? "(" + EditorCommand.tr(source, "chat.editor.unset") + ")" : stands;
          if (!console) {
             // The help is the hover and the field name is the click target, so the screen stays key: value.
-            String hover = Messages.text(source, field.help()) + (form.canEditHere() ? "\n" + EditorCommand.tr(source, field.kind().textEditable() ? "chat.editor.form.fieldHover" : "chat.editor.form.structuredHover") : "");
-            Component line = Component.text("  " + field.key() + (field.required() ? " *" : "") + ": ", NamedTextColor.AQUA)
-               .append(Component.text(value, field.value().isBlank() ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE))
-               .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)));
-            if (form.canEditHere() && field.kind().textEditable()) {
-               line = line.clickEvent(ClickEvent.suggestCommand(EditorCommand.ROOT + " set command " + form.entry().name() + " " + field.key() + " "));
+            boolean conditions = field.kind() == FieldKind.CONDITION_TREE;
+            String set = EditorCommand.ROOT + " set command " + form.entry().name() + " " + field.key() + " ";
+            String typed = conditions ? ChatBox.typedConditions(form.conditions()) : field.key().equals("type") ? form.type() : field.value();
+            String screen = switch (field.key()) {
+               case "actions" -> EditorCommand.ROOT + " actions command " + form.entry().name();
+               case "to-run" -> EditorCommand.ROOT + " steps " + form.entry().name();
+               default -> null;
+            };
+            String how = field.kind().textEditable() || conditions ? ChatBox.hint(source, set, typed, unset) + (conditions ? "\n" + EditorCommand.tr(source, "chat.editor.branch.ifHover") : "")
+               : EditorCommand.tr(source, screen != null ? "chat.editor.form.openHover" : "chat.editor.form.structuredHover");
+            Component line = Component.text("  " + field.key() + (field.required() && unset ? " *" : "") + ": ", NamedTextColor.AQUA)
+               .append(Component.text(value, unset ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE))
+               .hoverEvent(HoverEvent.showText(Component.text(Messages.text(source, field.help()) + (form.canEditHere() ? "\n" + how : ""), NamedTextColor.GRAY)));
+            if (form.canEditHere() && (field.kind().textEditable() || conditions)) {
+               line = line.clickEvent(ClickEvent.suggestCommand(ChatBox.with(set, typed)));
+            } else if (form.canEditHere() && screen != null) {
+               line = line.clickEvent(ClickEvent.runCommand(screen));
             }
 
             source.sendMessage(line);
@@ -959,6 +1043,10 @@ final class ActionStepRoutes {
       }
 
       for (EditorBrowser.Field field : form.extraFields()) {
+         if (field.key().equals("subcommands")) {
+            continue; // they are listed below
+         }
+
          source.sendMessage(
             Component.text("  " + field.key() + ": ", NamedTextColor.DARK_GRAY)
                .append(Component.text(field.value(), NamedTextColor.GRAY))
@@ -974,7 +1062,9 @@ final class ActionStepRoutes {
       }
 
       // M43c: how else it is typed, and what is below it
+      boolean subcommands = false;
       if (kind == DraftTarget.Kind.COMMAND && this.owner.browser.partList(this.owner.actor(source), name) instanceof EditorBrowser.PartList parts && !parts.parts().isEmpty()) {
+         subcommands = parts.parts().stream().anyMatch(part -> !part.part().startsWith("#"));
          source.sendMessage(Component.text("  " + EditorCommand.tr(source, "chat.editor.form.ways"), NamedTextColor.GRAY));
          List<EditorBrowser.PartRow> rows = parts.parts();
          for (EditorBrowser.PartRow part : rows.subList(0, Math.min(rows.size(), WAYS_SHOWN))) {
@@ -1008,6 +1098,10 @@ final class ActionStepRoutes {
             buttons = buttons.append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.steps") + "]", EditorCommand.ROOT + " steps " + form.entry().name(), EditorCommand.tr(source, "chat.editor.form.stepsHover"))).append(Component.text(" "));
          }
 
+         if (subcommands) {
+            buttons = buttons.append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.subcommands") + "]", EditorCommand.ROOT + " subcommands " + form.entry().name(), EditorCommand.tr(source, "chat.editor.form.subcommandsHover"))).append(Component.text(" "));
+         }
+
          buttons = buttons.append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.flow") + "]", EditorCommand.ROOT + " flow command " + form.entry().name(), EditorCommand.tr(source, "chat.editor.flowmap.buttonHover"))).append(Component.text(" "));
          source.sendMessage(buttons.append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.show") + "]", EditorCommand.ROOT + " show command " + form.entry().name(), EditorCommand.tr(source, "chat.editor.form.showHover"))));
       } else {
@@ -1019,12 +1113,40 @@ final class ActionStepRoutes {
       return 1;
    }
 
+   /**
+    * M44a: what stands in a field, in words where it is no text: a count for a list, and the type a command has from its actions.
+    *
+    * @param part the subcommand it belongs to; empty for the command itself
+    */
+   private String formValue(CommandSource source, String name, String part, EditorBrowser.CommandForm form, EditorBrowser.FormField field) {
+      EditorActor actor = this.owner.actor(source);
+      if (field.key().equals("type") && field.value().isBlank() && !form.type().isBlank()) {
+         return EditorCommand.tr(source, "chat.editor.form.derived", "type", form.type());
+      }
+
+      if (field.kind() == FieldKind.CONDITION_TREE) {
+         return form.conditions() == null ? "" : EditorBrowser.conditionWords(form.conditions());
+      }
+
+      if (field.kind().textEditable()) {
+         return field.value();
+      }
+
+      int count = switch (field.key()) {
+         case "actions" -> this.owner.browser.actionList(actor, DraftTarget.Kind.COMMAND, name, part, null) instanceof EditorBrowser.ActionList list ? list.entries().size() : 0;
+         case "to-run" -> this.owner.browser.stepList(actor, DraftTarget.Kind.COMMAND, name, part) instanceof EditorBrowser.StepList list ? list.steps().size() : 0;
+         case "usages" -> this.owner.browser.partList(actor, name) instanceof EditorBrowser.PartList list ? (int)list.parts().stream().filter(one -> one.part().startsWith(part + "#")).count() : 0;
+         default -> -1;
+      };
+      return count < 0 ? field.value() : count == 0 ? "" : EditorCommand.tr(source, field.key().equals("actions") ? "preview.count.actions" : "preview.count.items", "count", count);
+   }
+
    private int setField(CommandSource source, EditorActor actor, DraftTarget.Kind kind, String name, String field, String raw, boolean clear) {
       if (clear) {
          return this.owner.operate(source, actor, () -> this.owner.browser.clearCommandField(actor, kind, name, field), EditorCommand.tr(source, "chat.editor.op.clearField", "field", field, "name", name));
       }
 
-      Object value = coerce(field, raw);
+      Object value = field != null && field.trim().equalsIgnoreCase("conditions") ? ChatBox.conditions(raw) : coerce(field, raw);
       return this.owner.operate(source, actor, () -> this.owner.browser.setCommandField(actor, kind, name, field, value), EditorCommand.tr(source, "chat.editor.op.setField", "field", field, "name", name));
    }
 
@@ -1132,7 +1254,7 @@ final class ActionStepRoutes {
 
    /** The action a list inside it belongs to, as the command that shows it; null for a slot. */
    private static String around(DraftTarget.Kind kind, String name, String key) {
-      java.util.regex.Matcher last = java.util.regex.Pattern.compile("(.*)\\.(\\d+)\\.(?:(?:branches|items|parts)\\.\\d+\\.)?[a-z_-]+").matcher(key);
+      java.util.regex.Matcher last = java.util.regex.Pattern.compile("(.*?)\\.(\\d+)\\.(?:(?:branches|items|parts)\\.\\d+\\.)?[a-z_-]+").matcher(key);
       return last.matches() ? EditorCommand.ROOT + " action show " + actionKindText(kind, last.group(1)) + " " + name + " " + (Integer.parseInt(last.group(2)) - 1) : null;
    }
 
@@ -1274,18 +1396,22 @@ final class ActionStepRoutes {
       );
 
       Map<String, String> values = new LinkedHashMap<>(row.fields());
-      row.conditions().forEach((field, conditions) -> values.put(field, EditorBrowser.conditionWords(conditions)));
+      Map<String, String> typed = new LinkedHashMap<>(row.fields());
+      row.conditions().forEach((field, conditions) -> {
+         values.put(field, EditorBrowser.conditionWords(conditions));
+         typed.put(field, ChatBox.typedConditions(conditions));
+      });
       List<ActionTypeRegistry.Field> fields = this.allFields(row.type());
       List<ActionTypeRegistry.Field> empty = fields.stream().filter(field -> !field.required() && values.getOrDefault(field.key(), "").isBlank()).toList();
       boolean together = empty.size() > EMPTY_FIELDS_IN_LINES;
       List<String> shown = new ArrayList<>();
       String editPrefix = base + "edit " + target + " ";
-      source.sendMessage(this.actionField(source, "type", row.type(), EditorCommand.tr(source, "chat.editor.actions.typeHover"), editPrefix, true, list.canEditHere()));
+      source.sendMessage(this.actionField(source, "type", row.type(), EditorCommand.tr(source, "chat.editor.actions.typeHover"), editPrefix, row.type(), list.canEditHere()));
       for (ActionTypeRegistry.Field field : fields) {
          shown.add(field.key());
          if (!together || !empty.contains(field)) {
             String value = values.getOrDefault(field.key(), "");
-            source.sendMessage(this.actionField(source, field.key() + (field.required() ? " *" : ""), value, Messages.text(source, field.help()), editPrefix + field.key() + "=", false, list.canEditHere()));
+            source.sendMessage(this.actionField(source, field.key() + (field.required() ? " *" : ""), value, Messages.text(source, field.help()), editPrefix + field.key() + "=", typed.get(field.key()), list.canEditHere()));
          }
       }
 
@@ -1346,8 +1472,13 @@ final class ActionStepRoutes {
       return all;
    }
 
-   /** One {@code key: value} line of an action: the help is the hover, the line is the click target for the edit. */
-   private Component actionField(CommandSource source, String label, String value, String help, String prefill, boolean typeLine, boolean canEdit) {
+   /**
+    * One {@code key: value} line of an action: the help is the hover, the line is the click target for the edit.
+    *
+    * @param typed the value as one would type it, which comes into the chat box with the click; null when that is not possible
+    */
+   private Component actionField(CommandSource source, String label, String value, String help, String prefill, String typed, boolean canEdit) {
+      String written = typed == null ? null : ChatBox.quoted(typed);
       boolean unset = value.isBlank();
       Component line = Component.text("  " + label + ": ", NamedTextColor.AQUA)
          .append(Component.text(unset ? "(" + EditorCommand.tr(source, "chat.editor.unset") + ")" : value, unset ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE));
@@ -1356,8 +1487,8 @@ final class ActionStepRoutes {
       }
 
       return line
-         .hoverEvent(HoverEvent.showText(Component.text(help + "\n" + EditorCommand.tr(source, "chat.editor.form.fieldHover"), NamedTextColor.GRAY)))
-         .clickEvent(ClickEvent.suggestCommand(prefill));
+         .hoverEvent(HoverEvent.showText(Component.text(help + "\n" + ChatBox.hint(source, prefill, written, unset), NamedTextColor.GRAY)))
+         .clickEvent(ClickEvent.suggestCommand(ChatBox.with(prefill, written)));
    }
 
    private int actionAdd(com.mojang.brigadier.context.CommandContext<CommandSource> context, String pairs) {
@@ -1381,6 +1512,11 @@ final class ActionStepRoutes {
       return this.owner.operate(context.getSource(), actor, () -> this.owner.browser.addAction(actor, kind, name, slot, type, this.typedFields(type, fields)), EditorCommand.tr(context.getSource(), "chat.editor.op.addAction", "type", type, "name", name));
    }
 
+   /** The number of an action as its screen gives it: a player counts from 1, the console reads the place it has to type. */
+   private static int shown(CommandSource source, int index) {
+      return source instanceof ConsoleCommandSource ? index : index + 1;
+   }
+
    private int actionEdit(com.mojang.brigadier.context.CommandContext<CommandSource> context) {
       String rawKind = StringArgumentType.getString(context, "kind");
       String slot = slotPart(rawKind);
@@ -1402,12 +1538,17 @@ final class ActionStepRoutes {
       Map<String, Object> fields = this.typedFields(resolvedType != null ? resolvedType : this.typeAt(context.getSource(), kind, name, slot, index), parsed.fields());
       EditorActor actor = this.owner.actor(context.getSource());
       return this.owner.operate(
-         context.getSource(), actor, () -> this.owner.browser.editAction(actor, kind, name, slot, index, resolvedType, fields), EditorCommand.tr(context.getSource(), "chat.editor.op.editAction", "index", index, "name", name)
+         context.getSource(), actor, () -> this.owner.browser.editAction(actor, kind, name, slot, index, resolvedType, fields), EditorCommand.tr(context.getSource(), "chat.editor.op.editAction", "index", shown(context.getSource(), index), "name", name)
       );
    }
 
    private String typeAt(CommandSource source, DraftTarget.Kind kind, String name, String slot, int index) {
-      return this.owner.browser.actionListAt(this.owner.actor(source), kind, name, slot) instanceof EditorBrowser.ActionList list && index < list.entries().size() ? list.entries().get(index).type() : "";
+      EditorBrowser.ActionRow row = this.rowAt(source, kind, name, slot, index);
+      return row == null ? "" : row.type();
+   }
+
+   private EditorBrowser.ActionRow rowAt(CommandSource source, DraftTarget.Kind kind, String name, String slot, int index) {
+      return this.owner.browser.actionListAt(this.owner.actor(source), kind, name, slot) instanceof EditorBrowser.ActionList list && index < list.entries().size() ? list.entries().get(index) : null;
    }
 
    private int actionCopy(com.mojang.brigadier.context.CommandContext<CommandSource> context) {
@@ -1422,7 +1563,7 @@ final class ActionStepRoutes {
       int index = IntegerArgumentType.getInteger(context, "index");
       EditorActor actor = this.owner.actor(context.getSource());
       return this.owner.operate(
-         context.getSource(), actor, () -> this.owner.browser.duplicateAction(actor, kind, name, slot, index), EditorCommand.tr(context.getSource(), "chat.editor.op.copyAction", "index", index, "name", name)
+         context.getSource(), actor, () -> this.owner.browser.duplicateAction(actor, kind, name, slot, index), EditorCommand.tr(context.getSource(), "chat.editor.op.copyAction", "index", shown(context.getSource(), index), "name", name)
       );
    }
 
@@ -1437,7 +1578,7 @@ final class ActionStepRoutes {
       String name = StringArgumentType.getString(context, "name");
       int index = IntegerArgumentType.getInteger(context, "index");
       EditorActor actor = this.owner.actor(context.getSource());
-      return this.owner.operate(context.getSource(), actor, () -> this.owner.browser.deleteAction(actor, kind, name, slot, index), EditorCommand.tr(context.getSource(), "chat.editor.op.deleteAction", "index", index, "name", name), true);
+      return this.owner.operate(context.getSource(), actor, () -> this.owner.browser.deleteAction(actor, kind, name, slot, index), EditorCommand.tr(context.getSource(), "chat.editor.op.deleteAction", "index", shown(context.getSource(), index), "name", name), true);
    }
 
    private int actionMove(com.mojang.brigadier.context.CommandContext<CommandSource> context, int delta) {
@@ -1452,7 +1593,7 @@ final class ActionStepRoutes {
       int index = IntegerArgumentType.getInteger(context, "index");
       EditorActor actor = this.owner.actor(context.getSource());
       return this.owner.operate(
-         context.getSource(), actor, () -> this.owner.browser.moveAction(actor, kind, name, slot, index, delta), EditorCommand.tr(context.getSource(), delta < 0 ? "chat.editor.op.moveActionUp" : "chat.editor.op.moveActionDown", "index", index, "name", name)
+         context.getSource(), actor, () -> this.owner.browser.moveAction(actor, kind, name, slot, index, delta), EditorCommand.tr(context.getSource(), delta < 0 ? "chat.editor.op.moveActionUp" : "chat.editor.op.moveActionDown", "index", shown(context.getSource(), index), "name", name)
       );
    }
 
@@ -1591,9 +1732,9 @@ final class ActionStepRoutes {
 
       // No matching operation token: a draft with no pending operation can still be cancelled by the [Cancel] button
       // in the drafts view, whose token is the draft's own (revision-bound) cancel token.
-      DraftSession session = this.owner.browser.service().sessions().find(actor.id()).orElse(null);
       UUID draftToken = parseUuid(tokenValue);
-      if (session != null && draftToken != null && session.acceptsCancel(draftToken)) {
+      DraftSession session = draftToken == null ? null : this.owner.drafts(actor).stream().filter(one -> one.acceptsCancel(draftToken)).findFirst().orElse(null);
+      if (session != null) {
          boolean discarded = this.discard(actor, session);
          source.sendMessage(
             Usefuls.PREFIX.append(

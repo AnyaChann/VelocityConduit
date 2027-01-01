@@ -47,6 +47,8 @@ public final class DraftDiff {
    }
 
    private static final Text EMPTY = Text.raw("");
+   /** What a line of chat and of the page still shows at a glance. */
+   private static final int LONGEST_LINE = 80;
 
    /** M40d: typed text that changes no value: its comments, or the way it is written. */
    static Diff layoutOnly(String name) {
@@ -247,9 +249,43 @@ public final class DraftDiff {
       return String.valueOf(base).equals(String.valueOf(draft));
    }
 
+   /** M44a: a short map or list as it would be written in one line, so a change says what it is; null when it is more than that. */
+   private static String words(Object value) {
+      List<String> parts = new ArrayList<>();
+      if (isMap(value)) {
+         for (String key : keys(value)) {
+            Object inner = value(value, key);
+            String list = inner instanceof List<?> ? words(inner) : null;
+            if (list == null && !scalar(inner)) {
+               return null;
+            }
+            parts.add(key + ": " + (list == null ? inner : "[" + list + "]"));
+         }
+      } else if (value instanceof List<?> list) {
+         for (Object inner : list) {
+            if (!scalar(inner)) {
+               return null;
+            }
+            parts.add(String.valueOf(inner));
+         }
+      }
+
+      String line = String.join(", ", parts);
+      return parts.isEmpty() || line.length() > LONGEST_LINE || line.indexOf('\n') >= 0 ? null : line;
+   }
+
+   private static boolean scalar(Object value) {
+      return value instanceof String text ? !text.isEmpty() : value instanceof Number || value instanceof Boolean;
+   }
+
    private static Text describe(Object value) {
       if (value == null || value == ABSENT) {
          return Text.of("preview.none");
+      }
+
+      String words = words(value);
+      if (words != null) {
+         return Text.raw(words);
       }
 
       if (value instanceof Section section) {

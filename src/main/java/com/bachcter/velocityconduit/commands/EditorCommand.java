@@ -587,14 +587,42 @@ public final class EditorCommand {
    /** {@code editor cancel <token>}: the token binds the cancel to exactly the operation (or draft) it was shown for. */
    private LiteralArgumentBuilder<CommandSource> cancel() {
       return LiteralArgumentBuilder.<CommandSource>literal("cancel")
-         .executes(context -> this.error(
-            context.getSource(),
-            tr(context.getSource(), "chat.editor.cancel.needsToken", "command", this.commandRoot(context.getSource()) + " drafts")
-         ))
+         .executes(context -> this.chooseCancel(context.getSource()))
          .then(
             RequiredArgumentBuilder.<CommandSource, String>argument("token", StringArgumentType.word())
                .executes(context -> this.actionStepRoutes.cancel(context.getSource(), StringArgumentType.getString(context, "token")))
          );
+   }
+
+   /** M44a: {@code cancel} as a player types it: which of their drafts, with a button each. The console types the code it was given. */
+   private int chooseCancel(CommandSource source) {
+      if (source instanceof ConsoleCommandSource) {
+         return this.error(source, tr(source, "chat.editor.cancel.needsToken", "command", this.commandRoot(source) + " drafts"));
+      }
+
+      List<DraftSession> open = this.drafts(this.actor(source)).stream().filter(DraftSession::changed).toList();
+      if (open.isEmpty()) {
+         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.draft.none"), NamedTextColor.GRAY)));
+         return 1;
+      }
+
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.cancel.which"), NamedTextColor.GOLD)));
+      for (DraftSession session : open) {
+         DraftTarget target = session.target();
+         source.sendMessage(Component.text("  " + tr(source, "chat.editor.drafts.target", "kind", kindWord(source, target.kind()), "name", target.name(), "file", target.sourceName()) + " ", NamedTextColor.WHITE)
+            .append(control(source, "[" + tr(source, "chat.button.discard") + "]", ROOT + " cancel " + session.cancelToken(), tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED))
+            .append(Component.text(" ")).append(this.keepEditingButton(source, session)));
+      }
+      return 1;
+   }
+
+   /** The open drafts of a person: one command and one trigger at most. */
+   List<DraftSession> drafts(EditorActor actor) {
+      List<DraftSession> open = new java.util.ArrayList<>();
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         this.browser.service().sessions().find(actor.id(), kind).ifPresent(open::add);
+      }
+      return open;
    }
 
    com.mojang.brigadier.suggestion.SuggestionProvider<CommandSource> kindSuggestions() {
@@ -957,6 +985,8 @@ public final class EditorCommand {
       );
       if (operation.validation().warnings() > 0) {
          this.sendFeedback(source, operation.validation().feedback());
+      } else {
+         EditorBrowser.unchecked(session).ifPresent(why -> source.sendMessage(Component.text("  " + Messages.render(source, why), NamedTextColor.YELLOW)));
       }
 
       // Always offer the two read-only views before confirming.
@@ -1043,7 +1073,7 @@ public final class EditorCommand {
       }
 
       for (com.bachcter.velocityconduit.i18n.Text line : lines) {
-         String text = Messages.render(source, line);
+         String text = Messages.render(source, line).replaceFirst(java.util.regex.Pattern.quote(session.target().name()) + "(?=[.\\[])\\.?", "").replaceFirst("^([-+~] )(?:commands|triggers)\\.", "$1"); // what it is about stands above
          NamedTextColor colour = text.startsWith("+") ? NamedTextColor.GREEN : text.startsWith("-") ? NamedTextColor.RED : NamedTextColor.GRAY;
          source.sendMessage(Component.text("    " + flowCut(text, false), colour));
       }
@@ -1056,7 +1086,8 @@ public final class EditorCommand {
       if (validation != null && validation.warnings() > 0) {
          this.sendFeedback(source, validation.feedback());
       } else if (validation != null) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.review.valid"), NamedTextColor.GREEN));
+         var unchecked = EditorBrowser.unchecked(session);
+         source.sendMessage(Component.text("  " + unchecked.map(why -> Messages.render(source, why)).orElseGet(() -> tr(source, "chat.editor.review.valid")), unchecked.isPresent() ? NamedTextColor.YELLOW : NamedTextColor.GREEN));
       }
 
       if (stage == 1) {

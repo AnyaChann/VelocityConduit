@@ -101,7 +101,7 @@ public class M13F4StepCheck {
       YamlDocument document = doc();
       check(keys(document).equals(List.of("10", "2", "first")), "non-canonical keys keep their stored string form and order");
       check(FieldCodec.encode("to-run", FieldKind.KEYED_STEP_MAP, document.get(ROUTE), "").isEmpty(), "an unchanged submission is a no-op");
-      check(message(() -> FieldCodec.encode("to-run", FieldKind.KEYED_STEP_MAP, document.get(ROUTE), "some text")).contains("dedicated editor"),
+      check(message(() -> FieldCodec.encode("to-run", FieldKind.KEYED_STEP_MAP, document.get(ROUTE), "some text")).contains("cannot be typed as text"),
          "text can never overwrite the mapping");
    }
 

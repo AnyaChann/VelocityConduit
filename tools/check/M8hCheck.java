@@ -450,7 +450,7 @@ public class M8hCheck {
       String base = "/velocityconduit editor trigger welcome";
       check(run.contains(base + " set once false"), "Toggle flips the current value");
       check(run.contains(base + " condition remove 1") && run.contains(base + " condition clear"), "Remove and Clear are condition commands");
-      check(suggest.contains(base + " set cooldown ") && suggest.contains(base + " condition add root "), "a setting and Add prefill the typed command");
+      check(suggest.stream().anyMatch(one -> one.startsWith(base + " set cooldown ")) && suggest.contains(base + " condition add root "), "a setting and Add prefill the typed command");
       check(run.contains("/velocityconduit editor actions trigger.on_failure welcome"), "[On fail] opens the on_failure slot");
 
       // The buttons are real routes that change the draft only.
@@ -474,7 +474,7 @@ public class M8hCheck {
       FakeSource source = FakeSource.admin();
       run(env, source, "velocityconduit editor actions trigger welcome");
       String list = source.plain();
-      check(list.contains("Actions of 'welcome' (3 entries)") && list.contains("1  message: first") && list.contains("2  delay 2s"), "each action is a numbered row, counted from 1");
+      check(list.contains("Actions of 'welcome' (3 actions)") && list.contains("1  message: first") && list.contains("2  delay 2s"), "each action is a numbered row, counted from 1");
       check(list.contains("\u2026") && !list.contains("has to be cut short"), "a long summary is cut so the row stays on one line");
       check(list.contains("1  message: first [Edit] [\u2193]") && list.contains("3  broadcast") && list.contains("[Edit] [\u2191]\n"), "the first row can only go down, the last only up");
       check(list.contains("Add: [") && list.contains("[broadcast]") && list.contains("[message]"), "one button per action type adds an action");
@@ -493,7 +493,7 @@ public class M8hCheck {
       check(item.contains("Action 1 of 'welcome' (message)") && item.contains("type: message") && item.contains("message *: first"), "one action shows its type and fields as key: value");
       check(item.contains("[Copy] [Delete] [\u2193]") && item.contains("[List]"), "its own buttons: Copy, Delete, move and back to the list");
       List<String> itemSuggest = clickCommands(source, Clicks.SUGGEST_COMMAND);
-      check(itemSuggest.contains(base + "edit trigger welcome 0 message=") && itemSuggest.contains(base + "edit trigger welcome 0 "), "a field and the type prefill the edit command");
+      check(itemSuggest.contains(base + "edit trigger welcome 0 message=first") && itemSuggest.contains(base + "edit trigger welcome 0 message"), "a field and the type prefill the edit command");
       check(clickCommands(source, Clicks.RUN_COMMAND).contains(base + "delete trigger welcome 0"), "Delete is the typed delete command");
       check(draft(env).isEmpty() || !file(env, "triggers/_editor.yml").isBlank(), "viewing an action changes nothing");
 
@@ -533,7 +533,7 @@ public class M8hCheck {
       FakeSource source = FakeSource.admin();
       run(env, source, "velocityconduit editor action move trigger welcome 1 up");
       String review = source.plain();
-      check(review.contains("Move up action 1 of 'welcome'") && review.contains("Diff (") && review.contains("No problems found."), "the review names the change, shows the diff summary and says it is valid");
+      check(review.contains("Move up action 2 of 'welcome'") && review.contains("Diff (") && review.contains("No problems found."), "the review names the change, shows the diff summary and says it is valid");
       check(review.contains("[Apply] [Discard]") && review.contains("[Keep editing] [Flow]"), "Apply and Discard are the main buttons; Keep editing and Flow are secondary");
       check(!review.contains("Flow preview") && !review.contains("Confirm:") && !review.contains("[Diff]"), "the flow preview and the long diff are not printed unless asked for");
       List<String> run = clickCommands(source, Clicks.RUN_COMMAND);
@@ -606,7 +606,7 @@ public class M8hCheck {
       source.clear();
       run(env, source, "velocityconduit editor step show cc first");
       check(source.plain().contains("Step first of 'cc'") && source.plain().contains("command:") && source.plain().contains("[Copy] [Delete]"), "one step shows its fields and Copy / Delete");
-      check(clickCommands(source, Clicks.SUGGEST_COMMAND).contains(base + "step edit cc first command="), "a step field prefills the edit command");
+      check(clickCommands(source, Clicks.SUGGEST_COMMAND).stream().anyMatch(one -> one.startsWith(base + "step edit cc first command=") && !one.endsWith("=")), "a step field prefills the edit command");
       source.clear();
       run(env, source, "velocityconduit editor step show cc nosuch");
       check(source.plain().contains("no step 'nosuch'"), "an unknown step is reported");
@@ -1138,7 +1138,7 @@ public class M8hCheck {
       check(source.plain().contains("Lists: Actions [On fail] [On error]"), "the primary list names the other lists a trigger has, as buttons");
       source.clear();
       run(env, source, "velocityconduit editor actions trigger.on_failure t");
-      check(source.plain().contains("Actions of 't' (0 entries)") && source.plain().contains("Lists: [Actions] On fail [On error]")
+      check(source.plain().contains("Actions of 't' (0 actions)") && source.plain().contains("Lists: [Actions] On fail [On error]")
             && clickCommands(source, Clicks.SUGGEST_COMMAND).contains("/velocityconduit editor action add trigger.on_failure t broadcast message="),
          "the handler list is shown with buttons that address it");
       source.clear();

@@ -153,7 +153,9 @@ final class PresetRoutes {
       if (!enabled) again.append(' ').append(PresetFile.ENABLED).append("=no");
       String command = again.toString();
       source.sendMessage(Component.text("  ").append(source instanceof com.velocitypowered.api.proxy.ConsoleCommandSource
-         ? EditorCommand.control(source, "[" + tr(source, "change") + "]", command, "") : EditorCommand.prompt("[" + tr(source, "change") + "]", command, tr(source, "changeHover"))));
+         ? EditorCommand.control(source, "[" + tr(source, "change") + "]", command, "")
+         // M44a: answers that do not fit into the chat box would lose their end there
+         : EditorCommand.prompt("[" + tr(source, "change") + "]", ChatBox.holds(command + " ") ? command : EditorCommand.ROOT + " presets use " + preset.id(), ChatBox.holds(command + " ") ? tr(source, "changeHover") : tr(source, "changeLongHover"))));
       for (PresetService.Need need : preset.needs()) {
          if (!need.present()) source.sendMessage(Component.text(" " + tr(source, "missing", "plugin", need.label()), NamedTextColor.YELLOW));
       }

@@ -343,8 +343,8 @@ public class M30ParityCheck {
       FakeSource player = FakeSource.admin();
       check(env.run(player, "velocityconduit editor files commands") == 1, "editor files commands runs");
       String text = player.plain();
-      check(text.contains("commands: 1 YAML files"), "the heading names the kind and the count");
-      check(text.contains("manual.yml") && text.contains("manual, 1 definitions"), "a row names the file, its origin and how many definitions it holds");
+      check(text.contains("commands: 1 YAML file"), "the heading names the kind and the count");
+      check(text.contains("manual.yml") && text.contains("manual, 1 definition"), "a row names the file, its origin and how many definitions it holds");
       check(firstClick(player, Clicks.SUGGEST_COMMAND, ROOT + " new command <name> manual.yml") != null, "a row offers Add inside that file");
       check(firstClick(player, Clicks.SUGGEST_COMMAND, ROOT + " file rename command manual.yml ") != null, "a row offers Rename");
       check(firstClick(player, Clicks.RUN_COMMAND, ROOT + " file delete command manual.yml") != null, "a row offers Delete (which asks first)");

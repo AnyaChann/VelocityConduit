@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.16.5 — What is there (Release, 2027-01-02)
+
+Repairs of the editor in chat. Nothing to change in your files. Still an open beta.
+
+- A new trigger can be built before it is saved: **[Keep editing]** opens it, as it does for a command.
+- A click on a value puts the value of now into the chat box, so one letter can be corrected without typing all of it again. A
+  text the chat box would cut or change (more than 256 characters, several lines) is left out, and the hover says so.
+- The items of a `menu` and the parts of a `dialog` stand there by place and name, also those without actions, with the buttons
+  that fit them. They were called "Branch 2: weight", and two of their buttons were refused.
+- The form of a command shows the type it has from its actions and how many actions there are, instead of raw data. Its
+  conditions can be typed there, and a button leads to its subcommands.
+- "No problems found" is said only when something was looked at. A command that does nothing yet, and anything that is switched
+  off, says that it was not checked.
+- `cancel` without its code asks which draft to discard, with a button for each.
+- A change is described by what it is (`on: join, server_switch`), and lists are counted properly.
+- Also repaired: **[the action around it]** led nowhere, an action was called by a number one lower than its own, and a preset
+  with long answers filled the chat box with more than it holds.
+
 ## 1.16.4 — Items you know (Release, 2027-01-02)
 
 Weditor only, and one new switch. Nothing to change in your files. Still an open beta.

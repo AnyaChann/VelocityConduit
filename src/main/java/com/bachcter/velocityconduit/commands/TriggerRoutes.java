@@ -105,11 +105,11 @@ final class TriggerRoutes {
             : field == TriggerSchema.Field.SCOPE ? form.scope() == null ? "" : form.scope()
             : form.values().getOrDefault(key, "");
          boolean unset = stored.isBlank();
-         String hover = TriggerSchema.help(field) + "\n" + EditorCommand.tr(source, "chat.editor.form.fieldHover");
+         String hover = TriggerSchema.help(field) + "\n" + ChatBox.hint(source, base + " set " + key + " ", stored, unset);
          Component line = Component.text("  " + key + ": ", NamedTextColor.AQUA)
             .append(Component.text(unset ? "(" + EditorCommand.tr(source, "chat.editor.unset") + ")" : stored, unset ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE))
             .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)))
-            .clickEvent(ClickEvent.suggestCommand(base + " set " + key + " "));
+            .clickEvent(ClickEvent.suggestCommand(ChatBox.with(base + " set " + key + " ", stored)));
          if (field == TriggerSchema.Field.ONCE) {
             boolean on = stored.equalsIgnoreCase("true");
             line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.toggle") + "]", base + " set once " + !on, EditorCommand.tr(source, "chat.trigger.toggleHover")));

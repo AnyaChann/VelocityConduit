@@ -1337,11 +1337,12 @@ public final class EditorBrowser {
          ActionRow row = turn.index() >= 0 && turn.index() < rows.size() ? rows.get(turn.index()) : null;
          String path = turn.path();
          RowPart part = row == null ? null : row.parts().stream().filter(one -> one.path().equals(path)).findFirst().orElse(null);
-         if (part == null) {
+         if (part == null && !(row != null && turn.group() != null && turn.key().equals("actions") && row.pieces().get(turn.group()) instanceof List<?> pieces
+            && turn.branch() < pieces.size() && pieces.get(turn.branch()) instanceof Map<?, ?> piece && (turn.group().equals("items") || piece.containsKey("button")))) {
             throw ActionPlace.gone();
          }
 
-         rows = part.rows();
+         rows = part == null ? List.of() : part.rows(); // M44a: an item that does nothing yet can be given something to do
          types = row.type().equals("for_each") && !whole.typesInside().isEmpty() ? whole.typesInside() : types;
       }
 
@@ -2063,6 +2064,24 @@ public final class EditorBrowser {
       return this.validated(actor, session, this.entryOf(session.target().kind(), session.target().name()));
    }
 
+   /**
+    * M44a: why the check has not looked at the definition in a draft, so that nobody reads "no problems" there: a command that
+    * does nothing yet, or one that is switched off. Empty when it has been looked at.
+    */
+   public static Optional<com.bachcter.velocityconduit.i18n.Text> unchecked(DraftSession session) {
+      DraftTarget target = session.target();
+      Section section = DraftRoutes.section(session.document(), target.kind(), target.name());
+      if (section == null) {
+         return Optional.empty();
+      }
+
+      if (target.kind() == DraftTarget.Kind.COMMAND && CommandFactory.typeOf(section).isBlank()) {
+         return Optional.of(com.bachcter.velocityconduit.i18n.Text.of("chat.editor.review.unchecked"));
+      }
+
+      return DefinitionCatalog.isEnabled(section) ? Optional.empty() : Optional.of(com.bachcter.velocityconduit.i18n.Text.of("chat.editor.review.off"));
+   }
+
    /** Re-validates the session and returns it; the writer validates the exact bytes again before touching the disk. */
    Operation validated(EditorActor actor, DraftSession session, DefinitionEntry entry) {
       DraftValidator.Result result = this.service.validate(actor, session);
@@ -2076,6 +2095,10 @@ public final class EditorBrowser {
     */
    public TriggerEditor trigger(EditorActor actor, String name) {
       this.requireEdit(actor);
+      if (this.entryOf(DraftTarget.Kind.TRIGGER, name) == null) {
+         return this.triggerDraft(actor, name); // M44a: a new one stands only in the draft
+      }
+
       DefinitionEntry entry = this.requireWritable(DraftTarget.Kind.TRIGGER, name);
       return new TriggerEditor(this, actor, entry, this.openTrigger(actor, name, entry));
    }

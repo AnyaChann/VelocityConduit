@@ -2,6 +2,7 @@ package com.bachcter.velocityconduit.editor;
 
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.editor.schema.FieldSpec;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.util.CommandValidator;
 import dev.dejvokep.boostedyaml.block.implementation.Section;
 import java.util.ArrayList;
@@ -125,9 +126,7 @@ public final class FieldCodec {
             return Optional.empty();
          }
 
-         throw new EditorBrowser.EditorOperationException(
-            "'" + field + "' is a structured value and cannot be written from text; use its dedicated editor"
-         );
+         throw new EditorBrowser.EditorOperationException(Text.of("diag.fieldCodec.structured", "field", field));
       }
 
       return Optional.of(submitted);
