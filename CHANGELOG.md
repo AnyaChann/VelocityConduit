@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.16.2 — Menus that arrive (Release, 2027-01-01)
+
+Two repairs of what 1.16.0 brought. Nothing to change in your files. Still an open beta.
+
+- A `menu` that opens while its player is changing servers comes up where they arrive, also when they are sent on at once.
+  When another screen takes its place it counts as closed, so the actions after a menu with `wait: true` go on: they never
+  ran before. A reload or `close_menu` in that moment now closes it; it was shown all the same, and after a reload its clicks
+  did nothing.
+- A `sidebar` with `refresh: never` shows its new lines after a reload, and every sidebar follows a new `duration`, counted
+  from when it came. A shorter one can end it at once.
+
 ## 1.16.1 — XOR by its own name (Release, 2027-01-01)
 
 One word. Nothing to change in your files. Still an open beta.
