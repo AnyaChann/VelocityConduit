@@ -1,7 +1,7 @@
 # M44 — Small details in Weditor, and the chat editor brought up to date: Scope
 
 **Status:** Approved by the owner on 2027-01-02, with all recommendations of section 6 and the additions in section 2.3. M44a is
-built (1.16.5). M44b and M44c come as 1.17.0, M44d as 1.18.0 after its mockup is approved. Sections 1 and 2 were looked at or
+built (1.16.5), and so is M44b. It comes with M44c as 1.17.0, M44d as 1.18.0; its mockup was approved on 2027-01-02, with what section 4.1 adds. Sections 1 and 2 were looked at or
 measured on 1.16.4.
 **Milestone:** M44.
 **Audience:** Project owner, contributors.
@@ -166,6 +166,22 @@ Conditions of a command, its ways to type it with their arguments, the items of 
 - **The line goes on** through Overview, Try it, Recent runs, Links, Backups and Configs; About takes the whole width (W21 to W25).
 - **Look first:** a mockup for W1, W2, W10 and the five places of section 2.3 before anything is built, as with M42.
 
+### 4.1 A large network
+
+The owner asked for it while looking at the mockup: it has to work with hundreds, even thousands of commands and triggers. It was
+tried with 1,000 commands, 1,016 triggers, 40 servers and 1,240 players.
+
+| What | How |
+|---|---|
+| **Go straight there** | Ctrl+K, or the magnifier in the top bar: any command, trigger or page; the last ones opened when nothing is typed; `/` for commands only |
+| **The list in groups** | by file, by event (commands: by type), or by the first word of the name. Above 200 entries one group is open at a time |
+| **The list filtered** | only what needs a look, what is off, or what is on and never ran, each with its number |
+| **Long lists elsewhere** | a few, then all of them in place, with search, order and 60 at a time; the same finding is said once with a count |
+| **A period** | 24 hours, 7 days or 30 days for the numbers of Overview and Recent runs |
+| **Data that does not swell** | runs are counted by hour and by day in the state store and removed after 30 days, a setting. Until now they are only in memory and gone with the proxy |
+| **All links in one request** | today there is one request for each trigger, and only 30 triggers are shown, without a word about the others |
+| **Smooth** | no measuring of every action on every frame while scrolling; a check opens and scrolls the pages with such a network |
+
 ## 5. Not part of it
 
 - Animations drawn by hand, the Wiki and Configs in chat: they stay in Weditor.
@@ -196,6 +212,7 @@ The owner agreed to every recommendation.
 | Windows on a real Velocity 3.4, 3.5.1 and 4.4.1, games 1.8 to the newest | what was typed arrives whole; the older ones get the way around it |
 | Two people, one definition | nobody's text is lost without a word |
 | The sizes read from every page, laptop and phone | six sizes of letters, three heights, 44 px to touch |
+| Every page with the large network of section 4.1 | nothing is left out without a word, and opening and scrolling stay smooth |
 | All suites of today | nothing else has changed |
 | Looked at by hand in the real game | that it reads well, before the release |
 

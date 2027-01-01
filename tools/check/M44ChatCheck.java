@@ -55,15 +55,13 @@ public class M44ChatCheck {
    private static void fresh() throws Exception {
       Env env = new Env();
       String said = env.say("new trigger night");
-      check(said.contains("Create trigger 'night'"), "it is made");
-      String keep = env.runs("trigger night").stream().findFirst().orElse("");
-      said = env.say(keep.substring(ROOT.length()));
-      check(said.contains("Trigger 'night'") && said.contains("on: (unset)"), "Keep editing opens it before it is saved: " + said);
+      check(said.contains("night") && said.contains("still missing") && said.contains("1 change "), "it is made, and its page says what is missing: " + said);
+      check(env.say("trigger night").contains("still missing"), "it opens before it is saved");
       env.say("trigger night set on join, server_switch");
       env.say("trigger night condition add root permission network.vip");
       env.say("action add trigger.actions night message message=\"Hi there\"");
       said = env.say("trigger night");
-      check(said.contains("on: join, server_switch") && said.contains("network.vip"), "and every part of it can be built: " + said);
+      check(said.contains("Joins, Changes server") && said.contains("network.vip"), "and every part of it can be built: " + said);
       check(env.draft(DraftTarget.Kind.TRIGGER).contains("Hi there"), "with its actions");
       check(env.say("trigger nobody").contains("nobody"), "one that is nowhere is still refused");
    }
@@ -73,7 +71,7 @@ public class M44ChatCheck {
       env.say("action show trigger welcome-show 0");
       String text = env.types("text=").get(0);
       check(text.endsWith("text=\"<gold><bold>MY NETWORK</bold></gold>\""), "a text comes in quotes: " + text);
-      check(env.types(" show=").get(0).endsWith("show=title"), "one word without them");
+      check(env.types(" stay=").get(0).endsWith("stay=4s"), "one word without them");
       check(env.say(text.substring(ROOT.length())).contains("welcome-show") && env.draftIsAsBefore(DraftTarget.Kind.TRIGGER), "sent off as it is, it changes nothing");
 
       env.say("cancel");
@@ -92,30 +90,30 @@ public class M44ChatCheck {
       check(env.types(" text=").get(0).endsWith("text="), "nor one the game would change");
 
       env.say("trigger rank-greeting");
-      check(env.types(" set on ").get(0).endsWith(" set on join"), "the settings of a trigger bring theirs");
-      env.say("action show trigger rank-greeting 0");
-      check(env.types(" if 1 ").get(0).endsWith("if 1 permission: network.staff"), "and a branch its conditions " + env.types(" if "));
+      check(env.runs("choose trigger rank-greeting on").size() == 1, "what starts a trigger is chosen from a list");
+      env.say("actions trigger.actions.1.branches.1.actions rank-greeting");
+      check(env.plain().contains("If has permissi"), "and a branch says when it runs " + env.plain());
    }
 
    private static void pieces() throws Exception {
       Env env = new Env();
       String said = env.say("action show command menu 0");
-      check(said.contains("Slot 11: The show · 1 action") && said.contains("[Slot 5: %player_name%]") && !said.contains("Branch") && !said.contains("weight"), "items by their place and name, also those without actions: " + said);
-      check(said.contains("When it is closed without a click") && env.runs(" weight").isEmpty() && env.types("weight").isEmpty() && env.runs(" add").isEmpty(), "and only buttons that fit them");
+      check(said.contains("Slot 11: The show  1 action") && said.contains("Slot 5: %player_name%") && !said.contains("Branch") && !said.contains("weight") && !said.contains("Chance"), "items by their place and name, also those without actions: " + said);
+      check(env.runs(" weight").isEmpty() && env.types("weight").isEmpty(), "and only buttons that fit them");
       said = env.say("actions command.actions.1.items.1.actions menu");
-      check(said.contains("nothing yet") && said.contains("[message]"), "an item that does nothing can be given something: " + said);
+      check(said.contains("Slot 5") && said.contains("+ Add an action"), "an item that does nothing can be given something: " + said);
       env.say("action add command.actions.1.items.1.actions menu message message=hello");
       check(env.draft(DraftTarget.Kind.COMMAND).contains("message: hello"), "which goes into the draft");
       env.say("action branch command.actions menu 0 delete 2");
       said = env.say("action show command menu 0");
-      check(!said.contains("The show") && said.contains("Slot 5: %player_name% · 1 action") && said.contains("Handbook"), "one item deleted, the others as they were: " + said);
+      check(!said.contains("The show") && said.contains("Slot 5: %player_name%  1 action") && said.contains("Handbook"), "one item deleted, the others as they were: " + said);
       env.discard();
 
       said = env.say("action show command feedback 0");
-      check(said.contains("2. slider: Stars") && said.contains("6. button: Send · 1 action") && said.contains("7. button: Not now · 0 actions"), "the parts of a dialog by what they are: " + said);
+      check(said.contains("2. slider: Stars") && said.contains("6. button: Send  1 action") && said.contains("7. button: Not now"), "the parts of a dialog by what they are: " + said);
       env.say("action branch command.actions feedback 0 up 6");
       said = env.say("action show command feedback 0");
-      check(said.contains("5. button: Send · 1 action") && said.contains("6. field: An idea of yours"), "moved, with everything in them: " + said);
+      check(said.contains("5. button: Send  1 action") && said.contains("6. field: An idea of yours"), "moved, with everything in them: " + said);
       check(env.say("action branch command.actions feedback 0 weight 2 5").contains("delete N, up N, down N") && env.say("action branch command.actions feedback 0 up 1").contains("delete N"), "what does not fit says what does");
       check(env.say("actions command.actions.1.parts.1.actions feedback").contains("no longer there"), "a text has no actions");
 
@@ -127,29 +125,29 @@ public class M44ChatCheck {
    private static void form() throws Exception {
       Env env = new Env();
       String said = env.say("form command menu");
-      check(said.contains("type: sequence (from its actions)") && said.contains("actions: 1 action\n") && !said.contains("{type="), "the type it has, and a count instead of raw data: " + said);
-      check(env.runs("actions command menu").size() == 2, "the count leads to the actions");
-      said = env.say("form command network");
-      said += env.say("sub show panel off");
-      check(said.contains("actions: 2 actions") && !said.contains("{type="), "also in a subcommand " + said);
-      said = env.say("form command network");
-      check(env.runs("subcommands network").size() == 1 && !said.contains("extra, kept"), "a button to the subcommands " + said);
+      check(said.contains("/menu") && said.matches("(?s).*1 +Menu.*") && !said.contains("{type="), "what it does, in words: " + said);
+      said = env.say("show command network");
+      check(env.runs("network+ping").size() + env.runs("usages network").size() + env.runs("subcommands network").size() > 0 && !said.contains("extra, kept"), "a button to each subcommand " + env.runs(""));
+      said = env.say("sub show panel off");
+      check(said.contains("/panel off") && !said.contains("{type="), "also in a subcommand " + said);
       env.say("set command menu conditions server: lobby, permission: network.vip");
       check(env.draft(DraftTarget.Kind.COMMAND).replaceAll("\\s+", " ").contains("conditions: - server: lobby - permission: network.vip"), "conditions are typed as in a branch " + env.draft(DraftTarget.Kind.COMMAND));
       said = env.say("form command menu");
-      check(said.contains("conditions: ") && env.types(" conditions ").get(0).endsWith("conditions server: lobby, permission: network.vip"), "and come back the same " + env.types(" conditions "));
+      check(said.matches("(?s).*Only when +.*lobby.*") && env.runs("if command menu conditions").size() > 0, "and the page says them in words " + said);
       check(env.say("set command menu actions nothing").contains("is a list and cannot be typed"), "a list says so, without speaking of an editor that is not there");
    }
 
    private static void looked() throws Exception {
       Env env = new Env();
-      check(!env.say("new command hello").contains("No problems found") && env.plain().contains("does nothing"), "a command without a type is not called good " + env.plain());
-      check(env.say("set command hello cooldown abc").contains("Nothing is checked yet"), "nor with a cooldown that is none");
-      env.say("set command hello command /hello");
+      check(env.say("new command hello").contains("/hello") && env.draft(DraftTarget.Kind.COMMAND).contains("command: /hello"), "a new command is typed by its name " + env.plain());
       env.say("set command hello type message_self");
-      check(env.say("set command hello message Hi").contains("Not checked: it is switched off"), "one that is off says so " + env.plain());
-      check(env.say("set command hello enabled true").contains("cooldown"), "switched on, its mistake is there " + env.plain());
-      check(env.say("set command hello cooldown 5s").contains("No problems found"), "and gone once it is corrected " + env.plain());
+      env.say("set command hello cooldown abc");
+      env.say("set command hello message Hi");
+      check(env.say("review").contains("Not checked: it is switched off"), "one that is off says it is not checked " + env.plain());
+      check(env.say("set command hello enabled true").contains("ooldown") && env.say("review").contains("✕ ") && env.plain().contains("abc"), "switched on, its mistake is there " + env.plain());
+      check(env.runs(" confirm ").isEmpty(), "and it cannot be saved with it");
+      env.say("set command hello cooldown 5s");
+      check(!env.say("review").contains("✕ ") && env.runs(" confirm ").size() == 1, "once it is corrected, it can " + env.plain());
    }
 
    private static void cancel() throws Exception {
@@ -158,10 +156,10 @@ public class M44ChatCheck {
       env.say("set command menu cooldown 5s");
       env.say("trigger rank-greeting set cooldown 5s");
       String said = env.say("cancel");
-      check(said.contains("'menu'") && said.contains("'rank-greeting'") && !said.toLowerCase().contains("token"), "both drafts, and no word of tokens: " + said);
+      check(said.contains("Not saved yet") && said.contains("menu") && said.contains("rank-greeting") && !said.toLowerCase().contains("token"), "both drafts, and no word of tokens: " + said);
       List<String> cancels = env.runs(" cancel ");
       env.say(cancels.get(0).substring(ROOT.length()));
-      check(env.plain().contains("discarded") && env.open(DraftTarget.Kind.COMMAND) == null && env.open(DraftTarget.Kind.TRIGGER) != null, "the one that was meant goes, the other stays");
+      check(env.open(DraftTarget.Kind.COMMAND) == null && env.open(DraftTarget.Kind.TRIGGER) != null, "the one that was meant goes, the other stays");
       Console console = new Console();
       env.run(console, "cancel");
       check(console.plain().contains("token"), "the console still types the code it was given");
@@ -169,11 +167,13 @@ public class M44ChatCheck {
 
    private static void words() throws Exception {
       Env env = new Env();
-      check(env.say("trigger rank-greeting set on join, server_switch").contains("~ rank-greeting.on".replace("rank-greeting.", "")) && env.plain().contains("join, server_switch"), "a list is written out " + env.plain());
-      check(env.say("new command short").contains("+ short: enabled: false"), "a new definition says what it has " + env.plain());
-      check(env.say("actions trigger rank-greeting").contains("(1 action)") && env.say("files commands").contains("1 YAML file\n"), "one is not many " + env.plain());
+      env.say("trigger rank-greeting set on join, server_switch");
+      check(env.say("review trigger").contains("When: Joins → Joins, Changes server"), "a list is written out " + env.plain());
+      env.discard();
+      check(env.say("actions trigger rank-greeting").matches("(?s).*1 +Choose.*") && env.say("files commands").contains("1 YAML file\n"), "one is not many " + env.plain());
       env = new Env();
-      check(env.say("action move trigger welcome-show 0 down").contains("action 1 of"), "an action has the number its screen gives it " + env.plain());
+      env.say("action edit trigger welcome-show 1 show=actionbar");
+      check(env.say("review trigger").contains("Action 2: Shown as: subtitle"), "an action has the number its page gives it " + env.plain());
    }
 
    /** Presses what shows something, from each definition on; what changes, asks a name or goes to the web is left out. */
@@ -188,7 +188,7 @@ public class M44ChatCheck {
          if (!seen.add(command) || !command.startsWith(ROOT.trim())) continue;
          env.say(command.substring(ROOT.trim().length()).trim());
          String said = env.plain();
-         if (said.isBlank() || env.reader.messages.size() == 1 && !command.endsWith("drafts")) wrong.add(command + " -> " + said);
+         if (said.isBlank() || env.plain().contains("✕✕")) wrong.add(command + " -> " + said);
          if (said.contains("{type=") || said.contains("[{")) raw.add(command);
          for (String typed : env.types("")) if (typed.length() > 256) tooLong.add(typed);
          for (String run : env.runs("")) if (run.matches("\\Q" + ROOT + "\\E((form|show|actions|action show|flow|subcommands|sub show|steps|step show|commands|triggers|files|presets|diff|drafts)( \\S+){0,4}|trigger \\S+)")) next.add(run);

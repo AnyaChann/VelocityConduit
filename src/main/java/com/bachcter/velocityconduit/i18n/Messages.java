@@ -79,6 +79,11 @@ public final class Messages {
       return format(language(source), key, params);
    }
 
+   /** The message {@code key} for {@code source} when a language has one, else null: for words that only some ids have. */
+   public static String find(CommandSource source, String key) {
+      return catalog.get().message(language(source), key).orElse(null);
+   }
+
    /** The message {@code key} in the server's default language (logs and other text with no single reader). */
    public static String server(String key, Object... params) {
       return format(serverLanguage(), key, params);

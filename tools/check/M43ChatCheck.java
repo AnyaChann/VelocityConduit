@@ -88,7 +88,7 @@ public class M43ChatCheck {
       Reader admin = new Reader();
       env.run(admin, "action show trigger.actions greet 1");
       String said = admin.plain();
-      check(said.contains("Branch 1: ") && said.contains("network.staff") && said.contains("Branch 2: ") && said.contains("lobby") && said.contains("When none of them holds"),
+      check(said.contains("If has permission network.staff") && said.contains("lobby") && said.contains("Otherwise"),
          "an action shows its branches, each with what has to hold " + said);
       List<String> open = admin.clicks("run_command", " actions ");
       check(open.contains("/velocityconduit editor actions trigger.actions.2.branches.1.actions greet") && open.contains("/velocityconduit editor actions trigger.actions.2.else greet"),
@@ -102,7 +102,7 @@ public class M43ChatCheck {
 
       admin.clear();
       env.run(admin, "action show trigger.actions.2.branches.1.actions greet 1");
-      check(admin.plain().contains("weight 3") && admin.plain().contains("weight 1"), "a branch by chance says its weight, also inside another " + admin.plain());
+      check(admin.plain().contains("Chance: 3") && admin.plain().contains("Chance: 1"), "a branch by chance says its weight, also inside another " + admin.plain());
       check(admin.clicks("run_command", " actions ").contains("/velocityconduit editor actions trigger.actions.2.branches.1.actions.2.branches.2.actions greet"), "and the way goes on into it " + admin.clicks("run_command", " actions "));
       admin.clear();
       env.run(admin, "actions trigger.actions.2.branches.9.actions greet");

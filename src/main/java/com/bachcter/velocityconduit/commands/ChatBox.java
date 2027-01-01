@@ -111,7 +111,7 @@ final class ChatBox {
       return group.equals("items") || piece.containsKey("button");
    }
 
-   private static String kindOf(Map<?, ?> piece) {
+   static String kindOf(Map<?, ?> piece) {
       for (String kind : List.of("text", "field", "switch", "range", "choice", "button")) {
          if (piece.containsKey(kind)) {
             return kind;
@@ -122,7 +122,7 @@ final class ChatBox {
    }
 
    /** A text of a player's screen without its colours, its first line. */
-   private static String plain(Object value) {
+   static String plain(Object value) {
       if (value == null) {
          return "";
       }

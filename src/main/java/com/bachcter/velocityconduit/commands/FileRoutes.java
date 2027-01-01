@@ -168,7 +168,7 @@ final class FileRoutes {
    /** A new definition inside the given YAML file, like Weditor's Add beside a file. */
    int createIn(CommandSource source, DraftTarget.Kind kind, String name, String file) {
       EditorActor actor = this.owner.actor(source);
-      return this.owner.operate(source, actor, () -> this.owner.browser.create(actor, kind, name, Map.of(), file),
+      return this.owner.operate(source, actor, () -> this.owner.browser.create(actor, kind, name, EditorCommand.fresh(kind, name), file),
          EditorCommand.tr(source, "chat.editor.op.create", "kind", EditorCommand.kindWord(source, kind), "name", name));
    }
 

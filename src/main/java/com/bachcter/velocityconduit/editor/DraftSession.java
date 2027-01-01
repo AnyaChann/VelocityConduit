@@ -1,7 +1,9 @@
 package com.bachcter.velocityconduit.editor;
 
 import dev.dejvokep.boostedyaml.YamlDocument;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +35,10 @@ public final class DraftSession {
       STALE
    }
 
+   /** M44b: so many changes can be taken back, as long as they are not more text than this. */
+   private static final int MOST_STEPS = 50;
+   private static final int MOST_REMEMBERED = 4_000_000;
+
    private final UUID id = UUID.randomUUID();
    private final UUID admin;
    private final DraftTarget target;
@@ -53,6 +59,17 @@ public final class DraftSession {
    private int revision;
    private long lastTouch;
    private UUID cancelToken = UUID.randomUUID();
+   /** M44b: what the draft was before each of its latest changes, the newest last, and what was taken back. */
+   private final Deque<Past> before = new ArrayDeque<>();
+   private final Deque<Past> after = new ArrayDeque<>();
+   private YamlDocument base;
+
+   /** The whole text of a draft at one moment. */
+   private record Past(String text, String typedText, String typedDump) {
+      private int size() {
+         return this.text.length() + (this.typedText == null ? 0 : this.typedText.length());
+      }
+   }
 
    DraftSession(UUID admin, DraftTarget target, YamlDocument document, String baseFingerprint, long now) {
       this(admin, target, document, baseFingerprint, now, document.dump());
@@ -203,7 +220,9 @@ public final class DraftSession {
 
    /** Applies an edit and moves the session back to EDITING; a prior validation is no longer valid. */
    public synchronized void edit(EditOp op, long now) {
+      Past past = this.now();
       op.apply(this.document);
+      this.remember(past);
       this.operations.add(op);
       this.state = State.EDITING;
       this.revision++;
@@ -253,6 +272,7 @@ public final class DraftSession {
 
       // The identical operations just succeeded against an identical copy, so applying them to the live document
       // cannot fail halfway; the draft is only mutated once the whole batch is known to be good.
+      this.remember(new Past(before, this.typedText, this.typedDump));
       for (EditOp op : batch) {
          op.apply(this.document);
       }
@@ -292,6 +312,7 @@ public final class DraftSession {
    synchronized boolean retype(String text, YamlDocument document, long now) {
       this.lastTouch = now;
       if (text.equals(this.textToSave())) return false;
+      this.remember(this.now());
       this.typedText = text;
       this.typedDump = document.dump();
       this.document = document;
@@ -299,6 +320,89 @@ public final class DraftSession {
       this.revision++;
       this.cancelToken = UUID.randomUUID();
       return true;
+   }
+
+   // ---- M44b: undo ------------------------------------------------------------------------------------
+
+   private Past now() {
+      return new Past(this.document.dump(), this.typedText, this.typedDump);
+   }
+
+   private void remember(Past past) {
+      this.after.clear();
+      push(this.before, past);
+   }
+
+   private static void push(Deque<Past> pasts, Past past) {
+      pasts.addLast(past);
+      long size = 0;
+      for (Past one : pasts) {
+         size += one.size();
+      }
+      while (pasts.size() > 1 && (pasts.size() > MOST_STEPS || size > MOST_REMEMBERED)) {
+         size -= pasts.removeFirst().size();
+      }
+   }
+
+   public synchronized boolean canUndo() {
+      return !this.before.isEmpty();
+   }
+
+   public synchronized boolean canRedo() {
+      return !this.after.isEmpty();
+   }
+
+   /** So many changes can be taken back one by one. */
+   public synchronized int steps() {
+      return this.before.size();
+   }
+
+   /** Takes the last change back; false when there is none left to take back. It is a new revision: what was validated or confirmed before counts no more. */
+   public synchronized boolean undo(long now) throws Exception {
+      return this.step(this.before, this.after, now);
+   }
+
+   /** Puts back what {@link #undo} took. */
+   public synchronized boolean redo(long now) throws Exception {
+      return this.step(this.after, this.before, now);
+   }
+
+   private boolean step(Deque<Past> from, Deque<Past> to, long now) throws Exception {
+      this.lastTouch = now;
+      Past here = this.now();
+      while (!from.isEmpty()) {
+         Past past = from.peekLast();
+         if (past.equals(here)) {
+            from.removeLast(); // a change that changed nothing
+            continue;
+         }
+
+         YamlDocument read = DraftDocuments.load(past.text());
+         from.removeLast();
+         push(to, here);
+         this.document = read;
+         this.typedText = past.typedText();
+         this.typedDump = past.typedDump();
+         this.state = State.EDITING;
+         this.revision++;
+         this.cancelToken = UUID.randomUUID();
+         return true;
+      }
+
+      return false;
+   }
+
+   /** The file as it was when the draft was opened, to compare with; null when it cannot be read. Not to be changed. */
+   synchronized YamlDocument base() {
+      if (this.base == null) {
+         try {
+            this.base = DraftDocuments.load(this.baseText);
+         } catch (Exception unreadable) {
+            return null;
+         }
+      }
+
+      return this.base;
    }
 
    /** Convenience for {@link EditOp#set(String, Object)}. */

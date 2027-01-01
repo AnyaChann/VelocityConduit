@@ -1037,7 +1037,7 @@ public final class EditorBrowser {
       DefinitionEntry entry = this.requireWritable(kind, from);
       this.requireNameFree(kind, to, from);
 
-      DraftSession session = this.openIn(actor, kind, from, Path.of(entry.file()));
+      DraftSession session = this.writableDraft(actor, kind, from); // M44b: with what was changed in it before
       session.edit(EditOp.move(definitionRoute(session, kind, from), definitionRoute(session, kind, to)), this.service.sessions().now());
       // M34d: a command's text starts with the name players type ("/old [x:word]"); it follows the key, or the file
       // would say one thing and register another (the loader warns about exactly that)
@@ -1079,7 +1079,7 @@ public final class EditorBrowser {
    public Operation setEnabled(EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled) {
       this.requireEdit(actor);
       DefinitionEntry entry = this.requireWritable(kind, name);
-      DraftSession session = this.openIn(actor, kind, name, Path.of(entry.file()));
+      DraftSession session = this.writableDraft(actor, kind, name);
       session.edit(EditOp.set(definitionRoute(session, kind, name) + ".enabled", enabled), this.service.sessions().now());
       return this.validated(actor, session, entry);
    }
@@ -1088,7 +1088,7 @@ public final class EditorBrowser {
    public Operation delete(EditorActor actor, DraftTarget.Kind kind, String name) {
       this.requireEdit(actor);
       DefinitionEntry entry = this.requireWritable(kind, name);
-      DraftSession session = this.openIn(actor, kind, name, Path.of(entry.file()));
+      DraftSession session = this.writableDraft(actor, kind, name);
       session.edit(EditOp.remove(definitionRoute(session, kind, name)), this.service.sessions().now());
       return this.validated(actor, session, entry);
    }
@@ -1322,7 +1322,12 @@ public final class EditorBrowser {
 
    /** M43d: the list a place names, also one inside an action, as a list of its own. The page takes the whole list instead. */
    public View actionListAt(EditorActor actor, DraftTarget.Kind kind, String name, String place) {
-      View whole = this.actionList(actor, kind, name, place);
+      return this.actionListAt(actor, kind, name, "", place);
+   }
+
+   /** M44b: the same in one part of a command. */
+   public View actionListAt(EditorActor actor, DraftTarget.Kind kind, String name, String part, String place) {
+      View whole = this.actionList(actor, kind, name, part, place);
       try {
          return whole instanceof ActionList list ? inside(list, ActionPlace.of(place)) : whole;
       } catch (EditorOperationException e) {
@@ -1996,9 +2001,9 @@ public final class EditorBrowser {
 
    /** A command must be one that has a list of actions; a trigger always has one. */
    private void requireList(DraftTarget.Kind kind, String name, String type) {
-      if (kind == DraftTarget.Kind.COMMAND && !this.registries.commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST)) {
+      if (kind == DraftTarget.Kind.COMMAND && !type.isBlank() && !this.registries.commands().has(type, CommandTypeRegistry.Capability.ACTION_LIST)) {
          throw new EditorOperationException(
-            com.bachcter.velocityconduit.i18n.Text.of(type.isBlank() ? "diag.editorBrowser.commandSetTypeUntyped" : "diag.editorBrowser.commandSetTypeBeforeEditing", "name", name, "type", type, "listType", this.registries.commands().withCapability(CommandTypeRegistry.Capability.ACTION_LIST).stream().findFirst().orElse("sequence")));
+            com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.commandSetTypeBeforeEditing", "name", name, "type", type, "listType", this.registries.commands().withCapability(CommandTypeRegistry.Capability.ACTION_LIST).stream().findFirst().orElse("sequence")));
       }
    }
 
@@ -2080,6 +2085,85 @@ public final class EditorBrowser {
       }
 
       return DefinitionCatalog.isEnabled(section) ? Optional.empty() : Optional.of(com.bachcter.velocityconduit.i18n.Text.of("chat.editor.review.off"));
+   }
+
+   // ---- M44b: what a page of the chat editor needs -----------------------------------------------------
+
+   /** The open draft of a definition and what it changes there; null when there is none that changes anything. */
+   public record Pending(DraftSession session, List<DraftChanges.Change> changes) {
+      /** So many changes; typed text that differs in its comments only is one as well. */
+      public int count() {
+         return Math.max(1, this.changes.size());
+      }
+   }
+
+   public Pending pending(EditorActor actor, DraftTarget.Kind kind, String name) {
+      DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
+      if (session == null || !session.target().name().equalsIgnoreCase(name) || !session.changed()) {
+         return null;
+      }
+
+      YamlDocument base = session.base();
+      return new Pending(session, DraftChanges.between(base == null ? null : DraftRoutes.section(base, kind, session.target().name()),
+         DraftRoutes.section(session.document(), kind, session.target().name())));
+   }
+
+   /** The definition as it is known, also one that only stands in the person's draft. */
+   public Optional<DefinitionEntry> entry(EditorActor actor, DraftTarget.Kind kind, String name) {
+      this.requireBrowse(actor);
+      return this.resolveEntry(actor, kind, name);
+   }
+
+   /** Whether the definition stands in a file, not only in somebody's draft. */
+   public boolean saved(DraftTarget.Kind kind, String name) {
+      return this.catalog.get().find(kind, name).isPresent();
+   }
+
+   /** Switches a definition on or off in its draft, with the other changes: a new one, or one that is being changed. */
+   public Operation draftEnabled(EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled) {
+      this.requireEdit(actor);
+      DraftSession session = this.writableDraft(actor, kind, name);
+      session.edit(EditOp.set(definitionRoute(session, kind, name) + ".enabled", enabled), this.service.sessions().now());
+      return this.validated(actor, session, this.entryOf(kind, name));
+   }
+
+   /** What is written for a definition, or for one part of it, as plain maps and lists; the open draft counts. Empty when it is not there. */
+   public Map<String, Object> written(EditorActor actor, DraftTarget.Kind kind, String name, String part) {
+      this.requireBrowse(actor);
+      Section section = this.draftSection(actor, kind, name).orElseGet(() -> this.resolveEntry(actor, kind, name).flatMap(this::section).orElse(null));
+      section = section == null || part == null || part.isEmpty() ? section : CommandParts.section(section, part);
+      Map<String, Object> out = new LinkedHashMap<>();
+      if (section != null && EditOp.deepCopy(section) instanceof Map<?, ?> map) {
+         map.forEach((key, value) -> out.put(String.valueOf(key), value));
+      }
+      return out;
+   }
+
+   /**
+    * Takes the last change of a draft back, or puts back what was taken. A draft that has nothing left to save is closed.
+    *
+    * @return the draft as it is then, or null when it is closed
+    */
+   public Operation step(EditorActor actor, DraftTarget.Kind kind, boolean back) {
+      this.requireEdit(actor);
+      DraftSession session = this.service.sessions().find(actor.id(), kind).orElse(null);
+      boolean done;
+      try {
+         done = session != null && (back ? session.undo(this.service.sessions().now()) : session.redo(this.service.sessions().now()));
+      } catch (Exception e) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of("diag.editorBrowser.couldOpenDraft", "error", message(e)));
+      }
+      if (!done) {
+         throw new EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of(back ? "diag.editorBrowser.nothingToUndo" : "diag.editorBrowser.nothingToRedo"));
+      }
+
+      if (!session.changed() && !session.canRedo()) {
+         this.service.sessions().focus(actor.id(), kind);
+         this.service.sessions().releaseIfUnchanged(actor.id());
+         return null;
+      }
+
+      return this.validated(actor, session, this.entryOf(kind, session.target().name()));
    }
 
    /** Re-validates the session and returns it; the writer validates the exact bytes again before touching the disk. */

@@ -52,7 +52,10 @@ final class PresetRoutes {
       }
       return LiteralArgumentBuilder.<CommandSource>literal("presets")
          .requires(source -> source.hasPermission(EditorPermission.EDIT))
-         .executes(context -> this.run(context.getSource(), () -> this.list(context.getSource())))
+         .executes(context -> EditorCommand.pages(context.getSource()) ? this.owner.screens.open(context.getSource(), ChatScreens.Screen.of("presets", null))
+            : this.run(context.getSource(), () -> this.list(context.getSource())))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("group").requires(EditorCommand::pages).then(RequiredArgumentBuilder.<CommandSource, String>argument("group", StringArgumentType.word())
+            .executes(context -> this.owner.screens.open(context.getSource(), ChatScreens.Screen.of("presets", null).with(StringArgumentType.getString(context, "group"))))))
          .then(LiteralArgumentBuilder.<CommandSource>literal("use")
             .then(RequiredArgumentBuilder.<CommandSource, String>argument("id", StringArgumentType.word()).suggests(ids)
                .executes(context -> this.run(context.getSource(), () -> this.use(context.getSource(), StringArgumentType.getString(context, "id"), "")))

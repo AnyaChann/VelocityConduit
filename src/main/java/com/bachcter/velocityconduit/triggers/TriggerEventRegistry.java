@@ -575,6 +575,11 @@ public final class TriggerEventRegistry {
       return new Resolution(proxyWide, conflicts);
    }
 
+   /** Whether one trigger can listen to all of these. */
+   public boolean together(Set<String> ids, String scope) {
+      return this.resolve(ids, scope).conflicts().isEmpty();
+   }
+
    /** Execution-context metadata for the browser, keyed by event id in display order. */
    public Map<String, String> contexts() {
       Map<String, String> contexts = new LinkedHashMap<>();

@@ -33,6 +33,10 @@ final class TriggerRoutes {
    }
 
    int triggerForm(CommandSource source, String name) {
+      if (EditorCommand.pages(source)) {
+         return this.owner.screens.open(source, ChatScreens.Screen.of("def", DraftTarget.Kind.TRIGGER, name, ""));
+      }
+
       EditorActor actor = this.owner.actor(source);
       TriggerEditor editor;
       try {
@@ -42,10 +46,6 @@ final class TriggerRoutes {
       }
 
       TriggerEditor.Form form = editor.form();
-      if (!(source instanceof ConsoleCommandSource)) {
-         return this.triggerScreen(source, name, form);
-      }
-
       source.sendMessage(
          Usefuls.PREFIX
             .append(Component.text(EditorCommand.tr(source, "chat.trigger.heading", "name", name), NamedTextColor.GOLD))
@@ -82,115 +82,6 @@ final class TriggerRoutes {
       return 1;
    }
 
-   /**
-    * M14: a player's trigger editor. Every setting is one {@code key: value} line (help in the hover, click to type a
-    * new value), conditions are a numbered list with Remove buttons, and the action lists are buttons, so no syntax has
-    * to be remembered. The console keeps the typed form above.
-    */
-   private int triggerScreen(CommandSource source, String name, TriggerEditor.Form form) {
-      String base = EditorCommand.ROOT + " trigger " + name;
-      source.sendMessage(
-         Usefuls.PREFIX
-            .append(Component.text(EditorCommand.tr(source, "chat.trigger.heading", "name", name), NamedTextColor.GOLD))
-            .append(Component.text("  " + EditorCommand.tr(source, "chat.trigger.scope", "scope", form.proxyWide() ? "proxy" : "player"), NamedTextColor.GRAY))
-      );
-
-      for (TriggerSchema.Field field : form.shownFields()) {
-         if (field == TriggerSchema.Field.CONDITIONS || field == TriggerSchema.Field.PROXY_CONDITIONS) {
-            continue;
-         }
-
-         String key = field.key;
-         String stored = field == TriggerSchema.Field.ON ? String.join(", ", form.events())
-            : field == TriggerSchema.Field.SCOPE ? form.scope() == null ? "" : form.scope()
-            : form.values().getOrDefault(key, "");
-         boolean unset = stored.isBlank();
-         String hover = TriggerSchema.help(field) + "\n" + ChatBox.hint(source, base + " set " + key + " ", stored, unset);
-         Component line = Component.text("  " + key + ": ", NamedTextColor.AQUA)
-            .append(Component.text(unset ? "(" + EditorCommand.tr(source, "chat.editor.unset") + ")" : stored, unset ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE))
-            .hoverEvent(HoverEvent.showText(Component.text(hover, NamedTextColor.GRAY)))
-            .clickEvent(ClickEvent.suggestCommand(ChatBox.with(base + " set " + key + " ", stored)));
-         if (field == TriggerSchema.Field.ONCE) {
-            boolean on = stored.equalsIgnoreCase("true");
-            line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.toggle") + "]", base + " set once " + !on, EditorCommand.tr(source, "chat.trigger.toggleHover")));
-         } else if (field == TriggerSchema.Field.SCOPE && !form.events().isEmpty()) {
-            String other = form.proxyWide() ? "player" : "proxy";
-            line = line.append(Component.text(" ")).append(EditorCommand.control(source, "[" + other + "]", base + " set scope " + other, EditorCommand.tr(source, "chat.trigger.scopeHover", "scope", other)));
-         }
-
-         source.sendMessage(line);
-      }
-
-      boolean showPlayer = form.shownFields().contains(TriggerSchema.Field.CONDITIONS);
-      boolean showProxy = form.shownFields().contains(TriggerSchema.Field.PROXY_CONDITIONS);
-      if (showPlayer) {
-         this.conditionBlock(source, base, "condition", false, form.conditions());
-      }
-
-      if (showProxy) {
-         this.conditionBlock(source, base, "proxy", true, form.proxyConditions());
-      }
-
-      if (!form.hiddenFields().isEmpty()) {
-         List<String> hidden = new ArrayList<>();
-         for (TriggerSchema.Field field : form.hiddenFields()) {
-            hidden.add(field.key);
-         }
-
-         // Which settings do not apply is a detail: a count on the line, the names in the hover.
-         source.sendMessage(
-            Component.text("  " + EditorCommand.tr(source, "chat.trigger.notApplicableCount", "count", hidden.size()), NamedTextColor.DARK_GRAY)
-               .hoverEvent(HoverEvent.showText(Component.text(EditorCommand.tr(source, "chat.trigger.notApplicable", "fields", String.join(", ", hidden)), NamedTextColor.GRAY)))
-         );
-      }
-
-      source.sendMessage(
-         Component.text("  ")
-            .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.actions") + "]", EditorCommand.ROOT + " actions trigger " + name, EditorCommand.tr(source, "chat.trigger.actionsHover")))
-            .append(Component.text(" "))
-            .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.onFail") + "]", EditorCommand.ROOT + " actions trigger.on_failure " + name, EditorCommand.tr(source, "chat.trigger.onFailHover")))
-            .append(Component.text(" "))
-            .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.onError") + "]", EditorCommand.ROOT + " actions trigger.on_error " + name, EditorCommand.tr(source, "chat.trigger.onErrorHover")))
-      );
-      source.sendMessage(
-         Component.text("  ")
-            .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.flow") + "]", EditorCommand.ROOT + " flow trigger " + name, EditorCommand.tr(source, "chat.editor.flowmap.buttonHover")))
-            .append(Component.text(" "))
-            .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.show") + "]", EditorCommand.ROOT + " show trigger " + name, EditorCommand.tr(source, "chat.editor.form.showHover")))
-            .append(Component.text("   " + EditorCommand.tr(source, "chat.editor.back") + " ", NamedTextColor.DARK_GRAY))
-            .append(EditorCommand.control(source, "[" + EditorCommand.kindTitle(source, DraftTarget.Kind.TRIGGER) + "]", EditorCommand.ROOT + " triggers", EditorCommand.tr(source, "chat.editor.backHover")))
-      );
-      return 1;
-   }
-
-   /** One condition tree: a numbered line per top-level condition with Remove, then Add and Clear. */
-   private void conditionBlock(CommandSource source, String base, String branch, boolean proxy, List<ConditionTree> nodes) {
-      source.sendMessage(Component.text("  " + EditorCommand.tr(source, proxy ? "chat.trigger.proxyConditions" : "chat.trigger.conditions"), NamedTextColor.AQUA));
-      if (nodes == null) {
-         source.sendMessage(Component.text("    (" + EditorCommand.tr(source, "chat.trigger.notSet") + ")", NamedTextColor.DARK_GRAY));
-      } else if (nodes.isEmpty()) {
-         source.sendMessage(Component.text("    " + EditorCommand.tr(source, "chat.editor.flowmap.always"), NamedTextColor.GRAY));
-      } else {
-         for (int i = 0; i < nodes.size(); i++) {
-            source.sendMessage(
-               Component.text("    " + i + "  ", NamedTextColor.DARK_GRAY)
-                  .append(Component.text(EditorCommand.flowCut(ConditionTree.describe(List.of(nodes.get(i))), false), NamedTextColor.WHITE))
-                  .append(Component.text(" "))
-                  .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.remove") + "]", base + " " + branch + " remove " + i, EditorCommand.tr(source, "chat.trigger.removeHover")).color(NamedTextColor.RED))
-            );
-         }
-      }
-
-      ConditionRegistry.Scope scope = proxy ? ConditionRegistry.Scope.PROXY : ConditionRegistry.Scope.PLAYER;
-      String types = String.join(", ", this.owner.browser.registries().conditions().leafIds(scope));
-      Component row = Component.text("    ")
-         .append(EditorCommand.promptControl(source, "[" + EditorCommand.tr(source, "chat.button.add") + "]", base + " " + branch + " add root", EditorCommand.tr(source, "chat.trigger.addHover", "types", types)));
-      if (nodes != null && !nodes.isEmpty()) {
-         row = row.append(Component.text(" ")).append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.clear") + "]", base + " " + branch + " clear", EditorCommand.tr(source, "chat.trigger.clearHover")).color(NamedTextColor.RED));
-      }
-
-      source.sendMessage(row);
-   }
 
    int triggerSet(CommandSource source, String name, String field, String value) {
       return this.owner.operate(source, this.owner.actor(source), () -> this.applyField(source, this.owner.browser.trigger(this.owner.actor(source), name), field, value), EditorCommand.tr(source, "chat.editor.op.updateTrigger", "name", name));

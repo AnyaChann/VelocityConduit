@@ -838,9 +838,10 @@ public class M30ParityCheck {
    private static void presetsChat() throws Exception {
       Env env = env();
       FakeSource source = FakeSource.admin();
-      check(env.run(source, "velocityconduit editor presets") == 1 && source.plain().contains("Presets: 47") && source.plain().contains("Every day"), "the list has the groups and the count");
-      check(source.plain().contains("rank-up  Rank-up message (needs luckperms)") && source.plain().contains("uses the console"), "it says what a preset needs and that it uses the console");
-      check(clicks(source, "run_command").contains(ROOT + " presets use announcement"), "each has a Use button");
+      check(env.run(source, "velocityconduit editor presets") == 1 && source.plain().contains("Every day") && source.plain().contains("17 presets"), "the list has the groups, each with its count");
+      source.clear();
+      env.run(source, "velocityconduit editor presets group daily");
+      check(clicks(source, "run_command").contains(ROOT + " presets use announcement"), "an open group has its presets, each a click away");
 
       source.clear();
       env.run(source, "velocityconduit editor presets use announcement message=\"Vote now, please\" every=45m name=vote");

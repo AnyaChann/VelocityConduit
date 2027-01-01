@@ -77,6 +77,13 @@ public final class CommandSchema {
       return new NodeSpec(normalise(type), fields);
    }
 
+   /** A field as the files spell it, however it was typed: {@code to_run} is {@code to-run}. An unknown one stays as it is. */
+   public static String key(CommandTypeRegistry registry, String typed) {
+      String key = normalise(typed);
+      Set<String> known = allKnownKeys(registry);
+      return known.contains(key) ? key : known.stream().filter(one -> normalise(one).equals(key)).findFirst().orElse(key);
+   }
+
    public static Set<String> allKnownKeys(CommandTypeRegistry registry, boolean usage) {
       Set<String> keys = allKnownKeys(registry);
       if (usage) {

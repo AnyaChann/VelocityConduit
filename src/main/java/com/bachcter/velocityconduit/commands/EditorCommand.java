@@ -71,7 +71,7 @@ public final class EditorCommand {
    private final ActionStepRoutes actionStepRoutes = new ActionStepRoutes(this);
 
    /** M8d: the trigger editor; see the nested {@code TriggerRoutes}. */
-   private final TriggerRoutes triggerRoutes = new TriggerRoutes(this);
+   final TriggerRoutes triggerRoutes = new TriggerRoutes(this);
 
    /** M14: the visualised flow; see the nested {@code FlowRoutes}. */
    private final FlowRoutes flowRoutes = new FlowRoutes(this);
@@ -82,6 +82,8 @@ public final class EditorCommand {
    private final FileRoutes fileRoutes = new FileRoutes(this);
    /** M40b: Show me. */
    private final ShowChatRoutes showRoutes = new ShowChatRoutes(this);
+   /** M44b: the chat editor as a player sees it. */
+   final ChatScreens screens = new ChatScreens(this);
    static final String EXPORT_FOLDER = "plugins/velocityconduit/";
 
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
@@ -89,15 +91,30 @@ public final class EditorCommand {
       this.proxy = proxy;
       // M13F F2: a newer chat operation may supersede a chat operation whose Confirm/Cancel is still unanswered, but
       // never a Draft that holds other unsaved edits (for example ones made in Weditor).
-      browser.replaceableDrafts(this.operations::isUnconfirmedAtCurrentRevision);
+      // M44b: a player's draft stays until they say what becomes of it, also while its page to save it is open.
+      browser.replaceableDrafts((actor, session) -> !this.screens.holds(actor) && this.operations.isUnconfirmedAtCurrentRevision(actor, session));
    }
 
    public LiteralArgumentBuilder<CommandSource> build() {
       return LiteralArgumentBuilder.<CommandSource>literal("editor")
          .requires(source -> source.hasPermission(EditorPermission.BROWSE))
          .executes(context -> this.menu(context.getSource()))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("help").executes(context -> this.usage(context.getSource())))
-         .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.draftReviewRoutes.reviewDraft(context.getSource())))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("help").executes(context -> this.usage(context.getSource()))
+            .then(word("topic").executes(context -> pages(context.getSource()) ? this.screens.open(context.getSource(), ChatScreens.Screen.of("help", null).with(typed(context, "topic"))) : this.usage(context.getSource()))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("review").executes(context -> this.draftReviewRoutes.reviewDraft(context.getSource()))
+            .then(this.kindArg().executes(context -> this.reviewKind(context.getSource(), this.parseKind(context.getSource(), typed(context, "kind"))))))
+         .then(this.stepped("undo", true))
+         .then(this.stepped("redo", false))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("find").then(RequiredArgumentBuilder.<CommandSource, String>argument("text", StringArgumentType.greedyString())
+            .executes(context -> this.find(context.getSource(), typed(context, "text")))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("page").requires(EditorCommand::pages).then(RequiredArgumentBuilder.<CommandSource, Integer>argument("number", IntegerArgumentType.integer(1))
+            .executes(context -> this.screens.turn(context.getSource(), IntegerArgumentType.getInteger(context, "number")))))
+         .then(this.about("more"))
+         .then(this.about("tools"))
+         .then(this.choose())
+         .then(this.adding())
+         .then(this.conditions())
+         .then(this.usages())
          .then(this.exportRoutes.export())
          .then(this.importRoutes.importCommand())
          .then(this.presetRoutes.presets())
@@ -114,7 +131,7 @@ public final class EditorCommand {
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("commands")
-               .executes(context -> this.list(context.getSource(), DraftTarget.Kind.COMMAND, "", 1))
+               .executes(context -> pages(context.getSource()) ? this.screens.list(context.getSource(), DraftTarget.Kind.COMMAND) : this.list(context.getSource(), DraftTarget.Kind.COMMAND, "", 1))
                .then(
                   RequiredArgumentBuilder.<CommandSource, Integer>argument("page", IntegerArgumentType.integer(1))
                      .executes(context -> this.list(context.getSource(), DraftTarget.Kind.COMMAND, "", IntegerArgumentType.getInteger(context, "page")))
@@ -122,7 +139,7 @@ public final class EditorCommand {
          )
          .then(
             LiteralArgumentBuilder.<CommandSource>literal("triggers")
-               .executes(context -> this.list(context.getSource(), DraftTarget.Kind.TRIGGER, "", 1))
+               .executes(context -> pages(context.getSource()) ? this.screens.list(context.getSource(), DraftTarget.Kind.TRIGGER) : this.list(context.getSource(), DraftTarget.Kind.TRIGGER, "", 1))
                .then(
                   RequiredArgumentBuilder.<CommandSource, Integer>argument("page", IntegerArgumentType.integer(1))
                      .executes(context -> this.list(context.getSource(), DraftTarget.Kind.TRIGGER, "", IntegerArgumentType.getInteger(context, "page")))
@@ -173,11 +190,147 @@ public final class EditorCommand {
             .then(this.backups());
    }
 
+   // ---- M44b: what only the pages of a player need, and what both can type ------------------------------
+
+   private static RequiredArgumentBuilder<CommandSource, String> word(String name) {
+      return RequiredArgumentBuilder.argument(name, StringArgumentType.word());
+   }
+
+   private static String typed(com.mojang.brigadier.context.CommandContext<CommandSource> context, String name) {
+      return StringArgumentType.getString(context, name);
+   }
+
+   /** Whether somebody reads pages with buttons; the console reads and types lines. */
+   static boolean pages(CommandSource source) {
+      return !(source instanceof ConsoleCommandSource);
+   }
+
+   /** A page about a definition or a part of it. */
+   private interface Aim {
+      int run(CommandSource source, ChatScreens.Screen screen);
+   }
+
+   /** Runs with the definition named as {@code kind} and {@code name}; a kind may say which list of it, as in {@code trigger.on_failure}. */
+   private int aimed(com.mojang.brigadier.context.CommandContext<CommandSource> context, String page, Aim aim) {
+      String kindText = typed(context, "kind");
+      int dot = kindText.indexOf('.');
+      DraftTarget.Kind kind = this.parseKind(context.getSource(), dot < 0 ? kindText : kindText.substring(0, dot));
+      String ref = typed(context, "name");
+      return kind == null ? 1 : aim.run(context.getSource(), ChatScreens.Screen.of(page, kind, refName(ref), refPart(ref)).in(dot < 0 ? null : kindText.substring(dot + 1), -1));
+   }
+
+   private LiteralArgumentBuilder<CommandSource> about(String page) {
+      return LiteralArgumentBuilder.<CommandSource>literal(page).requires(EditorCommand::pages)
+         .then(this.kindArg().then(this.nameArg().executes(context -> this.aimed(context, page, this.screens::open))));
+   }
+
+   private LiteralArgumentBuilder<CommandSource> choose() {
+      return LiteralArgumentBuilder.<CommandSource>literal("choose").requires(EditorCommand::pages)
+         .then(this.kindArg().then(this.nameArg().then(word("field").executes(context -> this.aimed(context, "choose", (source, screen) -> this.screens.open(source, screen.with(typed(context, "field"))))))));
+   }
+
+   private LiteralArgumentBuilder<CommandSource> adding() {
+      return LiteralArgumentBuilder.<CommandSource>literal("add").requires(EditorCommand::pages)
+         .then(this.kindArg().then(this.nameArg().executes(context -> this.aimed(context, "add", this.screens::open))
+            .then(word("what").executes(context -> this.aimed(context, "add", (source, screen) -> this.screens.open(source, screen.with(typed(context, "what"))))))));
+   }
+
+   /** {@code if <kind> <name> <field> [change]}: the conditions of a definition, and one change of them. */
+   private LiteralArgumentBuilder<CommandSource> conditions() {
+      return LiteralArgumentBuilder.<CommandSource>literal("if").requires(EditorCommand::pages)
+         .then(this.kindArg().then(this.nameArg().then(word("field").executes(context -> this.aimed(context, "if", (source, screen) -> this.screens.open(source, screen.with(typed(context, "field")))))
+            .then(RequiredArgumentBuilder.<CommandSource, String>argument("change", StringArgumentType.greedyString())
+               .executes(context -> this.aimed(context, "if", (source, screen) -> ConditionScreens.change(this, source, screen.with(typed(context, "field")), typed(context, "change"))))))));
+   }
+
+   /** {@code usage add <name> <arguments>}, {@code usage copy|delete <name++2>}, {@code usage move <name++2> up|down}: other ways to type a command. */
+   private LiteralArgumentBuilder<CommandSource> usages() {
+      return LiteralArgumentBuilder.<CommandSource>literal("usage")
+         .then(LiteralArgumentBuilder.<CommandSource>literal("add").then(this.nameArg().then(RequiredArgumentBuilder.<CommandSource, String>argument("arguments", StringArgumentType.greedyString())
+            .executes(context -> this.usage(context, "ways", (actor, name, part) -> this.browser.addUsage(actor, name, part, typed(context, "arguments")))))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("copy").then(this.nameArg().executes(context -> this.usage(context, "ways", this.browser::copyUsage))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("delete").then(this.nameArg().executes(context -> this.usage(context, "ways", this.browser::deleteUsage))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("move").then(this.nameArg()
+            .then(LiteralArgumentBuilder.<CommandSource>literal("up").executes(context -> this.usage(context, "ways", (actor, name, part) -> this.browser.moveUsage(actor, name, part, -1))))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("down").executes(context -> this.usage(context, "ways", (actor, name, part) -> this.browser.moveUsage(actor, name, part, 1))))));
+   }
+
+   private interface UsageChange {
+      EditorBrowser.Operation run(EditorActor actor, String name, String part);
+   }
+
+   private int usage(com.mojang.brigadier.context.CommandContext<CommandSource> context, String page, UsageChange change) {
+      CommandSource source = context.getSource();
+      String ref = typed(context, "name");
+      String part = refPart(ref);
+      EditorActor actor = this.actor(source);
+      if (pages(source)) {
+         this.screens.next(source, ChatScreens.Screen.of(page, DraftTarget.Kind.COMMAND, refName(ref), part.contains("#") ? ChatScreens.above(part) : part));
+      }
+      return this.operate(source, actor, () -> change.run(actor, refName(ref), part), tr(source, "chat.editor.op.changeUsage", "name", refName(ref)));
+   }
+
+   private LiteralArgumentBuilder<CommandSource> stepped(String literal, boolean back) {
+      return LiteralArgumentBuilder.<CommandSource>literal(literal).executes(context -> this.step(context.getSource(), null, back))
+         .then(this.kindArg().executes(context -> {
+            DraftTarget.Kind kind = this.parseKind(context.getSource(), typed(context, "kind"));
+            return kind == null ? 1 : this.step(context.getSource(), kind, back);
+         }));
+   }
+
+   private int step(CommandSource source, DraftTarget.Kind given, boolean back) {
+      if (pages(source)) {
+         return this.screens.step(source, given, back);
+      }
+
+      EditorActor actor = this.actor(source);
+      DraftTarget.Kind kind = given != null ? given : this.browser.service().sessions().find(actor.id()).map(one -> one.target().kind()).orElse(DraftTarget.Kind.COMMAND);
+      try {
+         this.browser.step(actor, kind, back);
+      } catch (EditorService.EditorPermissionException | EditorBrowser.EditorOperationException e) {
+         return this.error(source, Messages.render(source, e));
+      }
+      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, back ? "chat.page.undone" : "chat.page.redone"), NamedTextColor.GREEN)));
+      return 1;
+   }
+
+   private int reviewKind(CommandSource source, DraftTarget.Kind kind) {
+      if (kind == null) {
+         return 1;
+      }
+      if (pages(source)) {
+         return this.screens.review(source, kind);
+      }
+      this.browser.service().sessions().focus(this.actor(source).id(), kind);
+      return this.draftReviewRoutes.reviewDraft(source);
+   }
+
+   private int find(CommandSource source, String text) {
+      if (pages(source)) {
+         return this.screens.open(source, ChatScreens.Screen.of("find", null).with(text));
+      }
+      for (DraftTarget.Kind kind : DraftTarget.Kind.values()) {
+         this.list(source, kind, text, 1);
+      }
+      return 1;
+   }
+
+   /** {@code new <kind>} without a name: what one can begin with. */
+   private int start(CommandSource source, DraftTarget.Kind kind) {
+      return kind == null ? 1 : pages(source) ? this.screens.open(source, ChatScreens.Screen.of("new", kind))
+         : this.error(source, this.commandRoot(source) + " new " + singular(kind) + " <name> [file]");
+   }
+
+   /** A change that is refused: a player reads it on the page they are on. */
+   int refused(CommandSource source, String why) {
+      return pages(source) ? this.screens.refused(source, why) : this.error(source, why);
+   }
+
    /** M30: {@code editor new <kind> <name> <file>}: a new definition inside one YAML file (merged with {@code new}). */
    private LiteralArgumentBuilder<CommandSource> newInFile() {
       return LiteralArgumentBuilder.<CommandSource>literal("new")
          .then(
-            this.kindArg().then(
+            this.kindArg().executes(context -> this.start(context.getSource(), this.parseKind(context.getSource(), typed(context, "kind")))).then(
                RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word()).then(
                   RequiredArgumentBuilder.<CommandSource, String>argument("file", StringArgumentType.word())
                      .suggests(this.fileSuggestions())
@@ -600,20 +753,8 @@ public final class EditorCommand {
          return this.error(source, tr(source, "chat.editor.cancel.needsToken", "command", this.commandRoot(source) + " drafts"));
       }
 
-      List<DraftSession> open = this.drafts(this.actor(source)).stream().filter(DraftSession::changed).toList();
-      if (open.isEmpty()) {
-         source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.draft.none"), NamedTextColor.GRAY)));
-         return 1;
-      }
-
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.cancel.which"), NamedTextColor.GOLD)));
-      for (DraftSession session : open) {
-         DraftTarget target = session.target();
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.drafts.target", "kind", kindWord(source, target.kind()), "name", target.name(), "file", target.sourceName()) + " ", NamedTextColor.WHITE)
-            .append(control(source, "[" + tr(source, "chat.button.discard") + "]", ROOT + " cancel " + session.cancelToken(), tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED))
-            .append(Component.text(" ")).append(this.keepEditingButton(source, session)));
-      }
-      return 1;
+      // one draft: its page says what goes; two: the first page has both, each with its button
+      return this.drafts(this.actor(source)).stream().filter(DraftSession::changed).count() == 2 ? this.screens.open(source, ChatScreens.Screen.of("home", null)) : this.screens.review(source, null);
    }
 
    /** The open drafts of a person: one command and one trigger at most. */
@@ -643,6 +784,10 @@ public final class EditorCommand {
 
 
    private int list(CommandSource source, DraftTarget.Kind kind, String query, int page) {
+      if (pages(source)) {
+         return this.screens.open(source, ChatScreens.Screen.of("list", kind).with(query).turn(page));
+      }
+
       // M36: a person holds a draft of each kind; the chat editor works on the one of the kind last browsed
       this.browser.service().sessions().focus(actor(source).id(), kind);
       EditorBrowser.View view = this.browser.listing(actor(source), kind, query, page, Page.DEFAULT_PAGE_SIZE);
@@ -666,13 +811,9 @@ public final class EditorCommand {
       for (DefinitionEntry entry : window.items()) {
          Component head = this.entryHeading(source, entry);
          Component controls = this.entryActions(source, entry, listing.canEdit(), false);
-         if (source instanceof ConsoleCommandSource) {
-            // The console cannot click, so each control prints its command: keep that on its own line.
-            source.sendMessage(head);
-            source.sendMessage(Component.text("      ").append(controls));
-         } else {
-            source.sendMessage(head.append(Component.text(" ")).append(controls));
-         }
+         // The console cannot click, so each control prints its command: keep that on its own line.
+         source.sendMessage(head);
+         source.sendMessage(Component.text("      ").append(controls));
       }
 
       Component footer = Component.text("");
@@ -690,30 +831,12 @@ public final class EditorCommand {
       return 1;
    }
 
-   /**
-    * One compact row per definition (LuckPerms-style): the name (click to view it), the muted type, and the controls on
-    * the same line. File and origin are in the hover; the state is the ON/OFF switch button.
-    */
+   /** One definition of a list in the console, which has nothing under a mouse: all of it stands there. */
    private Component entryHeading(CommandSource source, DefinitionEntry entry) {
-      NamedTextColor nameColour = TargetPolicy.writable(entry) ? NamedTextColor.GOLD : NamedTextColor.YELLOW;
-      Component name = Component.text(entry.name(), nameColour)
-         .hoverEvent(HoverEvent.showText(Component.text(
-            tr(source, "chat.editor.row.detail", "state", stateWord(source, entry.enabled()), "origin", entry.origin(), "file", entry.file(), "type", entry.type()),
-            NamedTextColor.GRAY
-         )));
-      if (!(source instanceof ConsoleCommandSource)) {
-         name = name.decoration(TextDecoration.UNDERLINED, true).clickEvent(ClickEvent.runCommand(ROOT + " show " + singular(entry.kind()) + " " + entry.name()));
-      }
-
-      Component row = Component.text("  ", NamedTextColor.WHITE)
-         .append(name)
-         .append(Component.text(" " + entry.type(), NamedTextColor.GRAY));
-      if (source instanceof ConsoleCommandSource) {
-         // No hover in the console: print what the hover would say.
-         row = row.append(Component.text("  |  " + stateWord(source, entry.enabled()).toUpperCase(Locale.ROOT) + "  | " + entry.origin(), NamedTextColor.DARK_GRAY));
-      }
-
-      return row;
+      return Component.text("  ", NamedTextColor.WHITE)
+         .append(Component.text(entry.name(), TargetPolicy.writable(entry) ? NamedTextColor.GOLD : NamedTextColor.YELLOW))
+         .append(Component.text(" " + entry.type(), NamedTextColor.GRAY))
+         .append(Component.text("  |  " + stateWord(source, entry.enabled()).toUpperCase(Locale.ROOT) + "  | " + entry.origin(), NamedTextColor.DARK_GRAY));
    }
 
    /**
@@ -729,12 +852,7 @@ public final class EditorCommand {
 
       String edit = entry.kind() == DraftTarget.Kind.COMMAND ? ROOT + " form command " + entry.name() : ROOT + " trigger " + entry.name();
       List<Component> controls = new ArrayList<>();
-      if (!(source instanceof ConsoleCommandSource)) {
-         return this.playerControls(source, entry, edit, full);
-      }
-
-      if (!full && source instanceof ConsoleCommandSource) {
-         // A player clicks the name to view; the console has no click, so it needs the command printed.
+      if (!full) {
          controls.add(control(source, "[" + tr(source, "chat.button.show") + "]", show, entry.file()));
       }
 
@@ -747,10 +865,7 @@ public final class EditorCommand {
       if (TargetPolicy.writable(entry)) {
          // Rename and Copy open a prompt: the click suggests the command with the name still to be typed, so a
          // literal placeholder is never executed.
-         if (full || source instanceof ConsoleCommandSource) {
-            controls.add(promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
-         }
-
+         controls.add(promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
          controls.add(promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, "chat.editor.row.copyHover")));
          controls.add(
             control(source,
@@ -766,75 +881,32 @@ public final class EditorCommand {
       }
 
       Component line = Component.empty();
-      String gap = source instanceof ConsoleCommandSource ? "  " : " ";
       for (int i = 0; i < controls.size(); i++) {
          line = line.append(controls.get(i));
          if (i + 1 < controls.size()) {
-            line = line.append(Component.text(gap));
+            line = line.append(Component.text("  "));
          }
       }
 
       return line;
    }
 
-   /**
-    * A player's controls. The list row stays short: [Edit] and the ON/OFF switch. The detail screen adds Rename, Copy
-    * and Delete, so the destructive buttons are not repeated on every row.
-    */
    /** M40b: shows the definition, or its open draft, to the player who presses it. */
    Component playButton(CommandSource source, DraftTarget.Kind kind, String name) {
       return control(source, "[" + tr(source, "chat.button.play") + "]", ROOT + " play " + singular(kind) + " " + name, tr(source, "chat.show.hover"));
    }
 
-   private Component playerControls(CommandSource source, DefinitionEntry entry, String edit, boolean full) {
-      String kind = singular(entry.kind());
-      List<Component> controls = new ArrayList<>();
-      controls.add(control(source, "[" + tr(source, "chat.button.edit") + "]", edit, tr(source, "chat.editor.row.editHover")));
-      boolean writable = TargetPolicy.writable(entry);
-      if (full) {
-         controls.add(this.playButton(source, entry.kind(), entry.name()));
-         controls.add(this.flowButton(source, entry));
-         if (writable) {
-            controls.add(promptControl(source, "[" + tr(source, "chat.button.rename") + "]", ROOT + " rename " + kind + " " + entry.name(), tr(source, "chat.editor.row.renameHover")));
-         }
-
-         controls.add(promptControl(source, "[" + tr(source, "chat.button.copy") + "]", ROOT + " copy " + kind + " " + entry.name(), tr(source, writable ? "chat.editor.row.copyHover" : "chat.editor.row.copyToEditorHover")));
-      }
-
-      NamedTextColor stateColour = entry.enabled() ? NamedTextColor.GREEN : NamedTextColor.RED;
-      String stateLabel = "[" + tr(source, entry.enabled() ? "chat.button.stateOn" : "chat.button.stateOff") + "]";
-      if (writable) {
-         controls.add(
-            control(source, stateLabel,
-               ROOT + " " + (entry.enabled() ? "disable" : "enable") + " " + kind + " " + entry.name(),
-               tr(source, entry.enabled() ? "chat.editor.row.toggleOnHover" : "chat.editor.row.toggleOffHover")
-            ).color(stateColour)
-         );
-      } else {
-         // Not switchable from here (see TargetPolicy): show the state without offering a click.
-         controls.add(Component.text(stateLabel, stateColour).hoverEvent(HoverEvent.showText(Component.text(tr(source, "chat.editor.row.fixedState"), NamedTextColor.GRAY))));
-      }
-
-      if (full && writable) {
-         controls.add(control(source, "[" + tr(source, "chat.button.delete") + "]", ROOT + " delete " + kind + " " + entry.name(), tr(source, "chat.editor.row.deleteHover")).color(NamedTextColor.RED));
-      }
-
-      Component line = Component.empty();
-      for (int i = 0; i < controls.size(); i++) {
-         line = line.append(controls.get(i));
-         if (i + 1 < controls.size()) {
-            line = line.append(Component.text(" "));
-         }
-      }
-
-      return line;
-   }
 
    private Component flowButton(CommandSource source, DefinitionEntry entry) {
       return control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " flow " + singular(entry.kind()) + " " + entry.name(), tr(source, "chat.editor.flowmap.buttonHover"));
    }
 
-   private int show(CommandSource source, DraftTarget.Kind kind, String name) {
+   private int show(CommandSource source, DraftTarget.Kind kind, String typed) {
+      String name = refName(typed);
+      if (pages(source)) {
+         return this.screens.open(source, ChatScreens.Screen.of("def", kind, name, refPart(typed)));
+      }
+
       // M36: a person holds a draft of each kind; the chat editor works on the one of the kind last browsed
       this.browser.service().sessions().focus(actor(source).id(), kind);
       EditorBrowser.View view = this.browser.detail(actor(source), kind, name);
@@ -874,8 +946,13 @@ public final class EditorCommand {
       return 1;
    }
 
+   /** What a new definition starts with: a command is typed by its name until somebody says otherwise. */
+   static java.util.Map<String, Object> fresh(DraftTarget.Kind kind, String name) {
+      return kind == DraftTarget.Kind.COMMAND ? java.util.Map.of("command", "/" + name) : java.util.Map.of();
+   }
+
    private int create(CommandSource source, EditorActor actor, DraftTarget.Kind kind, String name) {
-      return this.operate(source, actor, () -> this.browser.create(actor, kind, name), tr(source, "chat.editor.op.create", "kind", kindWord(source, kind), "name", name));
+      return this.operate(source, actor, () -> this.browser.create(actor, kind, name, fresh(kind, name)), tr(source, "chat.editor.op.create", "kind", kindWord(source, kind), "name", name));
    }
 
    private int copy(CommandSource source, EditorActor actor, DraftTarget.Kind kind, String from, String to) {
@@ -883,10 +960,18 @@ public final class EditorCommand {
    }
 
    private int rename(CommandSource source, EditorActor actor, DraftTarget.Kind kind, String from, String to) {
+      if (pages(source)) {
+         return this.screens.ask(source, kind, () -> this.browser.rename(actor, kind, from, to), tr(source, "chat.editor.op.rename", "from", from, "to", to), tr(source, "chat.page.rename"), to);
+      }
+
       return this.operate(source, actor, () -> this.browser.rename(actor, kind, from, to), tr(source, "chat.editor.op.rename", "from", from, "to", to), true);
    }
 
    private int setEnabled(CommandSource source, EditorActor actor, DraftTarget.Kind kind, String name, boolean enabled) {
+      if (pages(source)) {
+         return this.screens.switched(source, kind, name, enabled);
+      }
+
       String action = tr(source, enabled ? "chat.editor.op.enable" : "chat.editor.op.disable", "kind", kindWord(source, kind), "name", name);
       EditorService.ImmediateToggleResult result;
       try {
@@ -926,6 +1011,10 @@ public final class EditorCommand {
    }
 
    private int delete(CommandSource source, EditorActor actor, DraftTarget.Kind kind, String name) {
+      if (pages(source)) {
+         return this.screens.ask(source, kind, () -> this.browser.delete(actor, kind, name), tr(source, "chat.editor.op.delete", "kind", kindWord(source, kind), "name", name), tr(source, "chat.page.delete"), "");
+      }
+
       return this.operate(source, actor, () -> this.browser.delete(actor, kind, name), tr(source, "chat.editor.op.delete", "kind", kindWord(source, kind), "name", name), true);
    }
 
@@ -938,6 +1027,10 @@ public final class EditorCommand {
    }
 
    int operate(CommandSource source, EditorActor actor, OperationSupplier supplier, String action, boolean destructive) {
+      if (pages(source)) {
+         return this.screens.edited(source, supplier); // it waits in the draft, and the page shows what it is like then
+      }
+
       EditorBrowser.Operation operation;
       try {
          operation = supplier.get();
@@ -950,17 +1043,6 @@ public final class EditorCommand {
       if (!operation.validation().ok()) {
          source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.op.invalid", "action", action), NamedTextColor.RED)));
          this.sendFeedback(source, operation.validation().feedback());
-         if (!(source instanceof ConsoleCommandSource)) {
-            // Nothing is pending, so there is no token: offer the way back to the open draft instead of a typed hint.
-            source.sendMessage(
-               Component.text("  ")
-                  .append(this.keepEditingButton(source, operation.session()))
-                  .append(Component.text(" "))
-                  .append(control(source, "[" + tr(source, "chat.editor.menu.drafts") + "]", ROOT + " drafts", tr(source, "chat.editor.menu.draftsHover")))
-            );
-            return 1;
-         }
-
          source.sendMessage(
             Component.text(tr(source, "chat.editor.op.invalidHint", "drafts", this.commandRoot(source) + " drafts", "show", this.commandRoot(source) + " show"), NamedTextColor.GRAY)
          );
@@ -973,11 +1055,6 @@ public final class EditorCommand {
       OperationRegistry.Pending waiting = this.operations.begin(actor.id(), session, confirmation, action, needsSecond);
       this.debug("editor operation queued: action=" + action + ", secondConfirmation=" + needsSecond);
       String token = waiting.token().value();
-      if (!(source instanceof ConsoleCommandSource)) {
-         this.reviewScreen(source, session, action, token, needsSecond ? 1 : 0, operation.validation());
-         return 1;
-      }
-
       source.sendMessage(
          Usefuls.PREFIX
             .append(Component.text(tr(source, "chat.editor.op.ready", "action", action), NamedTextColor.GREEN))
@@ -1046,9 +1123,6 @@ public final class EditorCommand {
       return suggestButton(label, command + " ", hover);
    }
 
-   /** How many changed lines the review screen shows before it points at the full diff. */
-   static final int REVIEW_DIFF_LINES = 6;
-
    /** The button that goes back to the open draft's definition, so more changes can be made before one Apply. */
    Component keepEditingButton(CommandSource source, DraftSession session) {
       DraftTarget target = session.target();
@@ -1056,61 +1130,6 @@ public final class EditorCommand {
       return control(source, "[" + tr(source, "chat.button.keepEditing") + "]", edit, tr(source, "chat.editor.review.keepHover"));
    }
 
-   /**
-    * What a player sees after any edit: what changes (a few coloured lines), whether it is valid, and Apply / Discard.
-    * Everything else (the full diff, the flow) is a button. {@code stage}: 0 = one confirmation, 1 = the first of two
-    * (destructive or privileged), 2 = the second of two. The token is the operation token, unchanged.
-    */
-   void reviewScreen(CommandSource source, DraftSession session, String action, String token, int stage, com.bachcter.velocityconduit.editor.DraftValidator.Result validation) {
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(action, NamedTextColor.GOLD)));
-      DraftDiff.Diff diff = this.browser.diffOf(session);
-      source.sendMessage(
-         Component.text("  " + tr(source, "chat.editor.diff.inline", "summary", diff.summary(), "file", session.target().sourceName()), NamedTextColor.AQUA)
-      );
-      List<com.bachcter.velocityconduit.i18n.Text> lines = DraftDiff.texts(diff, REVIEW_DIFF_LINES);
-      if (!diff.empty() && !lines.isEmpty()) {
-         lines = lines.subList(0, lines.size() - 1);
-      }
-
-      for (com.bachcter.velocityconduit.i18n.Text line : lines) {
-         String text = Messages.render(source, line).replaceFirst(java.util.regex.Pattern.quote(session.target().name()) + "(?=[.\\[])\\.?", "").replaceFirst("^([-+~] )(?:commands|triggers)\\.", "$1"); // what it is about stands above
-         NamedTextColor colour = text.startsWith("+") ? NamedTextColor.GREEN : text.startsWith("-") ? NamedTextColor.RED : NamedTextColor.GRAY;
-         source.sendMessage(Component.text("    " + flowCut(text, false), colour));
-      }
-
-      boolean more = diff.changes().size() > REVIEW_DIFF_LINES;
-      if (more) {
-         source.sendMessage(Component.text("    " + tr(source, "chat.editor.review.more", "count", diff.changes().size() - REVIEW_DIFF_LINES), NamedTextColor.DARK_GRAY));
-      }
-
-      if (validation != null && validation.warnings() > 0) {
-         this.sendFeedback(source, validation.feedback());
-      } else if (validation != null) {
-         var unchecked = EditorBrowser.unchecked(session);
-         source.sendMessage(Component.text("  " + unchecked.map(why -> Messages.render(source, why)).orElseGet(() -> tr(source, "chat.editor.review.valid")), unchecked.isPresent() ? NamedTextColor.YELLOW : NamedTextColor.GREEN));
-      }
-
-      if (stage == 1) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.op.secondConfirmation"), NamedTextColor.YELLOW));
-      } else if (stage == 2) {
-         source.sendMessage(Component.text("  " + tr(source, "chat.editor.op.secondRequired", "action", action), NamedTextColor.YELLOW));
-      }
-
-      String confirmLabel = stage == 1 ? tr(source, "chat.button.review") : tr(source, "chat.button.apply");
-      String confirmHover = stage == 1 ? tr(source, "chat.editor.op.reviewHover") : tr(source, "chat.editor.op.confirmHover");
-      source.sendMessage(
-         Component.text("  ")
-            .append(control(source, "[" + confirmLabel + "]", ROOT + " confirm " + token, confirmHover))
-            .append(Component.text(" "))
-            .append(control(source, "[" + tr(source, "chat.button.discard") + "]", ROOT + " cancel " + token, tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED))
-      );
-      Component more2 = Component.text("  ").append(this.keepEditingButton(source, session));
-      if (more) {
-         more2 = more2.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.diff") + "]", ROOT + " diff", tr(source, "chat.editor.review.diffHover")));
-      }
-
-      source.sendMessage(more2.append(Component.text(" ")).append(control(source, "[" + tr(source, "chat.button.flow") + "]", ROOT + " preview", tr(source, "chat.editor.review.flowHover"))));
-   }
 
    void sendDiff(CommandSource source, DraftSession session) {
       DraftDiff.Diff diff = this.browser.diffOf(session);
@@ -1186,9 +1205,13 @@ public final class EditorCommand {
     * The editor's front screen: a row of buttons, not a syntax list. The full syntax is on {@code editor help}.
     */
    private int menu(CommandSource source) {
+      if (pages(source)) {
+         return this.screens.open(source, ChatScreens.Screen.of("home", null));
+      }
+
       source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.editor.menu.title"), NamedTextColor.GOLD)));
       source.sendMessage(Component.text("  " + tr(source, "chat.editor.menu.subtitle"), NamedTextColor.GRAY));
-      String gap = source instanceof ConsoleCommandSource ? "  " : " ";
+      String gap = "  ";
       source.sendMessage(
          Component.text("  ")
             .append(control(source, "[" + tr(source, "chat.editor.menu.commands") + "]", ROOT + " commands", tr(source, "chat.editor.menu.commandsHover")))
@@ -1206,12 +1229,17 @@ public final class EditorCommand {
    }
 
    private int usage(CommandSource source) {
+      if (pages(source)) {
+         return this.screens.open(source, ChatScreens.Screen.of("help", null));
+      }
+
       String root = this.commandRoot(source);
       source.sendMessage(Usefuls.PREFIX.append(Component.text(tr(source, "chat.usage.title"), NamedTextColor.GOLD)));
       for (String line : List.of(
          root + " commands [page]  - " + tr(source, "chat.usage.commands"),
          root + " triggers [page]  - " + tr(source, "chat.usage.triggers"),
          root + " search <command|trigger> <text>  - " + tr(source, "chat.usage.search"),
+         root + " find <text>  - " + tr(source, "chat.usage.find"),
          root + " show <command|trigger> <name>  - " + tr(source, "chat.usage.show"),
          root + " new <command|trigger> <name> [file]  - " + tr(source, "chat.usage.new"),
          root + " files commands|triggers  - " + tr(source, "chat.usage.files"),
@@ -1228,6 +1256,7 @@ public final class EditorCommand {
          root + " form command <name>  - " + tr(source, "chat.usage.form"),
          root + " set <command|trigger> <name> <field> <value>  - " + tr(source, "chat.usage.set"),
          root + " change command <name> [type] key=value ...  - " + tr(source, "chat.usage.change"),
+         root + " usage add|copy|delete|move <name> ...  - " + tr(source, "chat.usage.usage"),
          root + " sub rename <name> <child> <to>  - " + tr(source, "chat.usage.subRename"),
          root + " unset <command|trigger> <name> <field>  - " + tr(source, "chat.usage.unset"),
          root + " actions command <name>  - " + tr(source, "chat.usage.actions"),
@@ -1240,6 +1269,7 @@ public final class EditorCommand {
          root + " presets [use <id> [input=value ...]]  - " + tr(source, "chat.usage.presets"),
          root + " presets save <id> from command|trigger <name>  - " + tr(source, "chat.usage.presetSave"),
          root + " review  - " + tr(source, "chat.usage.review"),
+         root + " undo | redo  - " + tr(source, "chat.usage.undo"),
          root + " diff  - " + tr(source, "chat.usage.diff"),
          root + " preview  - " + tr(source, "chat.usage.preview"),
          root + " play <command|trigger> <name>  - " + tr(source, "chat.usage.play"),
@@ -1384,6 +1414,24 @@ public final class EditorCommand {
       return row.route() == null ? message : row.route() + ": " + message;
    }
 
+   /**
+    * M44b: a definition and a part of it in one word, as the commands of the editor take it: {@code warp+set} is the subcommand
+    * set of /warp, {@code warp++2} the second other way to type it, {@code warp+set++1} one of the subcommand.
+    */
+   static String ref(String name, String part) {
+      return part == null || part.isEmpty() ? name : name + (part.startsWith("#") ? "" : "+") + part.replace("/", "+").replace("#", "++");
+   }
+
+   static String refName(String typed) {
+      int plus = typed.indexOf('+');
+      return plus < 0 ? typed : typed.substring(0, plus);
+   }
+
+   static String refPart(String typed) {
+      int plus = typed.indexOf('+');
+      return plus < 0 ? "" : typed.substring(plus).replace("++", "#").replace('+', '/').replaceFirst("^/", "").replace("/#", "#");
+   }
+
    static String pluralPath(DraftTarget.Kind kind) {
       return kind == DraftTarget.Kind.COMMAND ? "commands" : "triggers";
    }
@@ -1404,6 +1452,7 @@ public final class EditorCommand {
    public void clearOperation(UUID actor) {
       if (actor != null) {
          this.operations.clear(actor);
+         this.screens.forget(actor);
       }
    }
 

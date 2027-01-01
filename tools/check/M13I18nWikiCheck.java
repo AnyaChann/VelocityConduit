@@ -401,6 +401,8 @@ public final class M13I18nWikiCheck {
       en.keySet().stream().filter(key -> key.startsWith("preview.state.")).forEach(used::add);
       // M34a: /vc help names each subcommand by "chat.root.help.desc." + its name; the log names an integration state by "log.integration.state." + it
       en.keySet().stream().filter(key -> key.startsWith("chat.root.help.desc.") || key.startsWith("log.integration.state.")).forEach(used::add);
+      // M44b: the pages in chat name a field by "chat.page.field." + its key where they have a shorter word for it, a day and the answer to a resource pack
+      en.keySet().stream().filter(key -> key.startsWith("chat.page.field.") || key.startsWith("chat.page.day.") || key.startsWith("chat.page.one.") || key.startsWith("chat.page.pack.")).forEach(used::add);
       // M31: the facts a dry run names are "preview.fact." + the fact's name: one for every fact a condition reads
       List<String> factsWithoutText = new java.util.ArrayList<>();
       for (com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact fact : com.bachcter.velocityconduit.triggers.ConditionRegistry.Fact.values()) {

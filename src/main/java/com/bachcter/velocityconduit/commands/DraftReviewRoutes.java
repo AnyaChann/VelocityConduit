@@ -26,44 +26,7 @@ final class DraftReviewRoutes {
       this.owner = owner;
    }
 
-   /** The open draft's state word with its colour: a validated draft is green, anything else yellow. */
-   private static NamedTextColor draftColour(String state) {
-      return "VALIDATED".equalsIgnoreCase(state) ? NamedTextColor.GREEN : NamedTextColor.YELLOW;
-   }
 
-   /** The editor command that opens a definition: the command form or the trigger editor. */
-   private static String editCommand(DraftTarget.Kind kind, String name) {
-      return kind == DraftTarget.Kind.COMMAND ? EditorCommand.ROOT + " form command " + name : EditorCommand.ROOT + " trigger " + name;
-   }
-
-   /**
-    * A player's draft screen: what is open and the next steps as buttons. Review checks the draft and offers Apply;
-    * nothing is written by this screen.
-    */
-   private int draftScreen(CommandSource source, EditorActor actor, EditorBrowser.DraftView draft) {
-      source.sendMessage(Usefuls.PREFIX.append(Component.text(EditorCommand.tr(source, "chat.editor.drafts.heading"), NamedTextColor.GOLD)));
-      source.sendMessage(
-         Component.text("  " + EditorCommand.tr(source, "chat.editor.drafts.target", "kind", EditorCommand.kindWord(source, draft.kind()), "name", draft.name(), "file", draft.file()), NamedTextColor.WHITE)
-      );
-      source.sendMessage(
-         Component.text("  " + EditorCommand.tr(source, "chat.editor.drafts.state", "revision", draft.revision(), "state", draft.state()), draftColour(draft.state()))
-      );
-      DraftSession session = this.owner.browser.service().sessions().find(actor.id()).orElse(null);
-      String cancelToken = session == null ? "" : session.cancelToken().toString();
-      String cancelCommand = cancelToken.isEmpty() ? EditorCommand.ROOT + " cancel" : EditorCommand.ROOT + " cancel " + cancelToken;
-      Component first = Component.text("  ")
-         .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.review") + "]", EditorCommand.ROOT + " review", EditorCommand.tr(source, "chat.editor.drafts.reviewHover")))
-         .append(Component.text(" "))
-         .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.keepEditing") + "]", editCommand(draft.kind(), draft.name()), EditorCommand.tr(source, "chat.editor.review.keepHover")))
-         .append(Component.text(" "))
-         .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.discard") + "]", cancelCommand, EditorCommand.tr(source, "chat.editor.op.cancelHover")).color(NamedTextColor.RED));
-      source.sendMessage(first);
-      source.sendMessage(
-         Component.text("  ").append(this.draftViewButtons(source, draft.kind(), "drafts"))
-            .append(EditorCommand.control(source, "[" + EditorCommand.tr(source, "chat.button.menu") + "]", EditorCommand.ROOT, EditorCommand.tr(source, "chat.editor.menu.backHover")))
-      );
-      return 1;
-   }
 
    /** Review, Keep editing and the other read-only views of the open draft, for the screens that show one of them. */
    private Component draftNav(CommandSource source, DraftTarget.Kind kind, String current) {
@@ -104,6 +67,10 @@ final class DraftReviewRoutes {
 
    /** {@code editor review}: re-validate the open draft and offer Apply / Discard, as after an edit. */
    int reviewDraft(CommandSource source) {
+      if (EditorCommand.pages(source)) {
+         return this.owner.screens.review(source, null);
+      }
+
       EditorActor actor = this.owner.actor(source);
       var current = this.owner.browser.currentDraft(actor);
       if (current.isEmpty()) {
@@ -116,6 +83,10 @@ final class DraftReviewRoutes {
    }
 
    int drafts(CommandSource source) {
+      if (EditorCommand.pages(source)) {
+         return this.owner.screens.open(source, ChatScreens.Screen.of("home", null));
+      }
+
       var actor = this.owner.actor(source);
       var current = this.owner.browser.currentDraft(actor);
       if (current.isEmpty()) {
@@ -124,10 +95,6 @@ final class DraftReviewRoutes {
       }
 
       var draft = current.get();
-      if (!(source instanceof ConsoleCommandSource)) {
-         return this.draftScreen(source, actor, draft);
-      }
-
       source.sendMessage(
          Usefuls.PREFIX
             .append(Component.text(EditorCommand.tr(source, "chat.editor.draft.open") + " ", NamedTextColor.GOLD))

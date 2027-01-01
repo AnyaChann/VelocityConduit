@@ -249,7 +249,7 @@ public class M8gCheck {
 
       env.chat().run("velocityconduit editor set command greet enabled false");
       String rendered = env.chat().source.text();
-      check(rendered.contains("[Apply]") && rendered.contains("[Discard]"), "the operation is validated and offered for confirmation");
+      check(rendered.contains("[Save]") && rendered.contains("[Drop]") && rendered.contains("1 change"), "the change waits on the page, to be saved or dropped");
       check(env.reloader().calls.get() == 0, "nothing is written before a confirm");
 
       // The rendered [Confirm] button carries the token.
@@ -276,10 +276,10 @@ public class M8gCheck {
       check(cancelA != null && cancelA.startsWith("/velocityconduit editor cancel "), "the [Cancel] button runs the cancel route with a token");
       String tokenA = confirmA.substring(confirmA.lastIndexOf(' ') + 1);
       check(tokenA.matches("[A-Za-z0-9_-]{22}"), "the token is 22 URL-safe Base64 characters (128 random bits), short enough for console");
-      check(cancelA.endsWith(tokenA), "confirm and cancel share the same operation token");
+      check(cancelA.substring(cancelA.lastIndexOf(' ') + 1).matches("[a-f0-9-]{36}"), "cancel carries a token of its draft as well");
 
       // A second operation gets a different token, so the first is superseded.
-      env.chat().run("velocityconduit editor set command greet enabled false");
+      env.chat().run("velocityconduit editor set command greet message bye");
       String confirmB = firstClick(env.chat(), "confirm");
       String tokenB = confirmB.substring(confirmB.lastIndexOf(' ') + 1);
       check(!tokenA.equals(tokenB), "each operation renders a fresh token");
@@ -295,18 +295,22 @@ public class M8gCheck {
       env.chat().run("velocityconduit editor set command greet enabled false");
       String staleConfirm = firstClick(env.chat(), "confirm");
 
-      // A newer operation replaces the pending one; the old button is now stale.
-      env.chat().run("velocityconduit editor set command welcome enabled false");
+      // Another change of the same draft makes the button that was shown before it stale.
+      env.chat().run("velocityconduit editor set command greet message hello");
       String freshConfirm = firstClick(env.chat(), "confirm");
       check(!staleConfirm.equals(freshConfirm), "the newer operation has a different token");
 
       env.chat().run(staleConfirm);
       check(env.chat().source.text().toLowerCase().contains("stale"), "a stale confirm is refused");
-      check(Files.readString(managed).contains("greet:\n  type: broadcast\n  command: greet\n  message: hi\n  enabled: true"), "the stale confirm did not save the first (superseded) operation");
+      check(Files.readString(managed).contains("greet:\n  type: broadcast\n  command: greet\n  message: hi\n  enabled: true"), "the stale confirm saved nothing");
 
-      env.chat().run(freshConfirm);
+      // A change of another definition does not replace what is not saved yet: it is refused, and says what is waiting.
+      env.chat().run("velocityconduit editor set command welcome enabled false");
+      check(env.chat().source.text().contains("The changes of greet are not saved yet"), "a draft is not lost to another definition: " + env.chat().source.text());
+
+      env.chat().run(firstClick(env.chat(), "confirm"));
       String saved = Files.readString(managed);
-      check(saved.contains("welcome:") && saved.contains("enabled: false"), "the current operation's confirm saves");
+      check(saved.contains("message: hello") && saved.contains("enabled: false"), "the current operation's confirm saves");
    }
 
    // ---- 4. replay -------------------------------------------------------------------------------------
@@ -335,24 +339,37 @@ public class M8gCheck {
       Path managed = env.dir().resolve("commands/_editor.yml");
       write(managed, "greet:\n  type: broadcast\n  command: greet\n  message: hi\n  enabled: true\n");
 
-      env.chat().run("velocityconduit editor delete command greet");
+      env.chat().source.permissions.add(EditorPermission.PRIVILEGED);
+      write(managed, "greet:\n  type: console_command\n  command: /greet\n  enabled: false\n  to-run:\n    1:\n      executes-on: console\n      runs-on: velocity\n      command: say hi\n");
+      env.chat().run("velocityconduit editor set command greet enabled true");
       String stepOne = firstClick(env.chat(), "confirm");
       String stepOneToken = stepOne.substring(stepOne.lastIndexOf(' ') + 1);
 
       env.chat().run(stepOne);
-      check(env.chat().source.text().toLowerCase().contains("second confirmation"), "the destructive operation asks for a second confirmation");
+      check(env.chat().source.text().contains("runs commands as the console"), "what runs as the console asks a second time");
       String stepTwo = firstClick(env.chat(), "confirm");
       String stepTwoToken = stepTwo.substring(stepTwo.lastIndexOf(' ') + 1);
       check(!stepOneToken.equals(stepTwoToken), "advancing to step two rotates the token");
-      check(Files.readString(managed).contains("greet:"), "nothing is saved at step one");
+      check(Files.readString(managed).contains("enabled: false"), "nothing is saved at step one");
 
       // Replaying the step-one token must not act as the second confirmation.
       env.chat().run(stepOne);
       check(env.chat().source.text().toLowerCase().contains("stale"), "the step-one token is refused as the step-two confirm");
-      check(Files.readString(managed).contains("greet:"), "the replayed step-one token did not save");
+      check(Files.readString(managed).contains("enabled: false"), "the replayed step-one token did not save");
 
       env.chat().run(stepTwo);
-      check(!Files.readString(managed).contains("greet:"), "the step-two token saves the destructive change");
+      check(Files.readString(managed).contains("enabled: true"), "the step-two token saves the change");
+
+      // M44b: a page asks once before it deletes; the same button a second time finds nothing to do.
+      write(managed, "greet:\n  type: broadcast\n  command: greet\n  message: hi\n  enabled: true\n");
+      env.chat().run("velocityconduit editor delete command greet");
+      String asked = click(env.chat(), "confirm");
+      check(asked != null && Files.readString(managed).contains("greet:"), "delete asks before it does anything");
+      env.chat().run(asked);
+      long reloads = env.reloader().calls.get();
+      check(!Files.readString(managed).contains("greet:"), "and then deletes");
+      env.chat().run(asked);
+      check(env.reloader().calls.get() == reloads, "once");
    }
 
    // ---- 6. stale cancel -------------------------------------------------------------------------------
@@ -364,19 +381,20 @@ public class M8gCheck {
 
       env.chat().run("velocityconduit editor set command greet enabled false");
       String staleCancel = firstClick(env.chat(), "cancel");
+      env.chat().run(staleCancel);
+      UUID admin = env.chat().source.id;
+      check(env.service().sessions().find(admin, DraftTarget.Kind.COMMAND).isEmpty(), "Drop discards the draft");
 
       env.chat().run("velocityconduit editor set command welcome enabled false");
       String freshCancel = firstClick(env.chat(), "cancel");
       check(!staleCancel.equals(freshCancel), "the newer operation renders a different cancel token");
 
       env.chat().run(staleCancel);
-      check(env.chat().source.text().toLowerCase().contains("stale"), "the stale cancel is refused");
-      env.chat().run("velocityconduit editor drafts");
-      check(env.chat().source.text().contains("Open draft"), "the newer draft was left untouched by the stale cancel");
+      check(env.service().sessions().find(admin, DraftTarget.Kind.COMMAND).isPresent(), "the newer draft was left untouched by the stale cancel");
+      check(env.chat().source.text().contains("no operation waiting to be cancelled"), "the stale cancel is refused: " + env.chat().source.text());
 
       env.chat().run(freshCancel);
-      env.chat().run("velocityconduit editor drafts");
-      check(env.chat().source.text().contains("No open draft"), "the current cancel discards the draft");
+      check(env.service().sessions().find(admin, DraftTarget.Kind.COMMAND).isEmpty(), "the current cancel discards the draft");
    }
 
    // ---- 7. foreign token ------------------------------------------------------------------------------
@@ -743,7 +761,22 @@ public class M8gCheck {
    // ---- helpers ---------------------------------------------------------------------------------------
 
    /** The first captured click command whose command starts with the editor route plus {@code action}. */
+   /** What the first button that does this runs. M44b: a page leads to the confirmation by its Save, which opens the review. */
    private static String firstClick(Chat chat, String action) {
+      String shown = click(chat, action);
+      if (shown == null && action.equals("confirm") && chat.source.clickCommands().stream().anyMatch(command -> command.startsWith("/velocityconduit editor review "))) {
+         try {
+            chat.run("velocityconduit editor review");
+         } catch (Exception e) {
+            throw new IllegalStateException(e);
+         }
+         return click(chat, action);
+      }
+
+      return shown;
+   }
+
+   private static String click(Chat chat, String action) {
       String prefix = "/velocityconduit editor " + action + " ";
       for (String command : chat.source.clickCommands()) {
          if (command.startsWith(prefix)) {

@@ -57,7 +57,7 @@ public final class CommandForms {
       }
       Map<String, Object> provided = fields == null ? Map.of() : fields;
       for (Map.Entry<String, Object> entry : provided.entrySet()) {
-         String key = CommandSchema.normalise(entry.getKey());
+         String key = CommandSchema.key(registry, entry.getKey());
          if (key.equals(CommandSchema.TYPE)) {
             continue;
          }
@@ -78,7 +78,7 @@ public final class CommandForms {
    }
 
    static List<EditOp> set(CommandTypeRegistry registry, YamlDocument document, String route, String field, Object value, boolean usage) {
-      String key = CommandSchema.normalise(field);
+      String key = CommandSchema.key(registry, field);
       if (key.equals(CommandSchema.TYPE)) {
          return apply(registry, document, route, String.valueOf(value), Map.of(), usage);
       }
@@ -100,7 +100,7 @@ public final class CommandForms {
 
    /** Removes a known field; a foreign (unknown) field is refused so it is never dropped by accident. */
    public static List<EditOp> clear(CommandTypeRegistry registry, YamlDocument document, String route, String field) {
-      String key = CommandSchema.normalise(field);
+      String key = CommandSchema.key(registry, field);
       if (!CommandSchema.allKnownKeys(registry).contains(key) && !key.equals(CommandTypeRegistry.ARGUMENTS.key())) {
          throw new EditorBrowser.EditorOperationException(
             com.bachcter.velocityconduit.i18n.Text.of("diag.commandForms.editorFieldExtraFieldsKept", "field", field));
