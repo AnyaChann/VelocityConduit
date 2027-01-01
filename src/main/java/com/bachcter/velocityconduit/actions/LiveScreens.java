@@ -40,6 +40,8 @@ public final class LiveScreens {
    abstract static class Shown {
       final Player player;
       private volatile long due;
+      /** Whether it is written anew: then it is read at the next look, also when its values never are. */
+      private volatile boolean anew;
 
       Shown(Player player) {
          this.player = player;
@@ -157,7 +159,8 @@ public final class LiveScreens {
       private volatile SidebarAction action;
       private final ExecutionContext context;
       private final boolean preview;
-      private final long until;
+      private final long began = LiveScreens.this.clock.getAsLong();
+      private volatile long until;
       private Live live;
 
       Bar(SidebarAction action, ExecutionContext context, boolean preview) {
@@ -165,7 +168,11 @@ public final class LiveScreens {
          this.action = action;
          this.context = context;
          this.preview = preview;
-         this.until = action.shownMillis() > 0L ? LiveScreens.this.clock.getAsLong() + action.shownMillis() : Long.MAX_VALUE;
+         this.until = this.end(action);
+      }
+
+      private long end(SidebarAction action) {
+         return action.shownMillis() > 0L ? this.began + action.shownMillis() : Long.MAX_VALUE;
       }
 
       @Override
@@ -191,7 +198,9 @@ public final class LiveScreens {
       /** The same sidebar as it is written now. */
       synchronized void becomes(SidebarAction now) {
          this.action = now;
+         this.until = this.end(now);
          this.live = null;
+         super.anew = true;
       }
    }
 
@@ -311,7 +320,8 @@ public final class LiveScreens {
             this.menus.remove(shown.player, shown);
          } else if (shown instanceof Bar bar && now >= bar.until) {
             this.takeAway(bar);
-         } else if (shown.every() > 0L && now >= shown.due) {
+         } else if (shown.anew || shown.every() > 0L && now >= shown.due) {
+            shown.anew = false;
             shown.due = now + shown.every();
             shown.refresh();
          }
