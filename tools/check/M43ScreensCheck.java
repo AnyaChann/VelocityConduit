@@ -3,7 +3,11 @@ import com.bachcter.velocityconduit.LoadReport;
 import com.bachcter.velocityconduit.actions.ActionSequence;
 import com.bachcter.velocityconduit.actions.ChainSettings;
 import com.bachcter.velocityconduit.actions.DialogAction;
+import com.bachcter.velocityconduit.actions.ExecutionContext;
+import com.bachcter.velocityconduit.actions.LiveDefinitions;
+import com.bachcter.velocityconduit.actions.LiveScreens;
 import com.bachcter.velocityconduit.actions.MenuAction;
+import com.bachcter.velocityconduit.actions.SidebarAction;
 import com.bachcter.velocityconduit.configs.ConfigManager;
 import com.bachcter.velocityconduit.editor.DefinitionCatalog;
 import com.bachcter.velocityconduit.editor.DraftDocuments;
@@ -138,6 +142,8 @@ public class M43ScreensCheck {
       for (int protocol : new int[] {47, 340, 404, 765, 772}) {
          section("a pretend game, protocol " + protocol, () -> game(protocol));
       }
+      section("a screen that waits for the arrival", M43ScreensCheck::waiting);
+      section("a sidebar whose file was read again", M43ScreensCheck::rewritten);
       section("a thousand sidebars", M43ScreensCheck::many);
       System.out.println("\nM43 screens check: " + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
@@ -717,6 +723,105 @@ public class M43ScreensCheck {
       List<String> after = game.told();
       check(!after.isEmpty() && after.get(after.size() - 1).equals("DISPLAY"), "ours is taken away, and that one is shown", after);
       game.channel.finishAndReleaseAll();
+   }
+
+   /** Named like Velocity's own packet, with which the game leaves a server for the next one. */
+   public static final class StartUpdatePacket {
+   }
+
+   /** What is opened while the player is between two servers is shown once, or whoever waits for its end hears that it never will be. */
+   private static void waiting() throws Exception {
+      List<String> ends = new ArrayList<>();
+      class Ears implements MenuLook.Ears {
+         private final String name;
+
+         private Ears(String name) {
+            this.name = name;
+         }
+
+         @Override
+         public void clicked(int slot, MenuLook.Click how) {
+         }
+
+         @Override
+         public void closed(boolean byHand) {
+            ends.add(this.name + " " + byHand);
+         }
+      }
+
+      Game game = new Game(772);
+      Ears one = new Ears("one"), two = new Ears("two"), three = new Ears("three"), four = new Ears("four");
+      game.run("menu", look("a", "x"), one);
+      game.run("menu", look("b", "x"), two);
+      check(ends.equals(List.of("one false")), "the second menu takes the place of the first, which is over", ends);
+      game.run("closeMenu", one);
+      check(ends.size() == 1, "closing the first does nothing to the second", ends);
+      game.run("closeMenu", two);
+      check(ends.equals(List.of("one false", "two false")), "a menu that waits can be closed", ends);
+      game.channel.writeOutbound(new JoinGame());
+      Thread.sleep(650L);
+      game.channel.runPendingTasks();
+      check(game.told().equals(List.of("JoinGame")), "and is not shown after the arrival");
+
+      game.channel.writeOutbound(new StartUpdatePacket());
+      game.run("menu", look("c", "x"), three);
+      game.channel.writeOutbound(new JoinGame());
+      game.channel.writeOutbound(new StartUpdatePacket());
+      Thread.sleep(650L);
+      game.channel.runPendingTasks();
+      check(!game.told().contains("OPEN_WINDOW") && ends.size() == 2, "who is sent on at once does not see it on the way", ends);
+      game.channel.writeOutbound(new JoinGame());
+      Thread.sleep(650L);
+      game.channel.runPendingTasks();
+      List<String> arrived = game.told();
+      check(arrived.contains("OPEN_WINDOW") && ends.size() == 2, "but on the server where they arrive", arrived);
+
+      game.channel.writeOutbound(new StartUpdatePacket());
+      game.run("menu", look("d", "x"), four);
+      game.channel.finishAndReleaseAll();
+      check(ends.equals(List.of("one false", "two false", "three false", "four false")), "a menu that waits is over when the player leaves", ends);
+   }
+
+   /** It goes on as it is written now, also when its values are never read again. */
+   private static void rewritten() throws Exception {
+      AtomicLong clock = new AtomicLong(1_000L);
+      List<Throwable> errors = new ArrayList<>();
+      LiveScreens screens = new LiveScreens(clock::get, tick -> () -> { }, errors::add);
+      Player player = player("Reader");
+      LiveDefinitions.are(Map.of("t:panel", "before"));
+      ExecutionContext context = ExecutionContext.of(player).withOrigin(LiveDefinitions.trigger("panel"));
+      Method show = LiveScreens.class.getDeclaredMethod("sidebar", SidebarAction.class, ExecutionContext.class, boolean.class);
+      show.setAccessible(true);
+      show.invoke(screens, new SidebarAction("old", List.of("a"), 0L, 0L, false, "panel", List.of()), context, false);
+      java.lang.reflect.Field all = LiveScreens.class.getDeclaredField("bars");
+      all.setAccessible(true);
+      Map<?, ?> bars = (Map<?, ?>)all.get(screens);
+      java.util.concurrent.Callable<Object> title = () -> {
+         Object bar = bars.get(player);
+         java.lang.reflect.Field live = bar.getClass().getDeclaredField("live");
+         live.setAccessible(true);
+         Object texts = live.get(bar);
+         if (texts == null) {
+            return null;
+         }
+         Method text = texts.getClass().getDeclaredMethod("text", int.class);
+         text.setAccessible(true);
+         return text.invoke(texts, 0);
+      };
+      check(Component.text("old").equals(title.call()), "it is shown", title.call());
+
+      LiveDefinitions.are(Map.of("t:panel", "after"));
+      SidebarAction now = new SidebarAction("new", List.of("b"), 0L, 10_000L, false, "panel", List.of());
+      screens.reloaded(List.of(ActionSequence.create("panel", List.of(ActionSequence.Step.of(now)))));
+      screens.tick();
+      check(Component.text("new").equals(title.call()), "with 'refresh: never' it still becomes what is written now", title.call());
+      clock.addAndGet(9_000L);
+      screens.tick();
+      check(bars.size() == 1, "its new duration is not over yet");
+      clock.addAndGet(1_500L);
+      screens.tick();
+      check(bars.isEmpty() && errors.isEmpty(), "and ends it, counted from when it came", errors);
+      LiveDefinitions.are(Map.of());
    }
 
    /** The values in it change once a second for everybody: that may not cost the proxy anything one feels. */

@@ -84,10 +84,13 @@ async function openPage(browser, how) {
 async function rest(page) { // two frames: what is drawn after a change is there
   await page.evaluate(function () { return new Promise(function (done) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(done, 30); }); }); }); });
 }
+async function opened(page, step) { // the next step is for what this one opens
+  if (/navShowDefinitions\('\w+', /.test(step)) await until(page, "!!state.detail && state.detail.name === state.selected && !document.querySelector('#detail .skeleton')", 5000);
+}
 async function go(page, steps) {
   for (var step of [].concat(steps)) {
     await page.evaluate(step).catch(function (e) { if (!/Cannot read|is not/.test(String(e))) throw e; }); await page.waitForTimeout(120);
-    if (/navShowDefinitions\('\w+', /.test(step)) await until(page, "!!state.detail && state.detail.name === state.selected && !document.querySelector('#detail .skeleton')", 5000); // the next step is for what it opens
+    await opened(page, step);
   }
   await page.waitForLoadState("networkidle").catch(function () {});
   await page.waitForTimeout(150);
@@ -926,7 +929,7 @@ async function pixelsAt(how) {
     }
     var all = states(how);
     for (var name of Object.keys(all)) {
-      for (var step of all[name]) { await page.evaluate(step); await page.waitForTimeout(260); }
+      for (var step of all[name]) { await page.evaluate(step); await opened(page, step); await page.waitForTimeout(260); }
       var one = await look();
       if (one.counts.lit > 1000 || one.declared.scrolled) seen++; else bare.push([name, one.counts.lit]);
       if (Object.keys(one.wrong).length) wrong.push([name, one.wrong]);

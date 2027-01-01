@@ -38,6 +38,10 @@ final class Line extends ChannelDuplexHandler {
    private record Asked(DialogLook look, DialogLook.Ears ears) {
    }
 
+   /** What is shown as soon as the player is on a server. @param ears whose menu it is; null for a dialog or a book */
+   private record Waiting(Runnable work, MenuLook.Ears ears) {
+   }
+
    private final Player player;
    private final GameTable table;
    private ChannelHandlerContext context;
@@ -45,7 +49,8 @@ final class Line extends ChannelDuplexHandler {
    private boolean unsent;
 
    private MenuView menu;
-   private Runnable waiting;
+   private Waiting waiting;
+   private int arrivals;
    /** The window we closed last: the game may still speak of it. */
    private int past = -1;
    private int menus;
@@ -144,7 +149,7 @@ final class Line extends ChannelDuplexHandler {
 
    private void gone() {
       this.playing = false;
-      this.waiting = null;
+      this.dropWaiting();
       this.sidebar = null;
       this.sidebarLines = null;
       this.endMenu(false);
@@ -391,12 +396,13 @@ final class Line extends ChannelDuplexHandler {
       } else if (this.serverSidebar != null) {
          this.send(SidebarView.display(this.table, this.serverSidebar)); // ours went on the way here, when nothing could be shown
       }
+      int arrival = ++this.arrivals;
       if (this.waiting != null) {
          this.context.executor().schedule(() -> {
-            Runnable work = this.waiting;
-            this.waiting = null;
-            if (work != null && this.playing) {
-               this.run(work);
+            Waiting next = this.waiting;
+            if (next != null && this.playing && arrival == this.arrivals) { // else they are on the way again: it waits for that arrival
+               this.waiting = null;
+               this.run(next.work());
             }
          }, SETTLE_MILLIS, TimeUnit.MILLISECONDS);
       }
@@ -439,7 +445,7 @@ final class Line extends ChannelDuplexHandler {
 
    /** Shows it now, or as soon as the player is on a server. */
    void menu(MenuLook look, MenuLook.Ears ears) {
-      this.whenPlaying(() -> {
+      this.whenPlaying(ears, () -> {
          this.makeWay();
          this.menu = new MenuView(this, look, ears, this.menus++);
          this.menu.open();
@@ -453,8 +459,11 @@ final class Line extends ChannelDuplexHandler {
       }
    }
 
-   /** Closes the menu that is open; with {@code ears} only when it is theirs. */
+   /** Closes the menu that is open, and one that still waits for the player's arrival; with {@code ears} only when it is theirs. */
    void closeMenu(MenuLook.Ears ears) {
+      if (this.waiting != null && (ears == null || this.waiting.ears() == ears)) {
+         this.dropWaiting();
+      }
       if (this.menu != null && (ears == null || this.menu.ears() == ears)) {
          this.endMenu(true);
          this.askForItems();
@@ -463,6 +472,7 @@ final class Line extends ChannelDuplexHandler {
 
    /** Closes whatever window is open, the server's own as well. */
    void closeEverything() {
+      this.dropWaiting();
       if (this.menu != null) {
          this.closeMenu(null);
       } else if (this.playing) {
@@ -475,11 +485,22 @@ final class Line extends ChannelDuplexHandler {
       }
    }
 
-   private void whenPlaying(Runnable work) {
+   /** One screen at a time: what waited until now is not shown any more. */
+   private void whenPlaying(MenuLook.Ears ears, Runnable work) {
+      this.dropWaiting();
       if (this.playing) {
          work.run();
       } else {
-         this.waiting = work;
+         this.waiting = new Waiting(work, ears);
+      }
+   }
+
+   /** It will not be shown. Whoever waits for that menu to be closed hears that it is over. */
+   private void dropWaiting() {
+      Waiting dropped = this.waiting;
+      this.waiting = null;
+      if (dropped != null && dropped.ears() != null) {
+         dropped.ears().closed(false);
       }
    }
 
@@ -581,7 +602,7 @@ final class Line extends ChannelDuplexHandler {
    // ---- dialogs and books
 
    void dialog(DialogLook look, DialogLook.Ears ears) {
-      this.whenPlaying(() -> {
+      this.whenPlaying(null, () -> {
          this.makeWay();
          String token = Integer.toString(this.dialogCount++, 36);
          if (this.dialogs.size() >= DIALOGS) {
@@ -593,7 +614,7 @@ final class Line extends ChannelDuplexHandler {
    }
 
    void book(BookLook look) {
-      this.whenPlaying(() -> {
+      this.whenPlaying(null, () -> {
          this.makeWay();
          look.open(this, this.player, this.held);
          this.askForItems();

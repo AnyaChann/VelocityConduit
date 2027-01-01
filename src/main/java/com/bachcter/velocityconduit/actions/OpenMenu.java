@@ -64,8 +64,11 @@ final class OpenMenu extends LiveScreens.Shown implements MenuLook.Ears {
 
    void open() {
       this.place();
-      Screens.all().menu(this.player, this.look(), this);
-      LiveScreens.all().opened(this);
+      if (Screens.all().menu(this.player, this.look(), this)) {
+         LiveScreens.all().opened(this);
+      } else {
+         this.over.complete(null); // nobody will ever close it
+      }
    }
 
    void close() {
