@@ -1,4 +1,4 @@
-<!-- VelocityConduit logo: the V and the C drawn as circuit traces (drawn from docs/images/vc_logo.jpg). The checks compare every embedded copy with this file. -->
+<!-- VelocityConduit logo: the V and the C drawn as circuit traces. The checks compare every embedded copy with this file. -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
 <defs>
 <linearGradient id="vcg" x1="150" y1="260" x2="900" y2="780" gradientUnits="userSpaceOnUse">
