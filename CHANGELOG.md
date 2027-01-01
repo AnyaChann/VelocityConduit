@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.16.3 — On the line (Release, 2027-01-01)
+
+Weditor only. Nothing to change in your files. Still an open beta.
+
+- What opens and closes does so in one short movement: the parts of a definition, actions, branches, console steps, the
+  searches, files in the list and the pages of the Wiki. Menus and pop-ups drop down. It is off with **Sliding** or
+  **Animations** in Configs, and for whoever asks their system for less motion.
+- The conditions of a single action are on the line of the page too: it goes off to them, through each of them and their gate,
+  and comes back below. They have the whole width now.
+- The ring of a condition stands inside its block, as the sign of a NOT does.
+- Repaired: with **Only when** folded away, the lines of its conditions stayed on the page.
+
 ## 1.16.2 — Menus that arrive (Release, 2027-01-01)
 
 Two repairs of what 1.16.0 brought. Nothing to change in your files. Still an open beta.
