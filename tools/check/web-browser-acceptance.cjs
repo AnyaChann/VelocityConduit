@@ -180,6 +180,7 @@ waitForServer(function () { (async () => {
   const onlyAdd = page.locator('#part-adds .way-add', { hasText: 'Only when' });
   check(await onlyWhen.count() === 1 && !await onlyWhen.isVisible() && await onlyAdd.count() === 1, 'Only when is one word to press while the trigger has no condition');
   await onlyAdd.click();
+  await onlyWhen.locator('summary').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {}); // it slides open: no height yet in the first frames
   check(await onlyWhen.evaluate(d => d.open) && await onlyWhen.isVisible() && /^Only when$/.test((await onlyWhen.locator('summary').innerText()).trim()) && await onlyAdd.count() === 0, 'Only when opens on demand, under its own name');
   const beforeCond = requests.length;
   await page.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
@@ -2738,6 +2739,7 @@ waitForServer(function () { (async () => {
     check(await limits.count() === 1 && !await limits.isVisible() && await gp.locator('#part-adds .way-add', { hasText: 'Per-player limits' }).count() === 1,
       'M17g: Per-player limits is optional, and a word to press while the trigger has no limit');
     await gp.locator('#part-adds .way-add', { hasText: 'Per-player limits' }).click();
+    await gp.waitForSelector('#trigger-field-max_times', { state: 'visible', timeout: 5000 }).catch(() => {});
     check(await gp.locator('#trigger-field-max_times').isVisible(), 'M17g: Per-player limits opens on demand');
     // a set limit is listed on the limits' own summary, and only there
     await gp.fill('#trigger-field-cooldown', '10s');
