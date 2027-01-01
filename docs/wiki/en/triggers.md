@@ -203,7 +203,7 @@ Conditions in one list all have to be true. Four words put them together in anot
 |---|---|
 | `all` | every one of them is true |
 | `any` | at least one of them is true |
-| `one` | exactly one of them is true, not more |
+| `xor` | exactly one of them is true, not more |
 | `not` | not all of them are true; with a single condition in it: that one is false |
 
 ```yaml
@@ -211,7 +211,7 @@ triggers:
   one-arena-open:
     on: join
     conditions:
-      - one:
+      - xor:
           - server_up: arena-1
           - server_up: arena-2
       - not:
@@ -221,4 +221,4 @@ triggers:
         message: "<yellow>One arena is open today. Come and play!"
 ```
 
-In Weditor these four are the gates AND, OR, XOR and NOT under [Only when](editor#only-when).
+In Weditor these four are the gates AND, OR, XOR and NOT under [Only when](editor#only-when). `one` means the same as `xor`; version 1.16.0 knew only that word.

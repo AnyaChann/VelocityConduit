@@ -715,7 +715,7 @@
       "groups": [
         "all",
         "any",
-        "one",
+        "xor",
         "not"
       ],
       "groupInfo": {
@@ -727,9 +727,9 @@
           "help": "At least one condition inside must be true.",
           "label": "Any of these"
         },
-        "one": {
+        "xor": {
           "help": "Exactly one condition inside must be true, not more.",
-          "label": "One of these"
+          "label": "Exactly one of these"
         },
         "not": {
           "help": "True unless every condition inside is true. With one condition inside: that condition must be false.",
@@ -904,7 +904,7 @@
       "groups": [
         "all",
         "any",
-        "one",
+        "xor",
         "not"
       ],
       "groupInfo": {
@@ -916,9 +916,9 @@
           "help": "At least one condition inside must be true.",
           "label": "Any of these"
         },
-        "one": {
+        "xor": {
           "help": "Exactly one condition inside must be true, not more.",
-          "label": "One of these"
+          "label": "Exactly one of these"
         },
         "not": {
           "help": "True unless every condition inside is true. With one condition inside: that condition must be false.",

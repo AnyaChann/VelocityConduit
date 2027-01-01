@@ -16,14 +16,14 @@ import java.util.Map;
  *       min: 10
  *       max: 100
  *
- * A scalar number means exact equality. The list is an implicit AND; all/any/not provide grouping.
+ * A scalar number means exact equality. The list is an implicit AND; all/any/xor/not provide grouping.
  */
 public final class ProxyConditionParser {
    public static final List<String> NAMES = List.of("online_players", "time", "chance", "server_online", "server_up",
       // M43e
       "compare", "hostname", "date", "global", "online", "online_with",
       // M33e: Maintenance's
-      "maintenance", "maintenance_server", "all", "any", "one", "not");
+      "maintenance", "maintenance_server", "all", "any", "xor", "not");
    /** The nesting limit for proxy conditions; public so the editor's tree builder uses the same one (M8d). */
    public static final int MAX_DEPTH = 8;
 
@@ -188,8 +188,8 @@ public final class ProxyConditionParser {
          return null;
       }
 
-      if (kind.equals("any") || kind.equals("one")) {
-         boolean alone = kind.equals("one"); // exactly one of them has to hold, not more
+      boolean alone = ConditionRegistry.operatorOf(kind).equals("xor"); // exactly one of them has to hold, not more
+      if (kind.equals("any") || alone) {
          int errorsBefore = problems.errors();
          List<ProxyCondition> parts = new ArrayList<>();
          for (int index = 0; index < entries.size(); index++) {

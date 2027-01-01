@@ -4246,8 +4246,8 @@
         "help": "At least one condition inside must be true."
       },
       {
-        "id": "one",
-        "label": "One of these",
+        "id": "xor",
+        "label": "Exactly one of these",
         "help": "Exactly one condition inside must be true, not more."
       },
       {

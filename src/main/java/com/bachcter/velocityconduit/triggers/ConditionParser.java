@@ -25,7 +25,8 @@ import java.util.regex.PatternSyntaxException;
  *   <li>{@code auth_method: login} or {@code [login, register]}: VeloAuth authenticated the player this way (only
  *       login-event triggers, and chains started by one, ever have a method)
  *   <li>{@code username: "^Admin"}: the whole name matches the regular expression (case-sensitive)
- *   <li>{@code all: [...]}, {@code any: [...]}, {@code not: [...]}: combine other conditions ({@code not} negates their AND)
+ *   <li>{@code all: [...]}, {@code any: [...]}, {@code xor: [...]} (exactly one of them), {@code not: [...]}: combine other
+ *       conditions ({@code not} negates their AND)
  * </ul>
  * A list value of a simple condition always means "any of these"; use {@code all} for "every one of these".
  */
@@ -38,7 +39,7 @@ public final class ConditionParser {
       // M33: the built-in plugin integrations' conditions
       "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server",
       // M38c
-      "ajqueue_queued", "vanished", "all", "any", "one", "not");
+      "ajqueue_queued", "vanished", "all", "any", "xor", "not");
    /** The methods VeloAuth reports today; another value is allowed (a newer VeloAuth may add one) but draws a warning. */
    public static final List<String> AUTH_METHODS = List.of("login", "register", "totp", "premium", "session", "offline", "bedrock", "external");
    /**
@@ -381,8 +382,8 @@ public final class ConditionParser {
          return null;
       }
 
-      if (kind.equals("any") || kind.equals("one")) {
-         boolean alone = kind.equals("one"); // exactly one of them has to hold, not more
+      boolean alone = ConditionRegistry.operatorOf(kind).equals("xor"); // exactly one of them has to hold, not more
+      if (kind.equals("any") || alone) {
          String label = describe(kind, value);
          int errorsBefore = problems.errors();
          List<Condition> parts = new ArrayList<>();

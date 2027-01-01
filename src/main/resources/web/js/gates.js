@@ -15,13 +15,13 @@ function gateShape(kind, wide, high) {
   function at(x, y) { return x + " " + y; }
   if (kind !== "all") {
     return "M" + at(0, 0) + "L" + at(0, high * .3) + "Q" + at(0, high * .78) + " " + at(half, high) + "Q" + at(wide, high * .78) + " " + at(wide, high * .3) + "L" + at(wide, 0) + "Q" + at(half, high * .3) + " " + at(0, 0) + "Z"
-      + (kind === "one" ? "M" + at(0, -high / 7) + "Q" + at(half, high * .3 - high / 7) + " " + at(wide, -high / 7) : ""); // exactly one: a second line before it
+      + (kind === "xor" ? "M" + at(0, -high / 7) + "Q" + at(half, high * .3 - high / 7) + " " + at(wide, -high / 7) : ""); // exactly one: a second line before it
   }
   return "M" + at(0, 0) + "L" + at(0, high - round) + "C" + at(0, high - round * .45) + " " + at(half * .45, high) + " " + at(half, high) + "C" + at(wide - half * .45, high) + " " + at(wide, high - round * .45) + " " + at(wide, high - round) + "L" + at(wide, 0) + "Z";
 }
 function gateDent(kind, wide, high, at) { // how far below its edge the back of a gate lies there
   var part = at / wide;
-  return kind === "all" ? 0 : Math.round(high * .3 * 2 * part * (1 - part) - (kind === "one" ? high / 7 : 0));
+  return kind === "all" ? 0 : Math.round(high * .3 * 2 * part * (1 - part) - (kind === "xor" ? high / 7 : 0));
 }
 
 function gateInputs(level) { return Array.prototype.slice.call(level.querySelectorAll(":scope > .gate-in > .trigger-condition-list > .trigger-condition-node")); }

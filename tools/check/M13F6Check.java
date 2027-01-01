@@ -15,7 +15,7 @@ import java.util.Map;
 /**
  * M13F F6: the {@link ConditionRegistry} is the one source for the PLAYER and PROXY condition vocabularies, value
  * shapes, group operators and depth limits. The two parsers stay separate and ask it which names exist; the editor
- * builds its trees, chat grammar and browser controls from it. This check pins that agreement: nested all/any/not,
+ * builds its trees, chat grammar and browser controls from it. This check pins that agreement: nested all/any/xor/not,
  * leaf value shapes, depth limits, unknown nodes and the player/proxy restriction behave as the parsers do.
  */
 public class M13F6Check {
@@ -87,23 +87,28 @@ public class M13F6Check {
       check(proxy.error() == null && !proxy.pass() && proxy.rows().equals(List.of(false)), "proxy conditions are tested against the live player count");
    }
 
-   /** M43: exactly one, with none, one and two of them true; and a list whose only group is turned round is shown with its rows. */
+   /**
+    * M43: exactly one, with none, one and two of them true, and in both words the file has for it: xor, and one, the word of 1.16.0;
+    * and a list whose only group is turned round is shown with its rows.
+    */
    private static void one(ConditionRegistry registry, com.bachcter.velocityconduit.triggers.ConditionContext steve) {
       Map<String, Object> yes = Map.of("server", "lobby"), too = Map.of("permission", "vip.join"), no = Map.of("server", "hub");
-      for (List<Object> list : List.of(List.<Object>of(no, no), List.<Object>of(no, yes, no), List.<Object>of(yes, too), List.<Object>of(yes, no, too))) {
-         boolean wanted = list.stream().filter(item -> item != no).count() == 1;
-         List<Object> tree = List.of(Map.of("one", list));
-         var found = com.bachcter.velocityconduit.editor.ConditionProbe.player(registry, tree, steve);
-         var turned = com.bachcter.velocityconduit.editor.ConditionProbe.player(registry, List.of(Map.of("not", tree)), steve);
-         check(found.error() == null && found.pass() == wanted && turned.pass() != wanted, "'one' holds when exactly one does, and 'not' turns it round: " + list);
-         check(found.rows().size() == list.size() && turned.rows().equals(found.rows()), "its conditions are the rows of the page, turned round or not: " + list);
-         Problems problems = new Problems();
-         String failure = ConditionParser.parse(tree, "test", problems, registry).failure(steve);
-         check((failure == null) == wanted && (wanted || failure.startsWith("one: [")), "and what failed is named: " + failure);
-      }
-      for (int online : new int[] {3, 5, 9}) {
-         List<Object> tree = List.of(Map.of("one", List.of(Map.of("online_players", Map.of("min", 5)), Map.of("online_players", Map.of("min", 9)))));
-         check(com.bachcter.velocityconduit.editor.ConditionProbe.proxy(registry, tree, online).pass() == (online == 5), "'one' for the proxy with " + online + " online");
+      for (String word : List.of("xor", "one")) {
+         for (List<Object> list : List.of(List.<Object>of(no, no), List.<Object>of(no, yes, no), List.<Object>of(yes, too), List.<Object>of(yes, no, too))) {
+            boolean wanted = list.stream().filter(item -> item != no).count() == 1;
+            List<Object> tree = List.of(Map.of(word, list));
+            var found = com.bachcter.velocityconduit.editor.ConditionProbe.player(registry, tree, steve);
+            var turned = com.bachcter.velocityconduit.editor.ConditionProbe.player(registry, List.of(Map.of("not", tree)), steve);
+            check(found.error() == null && found.pass() == wanted && turned.pass() != wanted, "'" + word + "' holds when exactly one does, and 'not' turns it round: " + list);
+            check(found.rows().size() == list.size() && turned.rows().equals(found.rows()), "its conditions are the rows of the page, turned round or not: " + list);
+            Problems problems = new Problems();
+            String failure = ConditionParser.parse(tree, "test", problems, registry).failure(steve);
+            check((failure == null) == wanted && (wanted || failure.startsWith(word + ": [")), "and what failed is named in the word of the file: " + failure);
+         }
+         for (int online : new int[] {3, 5, 9}) {
+            List<Object> tree = List.of(Map.of(word, List.of(Map.of("online_players", Map.of("min", 5)), Map.of("online_players", Map.of("min", 9)))));
+            check(com.bachcter.velocityconduit.editor.ConditionProbe.proxy(registry, tree, online).pass() == (online == 5), "'" + word + "' for the proxy with " + online + " online");
+         }
       }
       var all = com.bachcter.velocityconduit.editor.ConditionProbe.player(registry, List.of(Map.of("not", List.of(yes, too))), steve);
       check(!all.pass() && all.rows().equals(List.of(true, true)), "the whole list turned round shows its rows as well");
@@ -137,7 +142,9 @@ public class M13F6Check {
    private static void vocabulary() {
       check(REGISTRY.leafIds(Scope.PLAYER).equals(List.of("server", "permission", "first_join", "auth_method", "username", "var", "time", "chance", "client_version", "run_count", "locale", "client_brand", "server_online", "last_seen", "server_up", "compare", "online_for", "playtime", "ping", "hostname", "online_mode", "date", "global", "online", "online_with", "afk", "world", "game_mode", "health", "luckperms_group", "luckperms_permission", "bedrock", "bedrock_linked", "maintenance", "maintenance_server", "ajqueue_queued", "vanished")), "the player leaves, in the parser's order (M17F added var, time, chance, client_version, run_count, locale, client_brand, server_online, last_seen and server_up; M43e compare to online_with; M43f afk to health; M33 the plugin integrations')");
       check(REGISTRY.leafIds(Scope.PROXY).equals(List.of("online_players", "time", "chance", "server_online", "server_up", "compare", "hostname", "date", "global", "online", "online_with", "maintenance", "maintenance_server")), "the proxy leaves (M17F added time, chance, server_online and server_up; M33e Maintenance's)");
-      check(REGISTRY.groups().equals(List.of("all", "any", "one", "not")), "the shared group operators");
+      check(REGISTRY.groups().equals(List.of("all", "any", "xor", "not")), "the shared group operators");
+      check(REGISTRY.isGroup("one") && REGISTRY.isKnown(Scope.PROXY, "One") && REGISTRY.groupLabel("one").equals(REGISTRY.groupLabel("xor")) && !REGISTRY.names(Scope.PLAYER).contains("one"),
+         "'one', the word of 1.16.0, is the same gate as 'xor', and is not offered beside it");
       check(REGISTRY.names(Scope.PLAYER).equals(ConditionParser.NAMES) && REGISTRY.names(Scope.PROXY).equals(ProxyConditionParser.NAMES),
          "the registry names equal the vocabularies the parsers list");
       check(REGISTRY.find(Scope.PLAYER, "server").kind() == ValueKind.TEXT_OR_LIST && REGISTRY.find(Scope.PLAYER, "first_join").kind() == ValueKind.BOOLEAN
@@ -160,7 +167,7 @@ public class M13F6Check {
       check(Map.of("min", 2, "max", 9).equals(REGISTRY.decode(Scope.PROXY, "online_players", "min=2 max=9")), "bounds are a min/max map");
       check(message(() -> REGISTRY.decode(Scope.PROXY, "online_players", "lots")).contains("needs a number or min=/max= bounds"), "bad bounds are refused");
       check(message(() -> REGISTRY.decode(Scope.PROXY, "online_players", "min=x")).contains("is not a whole number"), "a non-numeric bound is refused");
-      check(message(() -> REGISTRY.decode(Scope.PROXY, "server", "lobby")).equals("'server' is not a proxy condition (valid: online_players, time, chance, server_online, server_up, compare, hostname, date, global, online, online_with, maintenance, maintenance_server; use 'group' for all/any/one/not)"),
+      check(message(() -> REGISTRY.decode(Scope.PROXY, "server", "lobby")).equals("'server' is not a proxy condition (valid: online_players, time, chance, server_online, server_up, compare, hostname, date, global, online, online_with, maintenance, maintenance_server; use 'group' for all/any/xor/not)"),
          "a player leaf in the proxy scope is refused with the exact old text");
    }
 
@@ -247,7 +254,7 @@ public class M13F6Check {
       check(unknown.entries().stream().anyMatch(e -> e.message().contains("unknown condition 'bogus' (41 conditions exist; the Wiki's Reference pages list them)")),
          "M34a: an unknown condition with no near name points to the Wiki with the registry's count");
       Problems unknownProxy = parseProxy(list(one("bogus", 1)), REGISTRY);
-      check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid proxy conditions: online_players, time, chance, server_online, server_up, compare, hostname, date, global, online, online_with, maintenance, maintenance_server, all, any, one, not)")),
+      check(unknownProxy.entries().stream().anyMatch(e -> e.message().contains("unknown proxy condition 'bogus' (valid proxy conditions: online_players, time, chance, server_online, server_up, compare, hostname, date, global, online, online_with, maintenance, maintenance_server, all, any, xor, not)")),
          "the proxy text is unchanged too");
 
       // The registry decides which names exist; a registry without a leaf makes the parser treat it as unknown.
@@ -306,6 +313,10 @@ public class M13F6Check {
       List<ConditionTree> player = ConditionTree.fromList(raw, REGISTRY, Scope.PLAYER);
       check(player != null && player.size() == 4, "a nested all/any/not tree is read");
       check(ConditionTree.toList(player).equals(raw), "writing it back reproduces the same YAML shape (list vs scalar, string vs boolean kept)");
+      Object words = list(one("one", list(one("server", "lobby"), one("not", list(one("xor", list(one("server", "hub"), one("server", "arena"))))))));
+      List<ConditionTree> both = ConditionTree.fromList(words, REGISTRY, Scope.PLAYER);
+      check(both != null && ConditionTree.toList(both).equals(words) && ConditionTree.groupDepth(both) == 3 && words.equals(ConditionTree.toList(ConditionTree.fromList(words))),
+         "XOR keeps the word it has in the file, 'xor' or 'one', with the registry and without");
 
       Object proxyRaw = list(one("online_players", 5), one("not", list(one("online_players", one("min", 1)))));
       List<ConditionTree> proxyTree = ConditionTree.fromList(proxyRaw, REGISTRY, Scope.PROXY);
@@ -325,6 +336,10 @@ public class M13F6Check {
          "a duplicate leaf in a scope fails the build");
       check(message(() -> RegistrySet.builtIns().condition(new ConditionRegistry.Leaf("all", Scope.PROXY, ValueKind.TEXT, "", "", List.of())).build()).contains("collides with a group operator"),
          "a leaf named like a group operator fails the build");
+      for (String word : List.of("xor", "one")) {
+         check(message(() -> RegistrySet.builtIns().condition(new ConditionRegistry.Leaf(word, Scope.PLAYER, ValueKind.TEXT, "", "", List.of())).build()).contains("collides with a group operator"),
+            "so does one named '" + word + "'");
+      }
       ConditionRegistry extended = RegistrySet.builtIns().condition(new ConditionRegistry.Leaf("pong", Scope.PLAYER, ValueKind.TEXT, "", "", List.of())).build().conditions();
       check(extended.find(Scope.PLAYER, "pong") != null && REGISTRY.find(Scope.PLAYER, "pong") == null && ConditionRegistry.builtIn().find(Scope.PLAYER, "pong") == null,
          "a synthetic leaf is visible only in the set that registered it");

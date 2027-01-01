@@ -405,9 +405,10 @@ and in the creator of a menu. Three versions before it did not last: with the ga
 with the line under each condition it seemed to pass below it instead of through it, and a NOT as a plate with its name in it was plain
 to read but ugly.
 
-**The gates** are AND (`all`), OR (`any`) and, new, XOR (`one`: exactly one, also of three or more). "+ not" beside a condition or
+**The gates** are AND (`all`), OR (`any`) and, new, XOR (`xor`: exactly one, also of three or more). "+ not" beside a condition or
 a gate turns that round, the last gate too, which makes NAND, NOR and XNOR; "− not" in the same place takes it away. An arrow in the gate shows that it can be chosen, and its menu says in words what each
-does. `one` is new in the file as well; `any`, `all` and `not` are as before.
+does. `xor` is new in the file as well; `any`, `all` and `not` are as before. In 1.16.0 the word was `one`. The owner found it hard to read,
+so since 1.16.1 it is `xor`, and `one` is read for good.
 
 **On failure** and **On error** of a trigger are no tabs any more: they hang from the line under the actions, as they do at a command
 (`GET .../actions` answers with all three lists, `op: clear` takes one away). Where somebody wants to see every part, settings and lists

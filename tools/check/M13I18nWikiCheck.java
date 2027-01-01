@@ -912,6 +912,18 @@ public final class M13I18nWikiCheck {
          for (String locale : locales) if (!presetsNamed.contains(locale + " " + bundled.group(1))) missing.add(locale + " " + bundled.group(1));
       }
       check(missing.isEmpty() && !presetsNamed.isEmpty(), "every bundled preset answers a question of \"How do I…?\" " + missing);
+
+      // The list on the page of the conditions comes from the registry; what is said about it in these sentences does not.
+      List<String> operators = com.bachcter.velocityconduit.triggers.ConditionRegistry.OPERATORS;
+      for (String locale : locales) {
+         Map<String, String> messages = LanguageCatalog.bundled().language(locale).orElseThrow().messages();
+         String lead = messages.get("wiki.page.conditions.lead");
+         List<String> named = Pattern.compile("`([a-z_]+)`").matcher(lead).results().map(found -> found.group(1)).toList();
+         check(named.equals(operators) && messages.get("wiki.page.conditions.summary").contains(String.join("/", operators)),
+            locale + ": the page of the conditions names the groups that there are: " + named);
+         String guide = read(WIKI.resolve(locale).resolve("triggers.md"));
+         check(operators.stream().allMatch(operator -> guide.contains("\n| `" + operator + "` | ")), locale + "/triggers explains each of them");
+      }
    }
 
    private static void staticRoutes() {

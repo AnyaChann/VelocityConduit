@@ -203,7 +203,7 @@ Các điều kiện trong cùng một danh sách đều phải đúng. Bốn t�
 |---|---|
 | `all` | mọi điều kiện bên trong đều đúng |
 | `any` | có ít nhất một điều kiện đúng |
-| `one` | có đúng một điều kiện đúng, không hơn |
+| `xor` | có đúng một điều kiện đúng, không hơn |
 | `not` | không phải tất cả đều đúng; nếu bên trong chỉ có một điều kiện: điều kiện đó sai |
 
 ```yaml
@@ -211,7 +211,7 @@ triggers:
   one-arena-open:
     on: join
     conditions:
-      - one:
+      - xor:
           - server_up: arena-1
           - server_up: arena-2
       - not:
@@ -221,4 +221,4 @@ triggers:
         message: "<yellow>Hôm nay có một đấu trường đang mở. Vào chơi nhé!"
 ```
 
-Trong Weditor, bốn từ này là các cổng VÀ, HOẶC, XOR và KHÔNG ở mục [Chỉ khi](editor#chi-khi).
+Trong Weditor, bốn từ này là các cổng VÀ, HOẶC, XOR và KHÔNG ở mục [Chỉ khi](editor#chi-khi). `one` có nghĩa như `xor`; bản 1.16.0 chỉ biết từ `one`.

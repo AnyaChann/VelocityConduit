@@ -167,6 +167,9 @@ public final class ConditionRegistry {
       }
    }
 
+   /** What puts conditions together, in display order: every one of them, at least one, exactly one, and not all of them. */
+   public static final List<String> OPERATORS = List.of("all", "any", "xor", "not");
+
    private final Map<Scope, Map<String, Leaf>> leaves;
    private final List<String> groups;
    private final Map<String, List<String>> groupLabels;
@@ -243,13 +246,13 @@ public final class ConditionRegistry {
 
       /** The group operators shared by both scopes, in display order. */
       public Builder groups(List<String> operators) {
-         this.groups = operators.stream().map(ConditionRegistry::normalise).toList();
+         this.groups = operators.stream().map(ConditionRegistry::operatorOf).toList();
          return this;
       }
 
       /** How the editor names a group operator to a person, and one sentence on what it means. Presentation only. */
       public Builder groupLabel(String operator, String label, String help) {
-         this.groupLabels.put(normalise(operator), List.of(label == null ? operator : label, help == null ? "" : help));
+         this.groupLabels.put(operatorOf(operator), List.of(label == null ? operator : label, help == null ? "" : help));
          return this;
       }
 
@@ -285,10 +288,10 @@ public final class ConditionRegistry {
 
       /** The conditions that read facts the proxy has; no integration's conditions. */
       public Builder addCore() {
-         this.groups(List.of("all", "any", "one", "not"));
+         this.groups(OPERATORS);
          this.groupLabel("all", "All of these", "Every condition inside must be true.");
          this.groupLabel("any", "Any of these", "At least one condition inside must be true.");
-         this.groupLabel("one", "One of these", "Exactly one condition inside must be true, not more.");
+         this.groupLabel("xor", "Exactly one of these", "Exactly one condition inside must be true, not more.");
          // 'not' negates the AND of its children: with one child it means "this is false".
          this.groupLabel("not", "Not all of these", "True unless every condition inside is true. With one condition inside: that condition must be false.");
          this.maxDepth(Scope.PLAYER, ConditionParser.MAX_DEPTH);
@@ -452,7 +455,7 @@ public final class ConditionRegistry {
          }
 
          for (Leaf leaf : this.collected) {
-            if (this.groups.contains(leaf.id())) {
+            if (this.groups.contains(operatorOf(leaf.id()))) {
                throw new IllegalStateException("condition leaf '" + leaf.id() + "' collides with a group operator");
             }
 
@@ -480,7 +483,7 @@ public final class ConditionRegistry {
    }
 
    public boolean isGroup(String id) {
-      return id != null && this.groups.contains(normalise(id));
+      return id != null && this.groups.contains(operatorOf(id));
    }
 
    /** Whether {@code id} is a valid condition name in the scope: one of its leaves, or a group operator. */
@@ -510,7 +513,7 @@ public final class ConditionRegistry {
 
    /** The editor label of a group operator; the id itself when none was given. */
    public String groupLabel(String operator) {
-      List<String> pair = this.groupLabels.get(normalise(operator));
+      List<String> pair = this.groupLabels.get(operatorOf(operator));
       return pair == null ? operator : pair.get(0);
    }
 
@@ -641,6 +644,15 @@ public final class ConditionRegistry {
       }
 
       return out;
+   }
+
+   /**
+    * The operator a word of the file stands for, or the word itself. {@code one} is {@code xor} as well: 1.16.0 knew no other word
+    * for it, so it is read for good. Whoever writes a tree back keeps the word that stood there.
+    */
+   public static String operatorOf(String word) {
+      String id = normalise(word);
+      return id.equals("one") ? "xor" : id;
    }
 
    public static String normalise(String id) {

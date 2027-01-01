@@ -59,6 +59,7 @@ public final class M18LimitsCheck {
       List<Object> inside = leaves(ConditionLimits.MAX_NODES);
       check(!accepts(List.of(Map.of("all", inside))), "a group plus a full tree of conditions is over the limit");
       check(!accepts(List.of(Map.of("any", List.of(Map.of("not", leaves(ConditionLimits.MAX_NODES)))))), "nested groups are counted too");
+      check(!accepts(List.of(Map.of("xor", leaves(ConditionLimits.MAX_NODES)))) && !accepts(List.of(Map.of("one", leaves(ConditionLimits.MAX_NODES)))), "and those of XOR, in both its words");
       List<Object> groups = new ArrayList<>();
       for (int i = 0; i < ConditionLimits.MAX_NODES + 1; i++) {
          groups.add(Map.of("all", List.of(Map.of("first_join", true))));

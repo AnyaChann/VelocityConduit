@@ -2854,18 +2854,18 @@ waitForServer(function () { (async () => {
     // that it can be another gate is seen: an arrow, and a menu that says what each of them does
     await gate('').click();
     const choice = await mp.evaluate(() => Array.from(document.querySelectorAll('#condition-conditions-gate-list [role^="menuitem"]')).map(i => [i.id.split('-').pop(), i.getAttribute('aria-checked'), i.querySelector('small').textContent.length > 8].join()).join(' '));
-    check(choice === 'all,true,true any,false,true one,false,true' && await gate('').locator('.gate-caret').isVisible(), 'M43: a gate shows that it can be chosen, and its menu says what each kind does', choice);
+    check(choice === 'all,true,true any,false,true xor,false,true' && await gate('').locator('.gate-caret').isVisible(), 'M43: a gate shows that it can be chosen, and its menu says what each kind does', choice);
     await mp.keyboard.press('Escape');
     check(await mp.evaluate(() => document.activeElement.id) === 'condition-conditions-gate' && await mp.locator('#condition-conditions-gate-list').count() === 0, 'M43: Esc closes the menu of the gate and goes back to it');
     await turn('', 'any');
     await mp.waitForFunction(c => document.querySelectorAll(c + ' .is-root > .trigger-condition-node > .trigger-condition-join')[1].textContent === 'or', cond, { timeout: 4000 }).catch(() => {});
     const ored = await mp.locator(cond + ' .trigger-condition-summary').innerText();
     check(/\) or has a name not matching/.test(ored), 'M43: the last gate as OR makes the whole list alternatives, and the sentence says so', ored);
-    await turn('', 'one');
-    check(/^Runs only if exactly one of \(/.test(await mp.locator(cond + ' .trigger-condition-summary').innerText()) && /^\[\{"one":\[/.test(await value()) && await kind('') === 'one', 'M43: and as XOR exactly one of them', await value());
+    await turn('', 'xor');
+    check(/^Runs only if exactly one of \(/.test(await mp.locator(cond + ' .trigger-condition-summary').innerText()) && /^\[\{"xor":\[/.test(await value()) && await kind('') === 'xor', 'M43: and as XOR exactly one of them', await value());
     check(await gate('').innerText() === 'XOR', 'M43: the gate has the name that logic gives it', await gate('').innerText());
     await mp.click('#condition-conditions-turn');
-    check(/^\[\{"not":\[\{"one":\[/.test(await value()) && await mp.innerText('#condition-conditions-turn') === '− not' && await mp.locator(cond + ' > .gate-level > .not-sign').count() === 1 && await mp.locator(cond + ' > .gate-level > .logic-gate').count() === 1, 'M43: the last gate can be turned round too', await value());
+    check(/^\[\{"not":\[\{"xor":\[/.test(await value()) && await mp.innerText('#condition-conditions-turn') === '− not' && await mp.locator(cond + ' > .gate-level > .not-sign').count() === 1 && await mp.locator(cond + ' > .gate-level > .logic-gate').count() === 1, 'M43: the last gate can be turned round too', await value());
     await mp.click('#condition-conditions-turn');
     await turn('', 'all');
     await turn('0-', 'all');
@@ -2893,8 +2893,23 @@ waitForServer(function () { (async () => {
     const pair = JSON.parse(await value());
     check(pair.length === 1 && pair[0].any.length === 2 && await mp.locator(cond + ' .trigger-condition-group').count() === 0 && await kind('') === 'any',
       'M43: "+ or" beside the only condition makes the list one of alternatives, without a group in it', await value());
-    await mp.waitForTimeout(900); // the builder saves 400ms after a change; let that land before discarding
-    await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
+    const dropDraft = async () => {
+      await mp.waitForTimeout(900); // the builder saves 400ms after a change; let that land before discarding
+      await mp.evaluate(() => api('/api/draft/discard', { method: 'POST', body: {} }).catch(() => {}).then(() => { state.draft = null; return loadSession(); }));
+    };
+    await dropDraft();
+    // 1.16.0 had another word for XOR in the file: it is the same gate, and the word stays while something else is changed
+    await mp.evaluate(() => api('/api/triggers/lobby-greeting/trigger', { method: 'POST', body: { op: 'field', field: 'conditions', value: [{ one: [{ server: 'lobby' }, { permission: 'vip.join' }, { not: [{ one: [{ server: 'hub' }, { first_join: true }] }] }] }] } }).then(() => loadSession()).then(() => refreshDetail()));
+    await mp.waitForFunction(c => /^\[\{"one":/.test(JSON.stringify((document.querySelector(c) || {})._conditionValue)), cond, { timeout: 4000 }).catch(() => {});
+    const sameGate = [await kind(''), await kind('2-'), await gate('2-').innerText()].join();
+    for (const at of ['0-', '2-', '']) await mp.click('#condition-conditions-' + at + 'turn');
+    const sameWord = await value();
+    check(sameGate === 'xor,xor,XOR' && sameWord === '[{"not":[{"one":[{"not":[{"server":"lobby"}]},{"permission":"vip.join"},{"one":[{"server":"hub"},{"first_join":true}]}]}]}]',
+      'M43: a gate that the file calls "one" is XOR, and keeps that word when something else is changed', sameGate + ' ' + sameWord);
+    await turn('', 'any');
+    await turn('', 'xor');
+    check(/^\[\{"not":\[\{"xor":\[/.test(await value()), 'M43: chosen anew it is written xor', await value());
+    await dropDraft();
 
     // M36: a draft of each kind. A trigger draft and a command draft live side by side; the bar shows the one of the tab
     // on screen and the other tab carries a dot; discarding one leaves the other

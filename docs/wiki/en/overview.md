@@ -104,7 +104,7 @@ The reference covers every command type, action, trigger event, condition and pl
 - [Command types](command-types) — every command type and its fields.
 - [Action types](action-types) — every action, its fields and what it does.
 - [Trigger events](trigger-events) — every starting event, its scope and the values it fills.
-- [Conditions](conditions) — the conditions and the `all`, `any`, `one` and `not` groups.
+- [Conditions](conditions) — the conditions and the `all`, `any`, `xor` and `not` groups.
 - [Trigger chains](chains) — `then`, `run_trigger`, `on: chain`, limits and retries.
 - [Placeholders and limits](placeholders) — every placeholder and runtime limit.
 - [Worked examples](examples) — complete files you can copy.

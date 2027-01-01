@@ -66,16 +66,19 @@ function triggerConditionValueFits(kind, value) {
   return value !== null && value !== undefined && typeof value !== "object";
 }
 
+// XOR has two words in the file: xor, and one, the only word 1.16.0 had for it. The one that stands there stays.
+function gateKind(type) { return type === "one" ? "xor" : type; }
+function isConditionGroup(schema, type) { return (schema.groups || []).indexOf(gateKind(type)) >= 0; }
+
 function normaliseTriggerConditionTree(raw, schema) {
   if (!Array.isArray(raw)) return null;
-  var groups = schema.groups || [];
   function cloneNode(node) {
     if (!node || typeof node !== "object" || Array.isArray(node)) return null;
     var keys = Object.keys(node);
     if (keys.length !== 1) return null;
     var type = keys[0];
     var value = node[type];
-    if (groups.indexOf(type) >= 0) {
+    if (isConditionGroup(schema, type)) {
       var children = Array.isArray(value) ? value : (value && typeof value === "object" ? [value] : null);
       if (!children) return null;
       var cloned = [];
@@ -105,9 +108,8 @@ function normaliseTriggerConditionTree(raw, schema) {
 }
 
 function defaultTriggerConditionNode(type, schema) {
-  var groups = schema.groups || [];
   var first = (schema.leaves || [])[0];
-  if (groups.indexOf(type) >= 0) {
+  if (isConditionGroup(schema, type)) {
     var child = {};
     if (first) child[first.id] = JSON.parse(JSON.stringify(first.default === undefined ? "" : first.default));
     var group = {};
@@ -206,7 +208,7 @@ function conditionReader(schema) {
     if (!negated) return plain;
     return leaf && leaf.negLabel ? tx(leaf.negLabel) : t("ui.conditions.notPhrase", { phrase: plain });
   }
-  function isGroupNode(node) { return groups.indexOf(Object.keys(node)[0]) >= 0; }
+  function isGroupNode(node) { return isConditionGroup(schema, Object.keys(node)[0]); }
   // A range names the side it limits; "" is a side that was chosen but not filled in yet.
   function hasBound(value, side) { return value[side] !== undefined && value[side] !== null; }
   function valueWords(id, value) {
@@ -256,28 +258,28 @@ function conditionReader(schema) {
         return about + leafPhrase(row.id, row.negated) + (words ? " " + words : "");
       }
       var gate = readGate(node), inner = gateWords(gate);
-      return about + (gate.inverted ? t("ui.conditions.notGroup", { inner: inner }) : gate.kind === "one" ? inner : "(" + inner + ")");
+      return about + (gate.inverted ? t("ui.conditions.notGroup", { inner: inner }) : gate.kind === "xor" ? inner : "(" + inner + ")");
     }, joiner);
   }
   function gateWords(gate) {
-    if (gate.kind === "one") return t("ui.conditions.oneGroup", { inner: sentence(gate.list, ", ") });
+    if (gate.kind === "xor") return t("ui.conditions.oneGroup", { inner: sentence(gate.list, ", ") });
     return sentence(gate.list, gate.kind === "any" ? t("ui.conditions.or") : t("ui.flow.and"));
   }
-  // A group as the page shows it: a gate (all of them, any of them, exactly one) and whether what comes out is turned round. The file says that
-  // as "not" (not all of these), or as that around another gate.
+  // A group as the page shows it: a gate (all of them, any of them, exactly one), the word it has in the file, and whether what comes out is
+  // turned round. The file says that as "not" (not all of these), or as that around another gate.
   function readGate(node) {
     var type = Object.keys(node)[0], list = Array.isArray(node[type]) ? node[type] : (node[type] = []);
-    if (type !== "not") return { kind: type, inverted: false, list: list, inside: "" };
+    if (type !== "not") return { kind: gateKind(type), word: type, inverted: false, list: list, inside: "" };
     var inner = list.length === 1 ? Object.keys(list[0])[0] : "";
-    if (inner && inner !== "not" && groups.indexOf(inner) >= 0 && Array.isArray(list[0][inner])) return { kind: inner, inverted: true, list: list[0][inner], inside: "0-" };
-    return { kind: "all", inverted: true, list: list, inside: "" };
+    if (inner && inner !== "not" && isConditionGroup(schema, inner) && Array.isArray(list[0][inner])) return { kind: gateKind(inner), word: inner, inverted: true, list: list[0][inner], inside: "0-" };
+    return { kind: "all", word: "all", inverted: true, list: list, inside: "" };
   }
   // The root list holds when all its items hold; where one group is all there is, its gate is that of the whole list (ConditionProbe.rows
   // reads it the same way).
   function rootLevel(tree) {
     var gate = tree.length === 1 && !asRow(tree[0]) ? readGate(tree[0]) : null;
-    if (gate && (gate.kind === "any" && !gate.inverted && gate.list.length || (gate.kind === "one" || gate.inverted) && gate.list.length > 1)) return gate;
-    return { kind: "all", inverted: false, list: tree, inside: "" };
+    if (gate && (gate.kind === "any" && !gate.inverted && gate.list.length || (gate.kind === "xor" || gate.inverted) && gate.list.length > 1)) return gate;
+    return { kind: "all", word: "all", inverted: false, list: tree, inside: "" };
   }
   // The whole list with who it is about: "the player has permission x and is on server y".
   function words(tree) {
@@ -337,7 +339,7 @@ function createTriggerConditionEditor(trigger, key) {
     (Array.isArray(list) ? list : []).forEach(function (node) {
       total += 1;
       var type = node && typeof node === "object" ? Object.keys(node)[0] : null;
-      if (type && (schema.groups || []).indexOf(type) >= 0 && Array.isArray(node[type])) total += countNodes(node[type]);
+      if (type && isConditionGroup(schema, type) && Array.isArray(node[type])) total += countNodes(node[type]);
     });
     return total;
   }
@@ -374,8 +376,8 @@ function createTriggerConditionEditor(trigger, key) {
   var needed = (Array.isArray(trigger.fieldSpecs) ? trigger.fieldSpecs : []).some(function (spec) { return spec && spec.key === key && spec.required; });
   function rootLevel() { return reader.rootLevel(tree); }
   function setRootGate(kind, inverted, goTo) {
-    var list = rootLevel().list;
-    tree = kind === "all" && !inverted ? list : [writeGate(kind, inverted, list)];
+    var level = rootLevel();
+    tree = kind === "all" && !inverted ? level.list : [writeGate(gateWord(level, kind), inverted, level.list)];
     commit(goTo);
   }
   // Every control has an id by its place among the conditions ("0-1-value": in the first one, a group, the value of the
@@ -408,14 +410,15 @@ function createTriggerConditionEditor(trigger, key) {
     }
     commit(list.length ? partId(path + Math.min(index, list.length - 1) + "-", "remove") : partId(path, "add"));
   }
-  function writeGate(kind, inverted, list) {
+  function gateWord(gate, kind) { return kind === gate.kind ? gate.word : kind; } // the same gate keeps the word it has in the file
+  function writeGate(word, inverted, list) {
     var node = {};
-    node[kind] = list;
-    return !inverted ? node : { not: kind === "all" ? list : [node] };
+    node[word] = list;
+    return !inverted ? node : { not: word === "all" ? list : [node] };
   }
   function turned(node) { // the opposite of a condition or a group
     var row = asRow(node), gate = row ? null : readGate(node);
-    return row ? rowNode({ id: row.id, negated: !row.negated, value: row.value }) : writeGate(gate.kind, !gate.inverted, gate.list);
+    return row ? rowNode({ id: row.id, negated: !row.negated, value: row.value }) : writeGate(gate.word, !gate.inverted, gate.list);
   }
   function summaryText() {
     if (!tree.length) return t(needed ? "ui.createTriggerConditionEditor.needsConditions" : "ui.createTriggerConditionEditor.noConditionsActionsRun");
@@ -528,7 +531,7 @@ function createTriggerConditionEditor(trigger, key) {
   var GATES = [
     { kind: "all", icon: "gateAll", word: t("ui.conditions.joinAnd"), help: t("ui.conditions.gateAll") },
     { kind: "any", icon: "gateAny", word: t("ui.conditions.joinOr"), help: t("ui.conditions.gateAny") },
-    { kind: "one", icon: "gateOne", word: t("ui.conditions.joinOne"), help: t("ui.conditions.gateOne") }
+    { kind: "xor", icon: "gateOne", word: t("ui.conditions.joinOne"), help: t("ui.conditions.gateOne") }
   ];
   function gateButton(gate, path) {
     var id = partId(path, "gate"), now = GATES.filter(function (one) { return one.kind === gate.kind; })[0], face = [el("span", { class: "gate-name", text: now.word })];
@@ -699,7 +702,7 @@ function createTriggerConditionEditor(trigger, key) {
   }
   function renderGroup(item, node, list, index, depth, path, up, raw) {
     var at = path + index + "-", gate = readGate(node), children = gate.list;
-    gate.set = function (kind, inverted, goTo) { list[index] = writeGate(kind, inverted, children); commit(goTo); };
+    gate.set = function (kind, inverted, goTo) { list[index] = writeGate(gateWord(gate, kind), inverted, children); commit(goTo); };
     var remove = withIcon(el("button", { type: "button", id: partId(at, "remove"), class: "link trigger-condition-remove", title: t("ui.createTriggerConditionEditor.removeGroup"), text: t("ui.createTriggerConditionEditor.removeGroup"), onclick: function () { removeAt(list, index, path, up); } }), "trash");
     var actions = el("div", { class: "trigger-condition-actions" }, levelActions(children, at).concat(remove));
     item.appendChild(el("div", { class: "trigger-condition-group" }, [
@@ -718,7 +721,7 @@ function createTriggerConditionEditor(trigger, key) {
     return list.some(function (node) {
       var type = Object.keys(node)[0];
       var value = node[type];
-      if (groups.indexOf(type) >= 0) return !Array.isArray(value) || !value.length || incomplete(value);
+      if (isConditionGroup(schema, type)) return !Array.isArray(value) || !value.length || incomplete(value);
       if (value === "" || value === null || value === undefined) return true;
       if (Array.isArray(value)) return !value.length;
       if (typeof value === "object") return !Object.keys(value).length || Object.keys(value).some(function (side) { return value[side] === ""; });
@@ -752,7 +755,7 @@ function createTriggerConditionEditor(trigger, key) {
     (function walk(list) {
       list.forEach(function (node) {
         var type = Object.keys(node)[0];
-        if (groups.indexOf(type) >= 0) walk(Array.isArray(node[type]) ? node[type] : []);
+        if (isConditionGroup(schema, type)) walk(Array.isArray(node[type]) ? node[type] : []);
         else if (predicate(triggerConditionLeaf(schema, type))) found = true;
       });
     })(tree);

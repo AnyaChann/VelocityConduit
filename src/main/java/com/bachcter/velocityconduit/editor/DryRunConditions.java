@@ -18,7 +18,7 @@ import java.util.List;
  * not supply is {@link FlowPreview.Result#UNKNOWN}; a condition whose shape the dry run cannot model is
  * {@link FlowPreview.Result#NOT_SIMULATED}. It never guesses.
  *
- * <p>The group logic mirrors {@code ConditionParser}: {@code all}/{@code any}/{@code not} over the children, with
+ * <p>The group logic mirrors {@code ConditionParser}: {@code all}/{@code any}/{@code xor}/{@code not} over the children, with
  * {@code not} negating the AND of its children. A known {@code FAIL} inside an {@code all} still decides it (false AND
  * unknown is false); otherwise a {@code NOT_SIMULATED} child dominates an {@code UNKNOWN} one.
  */
@@ -65,7 +65,7 @@ public final class DryRunConditions {
       return and(parts);
    }
 
-   /** Evaluates one condition node (a leaf or an {@code all}/{@code any}/{@code one}/{@code not} group). */
+   /** Evaluates one condition node (a leaf or an {@code all}/{@code any}/{@code xor}/{@code not} group). */
    static FlowPreview.Result evaluateNode(ConditionTree node, DryRunContext context) {
       return evaluateNode(node, context, ConditionRegistry.builtIn());
    }
@@ -77,10 +77,10 @@ public final class DryRunConditions {
             parts.add(evaluateNode(child, context, registry));
          }
 
-         return switch (group.op()) {
+         return switch (ConditionRegistry.operatorOf(group.op())) {
             case "all" -> and(parts);
             case "any" -> or(parts);
-            case "one" -> one(parts);
+            case "xor" -> xor(parts);
             case "not" -> not(and(parts));
             default -> FlowPreview.Result.NOT_SIMULATED;
          };
@@ -208,7 +208,7 @@ public final class DryRunConditions {
    }
 
    /** Exactly one: a second one that holds settles it, whatever the others would say. */
-   static FlowPreview.Result one(List<FlowPreview.Result> parts) {
+   static FlowPreview.Result xor(List<FlowPreview.Result> parts) {
       if (parts.stream().filter(part -> part == FlowPreview.Result.PASS).count() > 1) {
          return FlowPreview.Result.FAIL;
       }

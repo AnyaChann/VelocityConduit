@@ -360,8 +360,8 @@ wiki:
       lead: "Trigger bắt đầu khi sự kiện của nó xảy ra: `on: join`, hoặc nhiều sự kiện, `on: [join, server_switch]`. Mỗi sự kiện có ghi kèm những gì nó nhận; xem [Chuỗi trigger](chains) cho trigger khởi động trigger khác."
     conditions:
       title: "Điều kiện"
-      summary: "Các loại điều kiện, nhóm all/any/not và cách đánh giá."
-      lead: "Điều kiện giới hạn khi nào trigger chạy. Các điều kiện trong cùng một danh sách đều phải đúng; các nhóm `all`, `any`, `one` và `not` kết hợp chúng theo cách khác và có thể lồng nhau."
+      summary: "Các loại điều kiện, nhóm all/any/xor/not và cách đánh giá."
+      lead: "Điều kiện giới hạn khi nào trigger chạy. Các điều kiện trong cùng một danh sách đều phải đúng; các nhóm `all`, `any`, `xor` và `not` kết hợp chúng theo cách khác và có thể lồng nhau."
     chains:
       title: "Chuỗi Trigger"
       summary: "then, run_trigger, on: chain, giới hạn và thử lại."
@@ -5087,7 +5087,7 @@ registry:
     not:
       label: "Không phải tất cả các điều kiện sau"
       help: "Đúng trừ khi mọi điều kiện bên trong đều đúng. Với một điều kiện bên trong: điều kiện đó phải sai."
-    one:
+    xor:
       label: "Đúng một trong các điều kiện sau"
       help: "Đúng một điều kiện bên trong phải đúng, không hơn."
   triggerField:

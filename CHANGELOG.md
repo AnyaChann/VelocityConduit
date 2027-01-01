@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.1 — XOR by its own name (Release, 2027-01-01)
+
+One word. Nothing to change in your files. Still an open beta.
+
+- The gate XOR is written `xor` in the file, as it is called in Weditor. `one`, its word in 1.16.0, goes on working, and Weditor
+  leaves it where it stands. 1.16.0 does not know `xor`.
+
 ## 1.16.0 — Something to click (Release, 2027-01-01)
 
 M43, the third part, which completes it. VelocityConduit puts things of its own on a player's screen, on every server of your

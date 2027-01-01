@@ -602,7 +602,7 @@ function mockTest(node, facts) {
   var list = Array.isArray(value) ? value : [value];
   if (type === "all") return list.every(function (n) { return mockTest(n, facts); });
   if (type === "any") return list.some(function (n) { return mockTest(n, facts); });
-  if (type === "one") return list.filter(function (n) { return mockTest(n, facts); }).length === 1;
+  if (type === "xor" || type === "one") return list.filter(function (n) { return mockTest(n, facts); }).length === 1;
   if (type === "not") return !list.every(function (n) { return mockTest(n, facts); });
   if (type === "server") return list.map(String).map(function (v) { return v.toLowerCase(); }).indexOf(facts.server) >= 0;
   if (type === "permission") return list.some(function (v) { return facts.permissions.indexOf(String(v)) >= 0; });
@@ -617,8 +617,8 @@ function mockTest(node, facts) {
 }
 function mockRows(tree) { // as ConditionProbe.rows
   var kind = tree.length === 1 && Object.keys(tree[0])[0], list = kind && Array.isArray(tree[0][kind]) ? tree[0][kind] : [], inner = kind === "not" && list.length === 1 && Object.keys(list[0])[0];
-  if (["all", "any", "one"].indexOf(inner) >= 0) list = list[0][inner];
-  return kind === "any" && list.length || (kind === "one" || kind === "not") && list.length > 1 ? list : tree;
+  if (["all", "any", "xor", "one"].indexOf(inner) >= 0) list = list[0][inner];
+  return kind === "any" && list.length || ["xor", "one", "not"].indexOf(kind) >= 0 && list.length > 1 ? list : tree;
 }
 function mockConditionTest(res, body) {
   var tree = Array.isArray(body.value) ? body.value : [];

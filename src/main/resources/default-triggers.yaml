@@ -165,14 +165,14 @@ triggers:
       stay: 4s
     enabled: false
   
-  # Conditions put together: all of a list have to be true, 'any' is enough with one of those in it, 'one' wants exactly one and
+  # Conditions put together: all of a list have to be true, 'any' is enough with one of those in it, 'xor' wants exactly one and
   # 'not' none of it. Here: whoever is in one of the two teams, in the evening or while a captain is online. Staff with every
-  # permission would be in both teams, so 'one' leaves them out. In Weditor this is a circuit of gates under 'Only when'.
+  # permission would be in both teams, so 'xor' leaves them out. In Weditor this is a circuit of gates under 'Only when'.
   team-call:
     on: join
     cooldown: 1h
     conditions:
-    - one:
+    - xor:
       - permission: team.red
       - permission: team.blue
     - any:

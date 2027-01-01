@@ -99,7 +99,7 @@ public final class ConditionProbe {
    }
 
    /**
-    * The rows the editor shows: where the whole list is one group with a gate of its own (any, one, or one that is turned round) its children,
+    * The rows the editor shows: where the whole list is one group with a gate of its own (any, xor, or one that is turned round) its children,
     * otherwise the top-level entries. The page reads them the same way (rootLevel, trigger-settings.js).
     */
    static List<?> rows(Object tree) {
@@ -113,15 +113,15 @@ public final class ConditionProbe {
 
       String kind = kind(list.get(0));
       List<?> inside = inside(list.get(0));
-      if (kind.equals("not") && inside.size() == 1 && List.of("all", "any", "one").contains(kind(inside.get(0)))) {
+      if (kind.equals("not") && inside.size() == 1 && List.of("all", "any", "xor").contains(kind(inside.get(0)))) {
          inside = inside(inside.get(0));
       }
 
-      return kind.equals("any") && !inside.isEmpty() || List.of("one", "not").contains(kind) && inside.size() > 1 ? inside : list;
+      return kind.equals("any") && !inside.isEmpty() || List.of("xor", "not").contains(kind) && inside.size() > 1 ? inside : list;
    }
 
    private static String kind(Object node) {
-      return node instanceof Map<?, ?> map && map.size() == 1 ? String.valueOf(map.keySet().iterator().next()) : "";
+      return node instanceof Map<?, ?> map && map.size() == 1 ? ConditionRegistry.operatorOf(String.valueOf(map.keySet().iterator().next())) : "";
    }
 
    private static List<?> inside(Object node) {

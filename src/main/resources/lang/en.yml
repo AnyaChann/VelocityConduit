@@ -362,8 +362,8 @@ wiki:
       lead: "A trigger starts when its event happens: `on: join`, or several, `on: [join, server_switch]`. What each event accepts is listed with it; see [Trigger chains](chains) for triggers that start other triggers."
     conditions:
       title: "Conditions"
-      summary: "Condition types, all/any/one/not groups and evaluation."
-      lead: "Conditions limit when a trigger runs. Conditions in one list must all be true; the groups `all`, `any`, `one` and `not` combine them differently and can be nested."
+      summary: "Condition types, all/any/xor/not groups and evaluation."
+      lead: "Conditions limit when a trigger runs. Conditions in one list must all be true; the groups `all`, `any`, `xor` and `not` combine them differently and can be nested."
     chains:
       title: "Trigger chains"
       summary: "then, run_trigger, on: chain, limits and retries."

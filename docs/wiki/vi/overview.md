@@ -110,7 +110,7 @@ Phần tham khảo bao gồm mọi loại lệnh, hành động, sự kiện tri
 - [Các loại lệnh](command-types): mọi loại lệnh và các trường của chúng.
 - [Các loại hành động](action-types): mọi hành động, các trường và tác dụng của chúng.
 - [Sự kiện Trigger](trigger-events): mọi sự kiện khởi động, phạm vi và những giá trị mà sự kiện cung cấp.
-- [Điều kiện](conditions): các điều kiện và các nhóm `all`, `any`, `one`, `not`.
+- [Điều kiện](conditions): các điều kiện và các nhóm `all`, `any`, `xor`, `not`.
 - [Chuỗi Trigger](chains): `then`, `run_trigger`, `on: chain`, giới hạn và cơ chế thử lại.
 - [Placeholder và giới hạn](placeholders): mọi placeholder và các giới hạn khi chạy.
 - [Ví dụ chi tiết](examples): các file hoàn chỉnh để sao chép.

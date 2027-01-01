@@ -59,7 +59,7 @@ public final class PresetMaker {
    }
 
    /** What holds conditions: of a trigger or command, of an action (M43d), and the groups of them. */
-   private static final Set<String> CONDITIONS = Set.of("conditions", "proxy_conditions", "any", "one", "all", "not", "if", "while", "until", "matching");
+   private static final Set<String> CONDITIONS = Set.of("conditions", "proxy_conditions", "any", "xor", "one", "all", "not", "if", "while", "until", "matching");
    private final DraftValidator.Context context;
 
    PresetMaker(DraftValidator.Context context) {

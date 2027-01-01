@@ -387,6 +387,12 @@ public class M8dCheck {
       check(player.setField("conditions", List.of(Map.of("server", "survival"))).validation().ok()
             && ConditionTree.toList(player.conditions()).equals(List.of(Map.of("server", "survival"))),
          "the typed web-field dispatcher round-trips structured condition JSON");
+      Object xor = List.of(Map.of("xor", List.of(Map.of("server", "lobby"), Map.of("one", List.of(Map.of("server", "hub"), Map.of("first_join", true))))));
+      check(player.setField("conditions", xor).validation().ok() && xor.equals(ConditionTree.toList(browser.trigger(editor, "player_ann").conditions())),
+         "XOR is taken in both words, and stands in the draft as it was sent");
+      check(player.addConditionGroup(player.conditions(), List.of(0), "XOR").session() != null && player.conditions().get(0) instanceof ConditionTree.Group group
+            && group.children().get(2) instanceof ConditionTree.Group added && added.op().equals("xor"),
+         "chat adds one by that name");
       check(player.setField("once", true).validation().ok()
             && "true".equals(browser.trigger(editor, "player_ann").form().values().get("once")),
          "the typed web-field dispatcher preserves boolean settings as booleans");
@@ -522,7 +528,7 @@ public class M8dCheck {
       check(sched.proxyConditions() == null && sched.conditionsUnsupported(true), "a player condition under proxy_conditions is unsupported");
       check(refusal(() -> sched.addProxyCondition(sched.proxyConditions(), List.of(), ConditionTree.leaf("online_players", 3))).contains("cannot represent"),
          "the proxy tree is protected the same way");
-      check(refusal(() -> sched.addProxyConditionGroup(List.of(), List.of(), "maybe")).contains("a group is one of all, any, one, not"),
+      check(refusal(() -> sched.addProxyConditionGroup(List.of(), List.of(), "maybe")).contains("a group is one of all, any, xor, not"),
          "a group operator outside the registry is refused");
    }
 
