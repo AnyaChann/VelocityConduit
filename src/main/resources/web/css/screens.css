@@ -29,7 +29,7 @@
 .mm-bar-says { padding-left: 10px; line-height: 34px; color: var(--muted); font-size: 13px; }
 .mm-shelf, .mm-parts { display: flex; flex: none; align-items: center; gap: 2px; padding: 0 12px 0 16px; overflow: auto hidden; scrollbar-width: none; }
 .mm-pick { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: grab; touch-action: pan-x; }
-.mm-pic { display: block; width: 24px; height: 24px; image-rendering: pixelated; }
+.mm-pic { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
 .mm-pick[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mm-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) { .mm-pick:not([aria-pressed="true"]):hover { background: var(--panel-3); } }
@@ -46,7 +46,6 @@
 /* The side: the chosen item, and those to choose from */
 .mm-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 0 -8px; }
 .mm-now { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 12px 6px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
-.mm-now .mm-pic { width: 32px; height: 32px; }
 .mm-now .i-chevron, .mm-now > svg { flex: none; width: 13px; height: 13px; color: var(--muted); transform: rotate(90deg); }
 .mm-now-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-now-tools { display: flex; flex: none; }

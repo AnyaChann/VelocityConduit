@@ -162,7 +162,7 @@ function openScreen(kind, stored, how) {
     if (target.hasPointerCapture && target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
     function move(event_) {
       if (!drag && Math.abs(event_.clientX - x) + Math.abs(event_.clientY - y) < 6) return;
-      if (!drag) { drag = GameItems.icon(gwFirst(from[0].item), 2); drag.classList.add("mm-ghost"); drag.style.width = drag.style.height = over.clientWidth * 16 / 427 + "px"; document.body.appendChild(drag); ui.dialog.classList.add("is-pulling"); }
+      if (!drag) { drag = GameItems.icon(gwFirst(from[0].item)); drag.classList.add("mm-ghost"); drag.style.width = drag.style.height = over.clientWidth * 16 / 427 + "px"; document.body.appendChild(drag); ui.dialog.classList.add("is-pulling"); }
       drag.style.left = event_.clientX + "px"; drag.style.top = event_.clientY + "px";
       var under = document.elementFromPoint(event_.clientX, event_.clientY), slot = under && under.closest(".mm-over [data-slot]"), to = slot ? Number(slot.dataset.slot) : null;
       if (hover !== to) { hover = to; draw(); }
@@ -293,7 +293,7 @@ function openScreen(kind, stored, how) {
     var all = stack(chosen);
     if (all.length < 2) return null;
     return el("div", { class: "mm-versions", role: "group", "aria-label": t("ui.menu.versions") }, all.map(function (one, at) {
-      return el("button", { type: "button", class: "mm-chip", "aria-pressed": String(at === level), onclick: function () { go(function () { level = at; side(); draw(); }); } }, [GameItems.icon(gwFirst(one.item), 1), el("span", { text: one.only ? conditionSays(one.only, { player: true }, false) || t("ui.way.conditions") : t("ui.menu.others.short") })]);
+      return el("button", { type: "button", class: "mm-chip", "aria-pressed": String(at === level), onclick: function () { go(function () { level = at; side(); draw(); }); } }, [GameItems.icon(gwFirst(one.item)), el("span", { text: one.only ? conditionSays(one.only, { player: true }, false) || t("ui.way.conditions") : t("ui.menu.others.short") })]);
     }));
   }
   var choosing = "";
@@ -312,7 +312,7 @@ function openScreen(kind, stored, how) {
       return;
     }
     var names = itemNames(one.item), head = names[0] === "player_head", next = chosen;
-    var change = el("button", { type: "button", id: "mm-change", class: "mm-now", title: t("ui.menu.change"), onclick: function () { choosing = "item"; side(); } }, [GameItems.icon(gwFirst(one.item), 3), el("span", { class: "mm-now-name", text: itemName(names[0] || "") }), explorerActionIcon("chevron")]);
+    var change = el("button", { type: "button", id: "mm-change", class: "mm-now", title: t("ui.menu.change"), onclick: function () { choosing = "item"; side(); } }, [GameItems.icon(gwFirst(one.item)), el("span", { class: "mm-now-name", text: itemName(names[0] || "") }), explorerActionIcon("chevron")]);
     for (next++; next < now.rows * 9 && stack(next).length; next++);
     var tools = el("div", { class: "mm-now-tools" }, [tool("copy", "copy", t("ui.menu.copy"), function () { now.items[next] = screenCopy(stack(chosen)); chosen = next; changed("", true); }), tool("drop", "trash", t("ui.menu.drop"), dropItem)]);
     tools.firstChild.disabled = next >= now.rows * 9;
@@ -334,7 +334,7 @@ function openScreen(kind, stored, how) {
     var first_ = gameItems.by[names[0]], since = itemsSince(names);
     if (names.length === 1 && first_ && !first_.since && !first_.until) return;
     names.slice(1).forEach(function (id, at) {
-      node.appendChild(el("span", { class: "mm-instead" }, [GameItems.icon(id, 1), el("span", { text: itemName(id) }), el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.menu.instead.drop", { item: itemName(id) }), title: t("ui.menu.instead.drop", { item: itemName(id) }), onclick: function () { names.splice(at + 1, 1); one.item = names.join(", "); changed("", true); } }, [explorerActionIcon("close")])]));
+      node.appendChild(el("span", { class: "mm-instead" }, [GameItems.icon(id), el("span", { text: itemName(id) }), el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.menu.instead.drop", { item: itemName(id) }), title: t("ui.menu.instead.drop", { item: itemName(id) }), onclick: function () { names.splice(at + 1, 1); one.item = names.join(", "); changed("", true); } }, [explorerActionIcon("close")])]));
     });
     var words = !first_ && names.length === 1 ? names[0] === "air" ? t("ui.menu.air") : t("ui.menu.unknown") : first_ && first_.until && names.length === 1 ? t("ui.menu.until", { version: gameVersion(first_.until) }) : since && since !== Infinity ? t(names.length > 1 ? "ui.menu.since.all" : "ui.menu.since.paper", { version: gameVersion(since) }) : "";
     if (words) node.appendChild(el("span", { class: "mm-since-words", text: words }));
@@ -431,7 +431,7 @@ function openScreen(kind, stored, how) {
     function fill(id, icon, words, inside) { return m.quiet("mm-" + id, icon, words, function () { go(function () { for (var at = 0; at < now.rows * 9; at++) if (!stack(at).length && inside(at)) now.items[at] = [fresh(brush || MENU_FILLER)]; changed("", true); }); }); }
     var shelf = el("div", { class: "mm-shelf", role: "group", "aria-label": t("ui.menu.shelf") });
     MENU_SHELF.forEach(function (id) {
-      var button = el("button", { type: "button", class: "mm-pick", "data-shelf": id, "aria-pressed": String(brush === id), "aria-label": itemName(id), title: itemName(id) }, [GameItems.icon(id, 2)]);
+      var button = el("button", { type: "button", class: "mm-pick", "data-shelf": id, "aria-pressed": String(brush === id), "aria-label": itemName(id), title: itemName(id) }, [GameItems.icon(id)]);
       button.addEventListener("pointerdown", function (event) { if (!event.button) lift(event, null, id); });
       button.addEventListener("click", function () { if (dropped) return; go(function () { trying = false; brush = brush === id ? "" : id; laying(); cover(); bars(); var again = bar.querySelector('[data-shelf="' + id + '"]'); shelfAt(again); again.focus({ preventScroll: true }); }); });
       shelf.appendChild(button);

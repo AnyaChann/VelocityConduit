@@ -37,7 +37,7 @@ function itemChooser(how) {
   function tell(one) { says.textContent = itemName(one.id) + (one.until ? " · " + t("ui.menu.until", { version: gameVersion(one.until) }) : one.since ? " · " + t("ui.menu.since.short", { version: gameVersion(one.since) }) : ""); }
   function more() { // a few hundred at a time: all of them at once are slow on a phone
     found.slice(shown, shown + PAGE).forEach(function (one) {
-      var button = el("button", { type: "button", class: "mm-pick", "data-item": one.id, "aria-label": itemName(one.id), title: itemName(one.id), onclick: function () { how.take(one.id); } }, [GameItems.icon(one.id, 2)]);
+      var button = el("button", { type: "button", class: "mm-pick", "data-item": one.id, "aria-label": itemName(one.id), title: itemName(one.id), onclick: function () { how.take(one.id); } }, [GameItems.icon(one.id)]);
       button.addEventListener("pointerenter", function () { tell(one); });
       button.addEventListener("focus", function () { tell(one); });
       if (how.lift) button.addEventListener("pointerdown", function (event) { if (!event.button) how.lift(event, one.id); });

@@ -159,6 +159,18 @@ async function run(id, port) {
   await page.locator(slot(11)).last().focus(); await page.keyboard.press("Delete"); await page.waitForTimeout(100);
   say(/trống|empty/.test(await named(11)), "the Delete key takes it away", await named(11));
   say(await page.locator("#mm-find").count() === 1 && await page.locator(".mm-items .mm-pick").count() > 100, "an empty slot offers every item", await page.locator(".mm-items .mm-pick").count());
+  // every item has a picture that fills some of its 32 x 32 dots, an unknown one too; only those that look the same in the game share one
+  const icons = await page.evaluate(function (names) {
+    const empty = [], looks = {};
+    names.forEach(function (name) {
+      const dots = GameItems.picture(name).getContext("2d").getImageData(0, 0, 32, 32).data; let n = 0;
+      for (let i = 3; i < dots.length; i += 4) if (dots[i]) n++;
+      if (n < 40) empty.push(name);
+      looks[dots.join()] = 1;
+    });
+    return { all: names.length, empty: empty, looks: Object.keys(looks).length };
+  }, require("./fixtures/game-items.json").items.map(function (one) { return one.split("@")[0]; }).concat("an_item_of_tomorrow", "constructor"));
+  say(!icons.empty.length && icons.all > 1600 && icons.looks > icons.all * .9, "every item has a picture of its own", icons);
   await picture("menu-find"); found = await faults(".mm-maker", true); say(!found.length, "the search reads well", found);
   await page.fill("#mm-find", vi ? "kiếm sắt" : "iron sword"); await page.waitForTimeout(80);
   say(await page.locator(".mm-items .mm-pick").first().getAttribute("data-item") === "iron_sword", "found in one's own words");

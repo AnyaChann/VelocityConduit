@@ -25,13 +25,14 @@ var gwSmall = null;
 function gwFirst(names) { return String(names).split(",")[0].trim().toLowerCase().replace(/^minecraft:/, ""); } // the newest of several
 function gwItem(pen, one, x, y) {
   if (one.glint) {
-    gwSmall = gwSmall || document.createElement("canvas"); gwSmall.width = gwSmall.height = 16;
-    var p = gwSmall.getContext("2d"), shine = p.createLinearGradient(0, 0, 16, 16);
-    GameItems.draw(gwPen(p), gwFirst(one.item), 0, 0);
+    gwSmall = gwSmall || document.createElement("canvas"); gwSmall.width = gwSmall.height = 32;
+    var p = gwSmall.getContext("2d"), shine = p.createLinearGradient(0, 0, 32, 32);
+    p.drawImage(GameItems.picture(gwFirst(one.item)), 0, 0);
     [[0, .15], [.3, .55], [.45, .2], [.7, .6], [1, .2]].forEach(function (at) { shine.addColorStop(at[0], "rgba(170,90,255," + at[1] + ")"); });
-    p.globalCompositeOperation = "source-atop"; p.fillStyle = shine; p.fillRect(0, 0, 16, 16);
-    pen.drawImage(gwSmall, x, y);
-  } else GameItems.draw(gwPen(pen), gwFirst(one.item), x, y);
+    p.globalCompositeOperation = "source-atop"; p.fillStyle = shine; p.fillRect(0, 0, 32, 32);
+  }
+  pen.imageSmoothingEnabled = false;
+  pen.drawImage(one.glint ? gwSmall : GameItems.picture(gwFirst(one.item)), x, y, 16, 16);
   var count = Math.min(99, parseInt(gwFill(one.amount), 10) || 1);
   if (count > 1) GameScreen.write(pen, gwCells(String(count)), x + 17 - 6 * String(count).length, y + 9, 1);
 }
@@ -126,7 +127,7 @@ function gwSidebar(pen, bar) {
 
 // ---- as the picture of a moment: what draws it, for scene.over (game-screen.js)
 function gwMenu(menu) { return function (pen) { gwDim(pen); gwChest(pen, menu, GW_LEFT, gwTop(menu.rows)); }; }
-function gwBlur(pen) { pen.filter = "blur(3px)"; pen.drawImage(pen.canvas, 0, 0); pen.filter = "none"; pen.fillStyle = "rgba(0,0,0,.45)"; pen.fillRect(0, 0, 427, 240); }
+function gwBlur(pen) { pen.filter = "blur(" + 3 * pen.canvas.width / 427 + "px)"; pen.drawImage(pen.canvas, 0, 0, 427, 240); pen.filter = "none"; pen.fillStyle = "rgba(0,0,0,.45)"; pen.fillRect(0, 0, 427, 240); }
 function gwOpenDialog(dialog) { return function (pen) { gwBlur(pen); gwDialog(pen, dialog); }; }
 // The first page of a book; the game breaks its lines at 114 pixels and shows 14 of them
 function gwBook(text) {

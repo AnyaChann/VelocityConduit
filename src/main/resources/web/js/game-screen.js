@@ -366,11 +366,11 @@ var GameScreen = (function () {
     return [(W - wide_) / 2, top - 4, wide_, (place === "bossbar" ? 13 : 8 * size) + 7];
   }
 
-  // A screen in the page, as wide as its holder. It is drawn pixel by pixel and then enlarged by a whole number; where the
+  // A screen in the page, as wide as its holder. It is drawn in halves of a game pixel, for blocks have dots that small, and then enlarged; where the
   // holder is no whole number of game pixels wide, the browser makes that a little smaller, evenly.
   function mount(holder, label) {
     var small = document.createElement("canvas"), pen = small.getContext("2d"), canvas = document.createElement("canvas"), big = canvas.getContext("2d"), last = {};
-    small.width = W; small.height = H;
+    small.width = W * 2; small.height = H * 2; pen.setTransform(2, 0, 0, 2, 0, 0); pen.imageSmoothingEnabled = false;
     canvas.className = "game-canvas"; canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", label);
     holder.classList.add("game-screen");
     holder.appendChild(canvas);
