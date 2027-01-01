@@ -5,7 +5,8 @@
 // items that are pulled, painted, copied and taken away, the search over every item with the oldest game, an item for older
 // games, who sees it and what the others see, actions inside an item with a menu inside them, all parts of a dialog and a value
 // that gets another name, the lines of a sidebar, undo and redo, the keys, an entry that is opened and kept as it was, a draft
-// that refuses it, leaving without keeping it, the real game while it is made, the simulation of Show me and the dry run.
+// that refuses it, leaving without keeping it, the real game while it is made, the simulation of Show me and the dry run,
+// and the game's own pictures of the items where they are wanted.
 // At a laptop's 150% scale, on a phone, on a very small one and with a wide font, in both languages and themes.
 //
 // What a player really gets is for M43ScreensCheck and the trials with a real game. VC_WRITE=1 writes the examples of the
@@ -275,6 +276,37 @@ async function run(id, port) {
     await page.locator("#show-overlay .show-steps button").nth(1).click(); await page.waitForTimeout(200); await picture("show"); found = await faults("#show-overlay .anim-dialog", true); say(!found.length, "Show me reads well", found);
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   }
+  // ---- the game's own pictures, where config.yaml wants them: the mock's sheet has a plain square for each item but the last
+  const set = function (look) { return page.request.get(base + "/__mock/look?" + new URLSearchParams(look)); };
+  const fixture = require("./fixtures/game-items.json").items.map(function (one) { return one.split("@")[0]; }), last = fixture[fixture.length - 1];
+  const dot = function (at) { return page.evaluate(function (name) { return GameItems.picture(name).getContext("2d").getImageData(3, 3, 1, 1).data.join(); }, fixture[at]); };
+  const whole = function () { return page.evaluate(function (name) { return GameItems.picture(name).toDataURL(); }, last); };
+  await page.close(); page = await context.newPage(); page.setDefaultTimeout(8000); page.on("pageerror", function (e) { errors.push(String(e)); });
+  let fetched = 0; page.on("request", function (r) { if (/game\/pictures/.test(r.url())) fetched++; });
+  const enter = async function () { await page.goto(base + "/"); await page.waitForFunction(function () { return window.state && state.session && window.LOOK && !document.querySelector(".is-loading"); }); await page.waitForTimeout(300); };
+  await enter(); const drawings = [await dot(0), await dot(300), await whole()];
+  say(!fetched, "the game's pictures are not asked for where nobody wants them", fetched);
+  await set({ pictures: "true", "pictures-state": "unread" }); await enter(); await press("#configs-tab");
+  await page.waitForFunction(function () { return gamePictures.unread && document.querySelector(".pictures-state button:not(.hidden)"); });
+  const often = fetched; for (let i = 0; i < 12; i++) await dot(20 + i);
+  say(await dot(0) === drawings[0] && await dot(300) === drawings[1] && fetched === often, "a sheet the browser cannot read: the drawings stay, and it is not asked for again and again", [often, fetched, await page.locator(".pictures-state").textContent()]);
+  await set({ pictures: "true", "pictures-state": "failed" }); await enter();
+  const row = page.locator(".pictures-state"); await row.waitFor(); // the page comes back where it was
+  await page.waitForFunction(function () { return /piston-meta/.test(document.querySelector(".pictures-state").textContent); });
+  await row.scrollIntoViewIfNeeded(); await picture("pictures-failed");
+  say(await dot(0) === drawings[0] && await row.locator("button").isVisible(), "what went wrong is said where it is switched on, and the drawings stay", await row.textContent());
+  found = await faults(".pictures-state", true); say(!found.length, "the state reads well", found);
+  await row.locator("button").scrollIntoViewIfNeeded(); await (how.touch ? row.locator("button").tap() : row.locator("button").click());
+  await page.waitForFunction(function () { return !document.querySelector(".pictures-bar").classList.contains("hidden"); }); say(!await row.locator("button").isVisible(), "trying again shows how far it is");
+  await page.waitForFunction(function () { return gamePictures.sheet; }, null, { timeout: 30000 });
+  say(/26\.4\.1/.test(await row.textContent()) && !await row.locator(".pictures-bar").isVisible(), "and from which game they are", await row.textContent());
+  say(await dot(0) === "0,0,200,255" && await dot(300) === "44,1,200,255", "every item has the picture of its name", [await dot(0), await dot(300)]);
+  say(await whole() === drawings[2], "one that is not among them keeps its drawing");
+  await open("commands", "warp"); await add("menu", "menu"); await tap(".mm-start", 1); await tap(slot(10)); await tap("#mm-change"); await picture("pictures-items");
+  const shown = await page.evaluate(function () { return Array.from(document.querySelectorAll(".mm-items .mm-pick canvas")).slice(0, 40).map(function (c) { return c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data[2]; }); });
+  say(shown.length === 40 && shown.every(function (blue) { return blue === 200; }), "the search shows them", shown);
+  await page.evaluate(function () { applyLook(Object.assign({}, LOOK, { pictures: false })); });
+  say(await dot(0) === drawings[0] && await dot(300) === drawings[1], "switched off, the drawings are back");
   } catch (e) {
     if (pictures) await page.screenshot({ path: path.join(pictures, id + "-stopped.png") }).catch(function () {});
     say(false, "the run reached its end", String(e && e.stack).split("\n").slice(0, 6).join(" "));

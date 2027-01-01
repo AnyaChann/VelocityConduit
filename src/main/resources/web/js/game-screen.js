@@ -385,7 +385,9 @@ var GameScreen = (function () {
     var watch = new ResizeObserver(fit);
     watch.observe(holder);
     fit();
-    return { draw: draw, canvas: canvas, stop: function () { watch.disconnect(); } };
+    function again() { draw(last); } // other pictures of the items
+    document.addEventListener("vc-pictures", again);
+    return { draw: draw, canvas: canvas, stop: function () { watch.disconnect(); document.removeEventListener("vc-pictures", again); } };
   }
   return { write: write, bar: drawBar, BARS: BARS, wide: wide, put: put, length: length, wrap: wrap, mount: mount, paint: paint, at: at, box: box, light: function (name) { if (LIGHT[name]) now = name; return now; }, W: W, H: H };
 })();

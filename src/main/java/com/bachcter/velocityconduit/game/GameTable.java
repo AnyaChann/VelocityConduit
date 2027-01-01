@@ -123,6 +123,12 @@ public final class GameTable {
       return lines;
    }
 
+   /** What the newest version in the table is called. */
+   public static String newestName() {
+      Map<Integer, String> names = versionNames();
+      return names.get(java.util.Collections.max(names.keySet()));
+   }
+
    /** What people call each version it knows: the first version of the game that speaks it ({@code 773}: 1.21.9). */
    public static Map<Integer, String> versionNames() {
       Map<Integer, String> names = new LinkedHashMap<>();

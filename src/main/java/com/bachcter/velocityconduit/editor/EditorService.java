@@ -41,7 +41,7 @@ public final class EditorService {
    private static final Set<String> CONFIG_EDITABLE_KEYS = Set.of(
       "state.prune-after", "chain.max-depth", "chain.max-runs", "chain.retries",
       "chain.retry-delay", "editor.backups.max-per-file", "language.default", "language.follow-client",
-      WebLook.NORMAL, WebLook.WARNING, WebLook.CRITICAL, WebLook.GROW_TIME, WebLook.ANIMATIONS, WebLook.SLIDING
+      WebLook.NORMAL, WebLook.WARNING, WebLook.CRITICAL, WebLook.GROW_TIME, WebLook.ANIMATIONS, WebLook.SLIDING, WebLook.GAME_PICTURES
    );
    private final Map<UUID, ConfigDraft> configDrafts = new HashMap<>();
    private volatile Supplier<List<Map<String, Object>>> integrationsView = List::of;
@@ -473,7 +473,7 @@ public final class EditorService {
          if (!CONFIG_EDITABLE_KEYS.contains(key)) {
             throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configurationFieldReadOnlySupported", "key", key));
          }
-         if (key.equals("language.follow-client") || key.equals(WebLook.ANIMATIONS) || key.equals(WebLook.SLIDING)) {
+         if (key.equals("language.follow-client") || key.equals(WebLook.ANIMATIONS) || key.equals(WebLook.SLIDING) || key.equals(WebLook.GAME_PICTURES)) {
             if (!(raw instanceof Boolean flag)) {
                throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configBoolean", "key", key));
             }
@@ -588,6 +588,7 @@ public final class EditorService {
       values.put(WebLook.GROW_TIME, look.growTime());
       values.put(WebLook.ANIMATIONS, look.animations());
       values.put(WebLook.SLIDING, look.sliding());
+      values.put(WebLook.GAME_PICTURES, look.gamePictures());
    }
 
    private static Object displayConfigValue(Object value) {

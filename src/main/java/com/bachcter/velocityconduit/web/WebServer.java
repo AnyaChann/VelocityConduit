@@ -220,6 +220,52 @@ public final class WebServer {
       this.look = look;
    }
 
+   private volatile com.bachcter.velocityconduit.pictures.GamePictures pictures;
+
+   /** The game's own pictures of its items, where they are wanted. */
+   public void setPictures(com.bachcter.velocityconduit.pictures.GamePictures pictures) {
+      this.pictures = pictures;
+   }
+
+   /** What there is of them, the sheet itself, or once more after a failure. */
+   private void handlePictures(HttpExchange exchange, String method, String path, EditorActor actor) throws IOException {
+      com.bachcter.velocityconduit.pictures.GamePictures now = this.pictures;
+      if (now == null) {
+         this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.found"));
+      } else if (path.equals(GameItems.PICTURES)) {
+         if (method.equals("POST")) {
+            if (!EditorPermission.canEdit(actor)) {
+               this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+               return;
+            }
+            now.again();
+         } else {
+            this.requireMethod(exchange, method, "GET");
+         }
+         this.send(exchange, 200, now.status(), null);
+      } else {
+         this.requireMethod(exchange, method, "GET");
+         byte[] png = now.png();
+         if (png == null) {
+            this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.found"));
+            return;
+         }
+         String etag = entityTag(png);
+         Headers headers = exchange.getResponseHeaders();
+         headers.set("Content-Type", "image/png");
+         headers.set("Cache-Control", "private, no-cache");
+         headers.set("ETag", etag);
+         if (matchesIfNoneMatch(exchange, etag)) {
+            exchange.sendResponseHeaders(304, -1);
+            return;
+         }
+         exchange.sendResponseHeaders(200, png.length);
+         try (OutputStream out = exchange.getResponseBody()) {
+            out.write(png);
+         }
+      }
+   }
+
    /** M40a: what the plugin says about itself on the Overview page. */
    public void setOverview(OverviewFacts facts) {
       this.overviewRoutes.facts(facts);
@@ -1664,6 +1710,11 @@ public final class WebServer {
       if (path.equals(GameItems.PATH)) {
          this.requireMethod(exchange, method, "GET");
          this.send(exchange, 200, GameItems.page(), null);
+         return;
+      }
+
+      if (path.equals(GameItems.PICTURES) || path.equals(GameItems.PICTURES + ".png")) {
+         this.handlePictures(exchange, method, path, actor);
          return;
       }
 

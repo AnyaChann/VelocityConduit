@@ -23,7 +23,7 @@ Bản cài mới có sẵn mỗi thứ một ví dụ: gõ `/menu`, `/feedback`,
 - **Xếp nhanh.** Lấy một món ở **Món hay dùng** rồi rê qua nhiều ô. **Viền** và **Lấp ô trống** đặt các tấm kính, **Chia đều các món** đặt các món cách đều nhau. Phím mũi tên đi từ ô này sang ô khác, **Delete** xoá món trong ô, **Ctrl+Z** lùi lại một bước.
 - **Đủ món của mọi phiên bản.** Ô tìm biết các món của từng bản game từ 1.8, và cho biết món có từ bản nào. Đặt **Bản game cũ nhất cần hỗ trợ** thì chỉ những món bản đó có mới được đưa ra. Với món mới hơn, **Thêm món thay cho game cũ** cho người chơi bản cũ một món hợp lý.
 - **Phiên bản được tính là của từng người chơi.** Các server có thể chạy phiên bản khác nhau: mỗi người thấy những món mà game của chính họ có. Có ViaVersion trên proxy thì cũng vậy.
-- **Hình các món là hình vẽ riêng cho VelocityConduit.** Chúng theo sát hình dáng và màu sắc trong game nên dễ nhận ra từng món; trong game, người chơi thấy hình của game hoặc của gói tài nguyên họ dùng.
+- **Hình các món là hình vẽ riêng cho VelocityConduit.** Chúng theo sát hình dáng và màu sắc trong game nên dễ nhận ra từng món; trong game, người chơi thấy hình của game hoặc của gói tài nguyên họ dùng. Muốn thấy hình thật của game ngay ở đây, hãy bật **Hình thật của game** trong [Cấu hình](configs).
 
 ## Menu
 

@@ -167,21 +167,25 @@ var GameItems = (function () {
     return one || B.of(name);
   }
   function clean(name) { return String(name || "").replace(/^minecraft:/, "") || "stone"; }
-  // Each is worked out once: a picture of 32 x 32, for a block has dots half as large as those of other things
+  // Each is worked out once: the game's own where it is there (game-pictures.js), or a picture of 32 x 32, for a block has dots half as large as those of other things
   function picture(name) {
     name = clean(name);
     if (KEPT[name]) return KEPT[name];
     var canvas = document.createElement("canvas"), pen = canvas.getContext("2d");
     canvas.width = canvas.height = 32;
-    known(name)(function (colour, x, y, w, h) { pen.fillStyle = colour; pen.fillRect(x * 2, y * 2, w * 2, h * 2); }, 0, 0);
+    if (!drawGamePicture(pen, name)) known(name)(function (colour, x, y, w, h) { pen.fillStyle = colour; pen.fillRect(x * 2, y * 2, w * 2, h * 2); }, 0, 0);
     return (KEPT[name] = canvas);
   }
+  document.addEventListener("vc-pictures", function () { // the game's own have come, or are not wanted any more
+    KEPT = Object.create(null);
+    document.querySelectorAll(".mm-pic[data-of]").forEach(function (canvas) { var pen = canvas.getContext("2d"); pen.clearRect(0, 0, 32, 32); pen.drawImage(picture(canvas.dataset.of), 0, 0); });
+  });
   return {
     picture: picture,
     // the same as one of its own, for lists
     icon: function (name) {
       var canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 32; canvas.className = "mm-pic"; canvas.setAttribute("aria-hidden", "true");
+      canvas.width = canvas.height = 32; canvas.className = "mm-pic"; canvas.dataset.of = name; canvas.setAttribute("aria-hidden", "true");
       canvas.getContext("2d").drawImage(picture(name), 0, 0);
       return canvas;
     },

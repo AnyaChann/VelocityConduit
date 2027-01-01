@@ -1258,8 +1258,11 @@ M10-specific proxy scenarios and current real-browser acceptance are not documen
 | `editor.look.grow-time` | how long the page takes to grow after signing in, `0s` to `10s`; `0s` shows it at once | `2.5s` |
 | `editor.look.animations` | `false`: nothing in Weditor moves, as with the system's setting for less motion | `true` |
 | `editor.look.sliding` | `false`: the line, its rings and the search are at once where they belong | `true` |
+| `editor.look.game-pictures` | `true`: the items in the menu creator look exactly as in the game; see below | `false` |
 
 A colour needs quotes, because `#` begins a comment in YAML. Where it would be hard to see on the light or the dark theme, a darker or lighter tone of it is used there. A value that cannot be read is reported and its default is used; nothing else is affected. These can be edited in the **Configs** tab, which shows them on the page at once; after `/velocityconduit reload` an open page has them when it is loaded again.
+
+With `game-pictures: true` the proxy fetches the game's own file from Mojang once (about 40 MB, from `piston-meta.mojang.com` and `piston-data.mojang.com`, in the version the plugin knows last), checks its SHA-1, paints a picture of every item from it into `.internal/game-pictures/` (about 1 MB) and deletes the game again. Only people who are signed in to Weditor get the pictures. Setting it to `true` means that you accept [Minecraft's terms](https://www.minecraft.net/eula); the plugin itself contains none of the game's pictures. While they are missing, and for an item that is not among them, Weditor shows its own drawings. A plugin version with newer items fetches once more. `false` deletes the pictures.
 
 `state.prune-after` in `config.yaml` (default `off`) removes players absent longer than the threshold (minimum `1d`, e.g. `365d`). Trade-off: a removed player who returns is treated as new.
 

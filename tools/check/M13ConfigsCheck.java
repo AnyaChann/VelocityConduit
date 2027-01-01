@@ -297,6 +297,7 @@ public final class M13ConfigsCheck {
           grow-time: 800ms
           animations: true
           sliding: false
+          game-pictures: false
       """;
 
    private static WebLook lookOf(String lines, Problems problems) throws Exception {
@@ -309,9 +310,9 @@ public final class M13ConfigsCheck {
       WebLook bundled = WebLook.parse(YamlDocument.create(WebLook.class.getResourceAsStream("/config.yaml")), none);
       check(bundled.equals(WebLook.DEFAULTS) && none.size() == 0, "and so has the file the plugin brings: " + bundled);
       Problems wrong = new Problems();
-      WebLook fallen = lookOf("    colors:\n      normal: #2fb5ea\n      warning: red\n      critical: \"#111111 #222222 #333333\"\n    grow-time: 11s\n    animations: maybe\n", wrong);
+      WebLook fallen = lookOf("    colors:\n      normal: #2fb5ea\n      warning: red\n      critical: \"#111111 #222222 #333333\"\n    grow-time: 11s\n    animations: maybe\n    game-pictures: perhaps\n", wrong);
       String said = wrong.entries().toString();
-      check(fallen.equals(WebLook.DEFAULTS) && wrong.size() == 5 && !wrong.hasErrors(), "what cannot be read is reported, the default stands, and nothing else suffers: " + wrong.size());
+      check(fallen.equals(WebLook.DEFAULTS) && wrong.size() == 6 && !wrong.hasErrors(), "what cannot be read is reported, the default stands, and nothing else suffers: " + wrong.size());
       check(said.contains("Write a colour in quotes"), "a colour without quotes, which YAML takes for a comment, says so");
       check(lookOf("    grow-time: 0\n", none).growMillis() == 0 && lookOf("    grow-time: 1.5s\n", none).growTime().equals("1.5s") && lookOf("    grow-time: 10s\n", none).growMillis() == 10_000 && none.size() == 0, "the time may be a plain 0, and is at most ten seconds");
 
@@ -324,15 +325,15 @@ public final class M13ConfigsCheck {
       Map<String, Object> effective = (Map<String, Object>)snapshot.get("effective");
       check("#fff".equals(effective.get(WebLook.WARNING)) && "#ff8a5c #f5307a".equals(effective.get(WebLook.CRITICAL)) && "800ms".equals(effective.get(WebLook.GROW_TIME))
          && Boolean.FALSE.equals(effective.get(WebLook.SLIDING)) && "2.5s".equals(((Map<String, Object>)snapshot.get("defaults")).get(WebLook.GROW_TIME)), "the tab gets the values as they are read: " + effective);
-      Map<String, Object> review = openAndReview(service, actor, snapshot, Map.of(WebLook.NORMAL, " #2FB5EA  #3ddc84 ", WebLook.GROW_TIME, "3s", WebLook.ANIMATIONS, false));
+      Map<String, Object> review = openAndReview(service, actor, snapshot, Map.of(WebLook.NORMAL, " #2FB5EA  #3ddc84 ", WebLook.GROW_TIME, "3s", WebLook.ANIMATIONS, false, WebLook.GAME_PICTURES, true));
       ManagedFileWriter.Outcome outcome = service.applyConfigDraft(actor, ((Number)review.get("revision")).intValue(), String.valueOf(review.get("reviewToken")), true);
       String written = Files.readString(target, StandardCharsets.UTF_8);
       Problems after = new Problems();
       WebLook now = WebLook.parse(YamlDocument.create(new ByteArrayInputStream(written.getBytes(StandardCharsets.UTF_8))), after);
-      check(outcome.saved() && now.equals(new WebLook("#2fb5ea #3ddc84", "#fff", "#ff8a5c #f5307a", 3000, false, false)) && after.size() == 0, "a colour from the tab is written so that YAML reads it as one: " + now);
+      check(outcome.saved() && now.equals(new WebLook("#2fb5ea #3ddc84", "#fff", "#ff8a5c #f5307a", 3000, false, false, true)) && after.size() == 0, "a colour from the tab is written so that YAML reads it as one: " + now);
       check(written.contains("# the line") && written.contains("warning: \"#FFF\""), "and nothing beside it changes");
       check(((Map<String, Object>)service.configSnapshot(actor).get("look")).equals(now.toMap()), "the page gets its new look with the answer");
-      for (Map<String, Object> bad : List.of(change(WebLook.NORMAL, "red"), change(WebLook.NORMAL, "#12345"), change(WebLook.NORMAL, "#111 #222 #333"), change(WebLook.NORMAL, "\"><script>"), change(WebLook.GROW_TIME, "11s"), change(WebLook.GROW_TIME, "soon"), change(WebLook.SLIDING, "yes"))) {
+      for (Map<String, Object> bad : List.of(change(WebLook.NORMAL, "red"), change(WebLook.NORMAL, "#12345"), change(WebLook.NORMAL, "#111 #222 #333"), change(WebLook.NORMAL, "\"><script>"), change(WebLook.GROW_TIME, "11s"), change(WebLook.GROW_TIME, "soon"), change(WebLook.SLIDING, "yes"), change(WebLook.GAME_PICTURES, "yes"))) {
          boolean refused = false;
          try {
             service.openConfigDraft(actor, String.valueOf(service.configSnapshot(actor).get("fingerprint")), bad);

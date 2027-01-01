@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.16.4 — Items you know (Release, 2027-01-02)
+
+Weditor only, and one new switch. Nothing to change in your files. Still an open beta.
+
+**The game's own pictures**
+- Switch on **The game's own pictures** in Configs (`editor.look.game-pictures`, off at first) and the items in the menu creator
+  and on the game screen look exactly as they do in the game.
+- The proxy then fetches the game from Mojang once (about 40 MB), paints the pictures from it, keeps them in
+  `.internal/game-pictures/` (under 1 MB) and deletes the game's file. With the switch you accept Minecraft's terms. Nothing of
+  the game is in the plugin, and nothing is fetched while it is off.
+- Configs shows how far it is. Whatever is missing, Weditor's own drawings take its place: for all items when Mojang cannot be
+  reached or the game cannot be read (Configs says why and offers **Try again**), and for a single one that the game's file does
+  not hold completely or in a form known here. A version Mojang does not list is replaced by its newest release.
+
+**Weditor's own drawings**
+- All 1,689 items are drawn again and look much more like those of the game: tools, armour, food, spawn eggs, music discs and the
+  rest in their own shape and colours, and blocks as they lie in a slot: stairs, slabs, fences, doors, chests, heads, beds.
+- They are larger in the search and on the shelf of the menu creator, and blocks are sharper on the game screen.
+- An item of a newer game than this list knows still gets a drawing that fits its name.
+
 ## 1.16.3 — On the line (Release, 2027-01-01)
 
 Weditor only. Nothing to change in your files. Still an open beta.

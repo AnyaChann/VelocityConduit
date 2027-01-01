@@ -421,6 +421,16 @@ configs:
     lookAnimationsHelp: "Off: nothing in Weditor moves. What it shows of the game still does."
     lookSliding: "Sliding"
     lookSlidingHelp: "On: the line, its rings and the search slide to what you open, and parts open and close in one movement. Off: all of it is there at once."
+    lookPictures: "The game's own pictures"
+    lookPicturesHelp: "On: the items in the menu creator look exactly as in the game. The proxy fetches the game from Mojang once, about 40 MB, and keeps only the pictures. With this you accept Minecraft's terms (minecraft.net/eula)."
+  pictures:
+    asking: "Asking Mojang…"
+    loading: "{have} of {size} MB"
+    painting: "Painting the items…"
+    ready: "Ready, from Minecraft {version}"
+    failed: "{error}. Weditor's own drawings are shown meanwhile."
+    unread: "This browser could not load the pictures, so Weditor's own drawings are shown."
+    again: "Try again"
   look:
     from: "Where the line begins"
     to: "Where it ends"
@@ -1781,7 +1791,13 @@ diag:
     colour: "'{key}' is not a colour: '{raw}'; Weditor's own is used (write \"#2fb5ea\", or two of them: \"#2fb5ea #3ddc84\")"
     colourNeedsQuotes: "'{key}' is empty, so Weditor's own colour is used. Write a colour in quotes, \"#2fb5ea\": without them YAML takes # for the start of a comment"
     growTime: "'{key}' must be a time from 0s to 10s, such as 2.5s (got '{raw}'); {default} is used"
-    flag: "'{key}' must be true or false (got '{raw}'); true is used"
+    flag: "'{key}' must be true or false (got '{raw}'); {default} is used"
+  pictures:
+    unreachable: "{host} could not be reached ({error})"
+    unknownAnswer: "Mojang's list of versions could not be read"
+    otherFile: "The file that arrived is not the one Mojang lists"
+    noRoom: "The file could not be written to the plugin's folder ({error})"
+    notPainted: "The pictures could not be made from the game ({error})"
   webConfig:
     editorWebSectionWebEditor: "'editor.web' must be a section; the web editor keeps its safe defaults"
     editorWebPublicBaseUrl: "'editor.web.public-base-url' '{value}' must be an absolute URL without a path (for example https://mc.example.com); using the default"
@@ -5825,6 +5841,11 @@ runtime:
     velocity: "this build of Velocity works differently inside, so menus, dialogs, sidebars and books cannot be shown (missing: {missing})"
     version: "VelocityConduit does not know Minecraft {version} yet, so it cannot show this there; a newer VelocityConduit may"
 log:
+  pictures:
+    loading: "Fetching Minecraft {version} from Mojang for the pictures of its items (editor.look.game-pictures)"
+    ready: "The pictures of {count} items of Minecraft {version} are ready for Weditor"
+    failed: "Weditor keeps its own drawings of the items: {error}"
+    unwritten: "The pictures of the items could not be saved and are fetched again at the next start: {error}"
   show:
     failed: "A step of a preview could not be shown"
   addon:

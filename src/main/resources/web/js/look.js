@@ -15,7 +15,8 @@ function lookOf(given) {
     colors: { normal: colours.normal || "auto", warning: colours.warning || "auto", critical: colours.critical || "auto" },
     grow: given && given.grow >= 0 ? +given.grow : 2500,
     animations: !given || given.animations !== false,
-    sliding: !given || given.sliding !== false
+    sliding: !given || given.sliding !== false,
+    pictures: !!given && given.pictures === true
   };
 }
 
@@ -52,6 +53,7 @@ function lookTones(colours, theme) {
 function applyLook(given) {
   var root = document.documentElement, link = document.querySelector('link[rel="stylesheet"]'), sheet = null;
   LOOK = lookOf(given);
+  if (typeof gamePicturesLook === "function") gamePicturesLook();
   root.toggleAttribute("data-still", !LOOK.animations);
   root.toggleAttribute("data-no-slide", !LOOK.sliding);
   try { sheet = link && link.sheet && link.sheet.cssRules && link.sheet; } catch (ignored) {}

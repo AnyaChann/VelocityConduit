@@ -121,6 +121,12 @@ editor:
     animations: true
     # false: the line, its rings and the search are at once where they belong instead of sliding there.
     sliding: true
+    # The items in the menu creator have drawings of Weditor's own. true: they look exactly as in the game. The plugin
+    # contains none of the game's pictures, so the proxy then fetches the game itself from Mojang once (about 40 MB, from
+    # piston-meta.mojang.com and piston-data.mojang.com), paints the pictures from it into .internal/game-pictures/ (about
+    # 1 MB) and deletes it again. By setting this to true you accept Minecraft's terms, https://www.minecraft.net/eula.
+    # false deletes the pictures.
+    game-pictures: false
 
   web:
     # Visual web editor. enabled permits use but opens nothing at proxy startup; run /velocityconduit weditor to open

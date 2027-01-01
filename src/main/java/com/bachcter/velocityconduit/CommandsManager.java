@@ -450,6 +450,7 @@ public class CommandsManager {
       if (web != null) {
          web.reconcile();
       }
+      this.plugin.wantGamePictures();
    }
 
    /** Startup-only report; reloads keep the concise existing diagnostic format. */

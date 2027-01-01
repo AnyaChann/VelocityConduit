@@ -21,11 +21,12 @@ import java.util.regex.Pattern;
  * @param growMillis how long the page takes to grow out of the name after signing in; 0 = it is there at once
  * @param animations whether anything in Weditor moves
  * @param sliding    whether what goes from one place to another slides there
+ * @param gamePictures whether the items are shown with the game's own pictures, which the proxy fetches from Mojang
  */
-public record WebLook(String normal, String warning, String critical, long growMillis, boolean animations, boolean sliding) {
+public record WebLook(String normal, String warning, String critical, long growMillis, boolean animations, boolean sliding, boolean gamePictures) {
    public static final String AUTO = "auto";
    public static final long MAX_GROW_MILLIS = 10_000L;
-   public static final WebLook DEFAULTS = new WebLook(AUTO, AUTO, AUTO, 2_500L, true, true);
+   public static final WebLook DEFAULTS = new WebLook(AUTO, AUTO, AUTO, 2_500L, true, true, false);
 
    public static final String NORMAL = "editor.look.colors.normal";
    public static final String WARNING = "editor.look.colors.warning";
@@ -33,13 +34,14 @@ public record WebLook(String normal, String warning, String critical, long growM
    public static final String GROW_TIME = "editor.look.grow-time";
    public static final String ANIMATIONS = "editor.look.animations";
    public static final String SLIDING = "editor.look.sliding";
+   public static final String GAME_PICTURES = "editor.look.game-pictures";
 
    private static final Pattern COLOUR = Pattern.compile("#(?:[0-9a-f]{3}|[0-9a-f]{6})");
 
    public static WebLook parse(Section config, Problems problems) {
       return new WebLook(
          colour(config, NORMAL, problems), colour(config, WARNING, problems), colour(config, CRITICAL, problems),
-         growTime(config, problems), flag(config, ANIMATIONS, problems), flag(config, SLIDING, problems)
+         growTime(config, problems), flag(config, ANIMATIONS, true, problems), flag(config, SLIDING, true, problems), flag(config, GAME_PICTURES, false, problems)
       );
    }
 
@@ -83,6 +85,7 @@ public record WebLook(String normal, String warning, String critical, long growM
       out.put("grow", this.growMillis);
       out.put("animations", this.animations);
       out.put("sliding", this.sliding);
+      out.put("pictures", this.gamePictures);
       return out;
    }
 
@@ -123,11 +126,11 @@ public record WebLook(String normal, String warning, String critical, long growM
       return millis;
    }
 
-   private static boolean flag(Section config, String key, Problems problems) {
+   private static boolean flag(Section config, String key, boolean otherwise, Problems problems) {
       Object raw = config.get(key);
       if (raw != null && !(raw instanceof Boolean)) {
-         problems.warn("config.yaml", Text.of("diag.webLook.flag", "key", key, "raw", raw));
+         problems.warn("config.yaml", Text.of("diag.webLook.flag", "key", key, "raw", raw, "default", otherwise));
       }
-      return !(raw instanceof Boolean flag) || flag;
+      return raw instanceof Boolean flag ? flag : otherwise;
    }
 }

@@ -20,6 +20,7 @@ Thẻ **Cấu hình** trong Weditor cho phép bạn chỉnh sửa một số thi
 | Thời gian trang mọc ra | `editor.look.grow-time` | 0s–10s | 2.5s |
 | Chuyển động | `editor.look.animations` | bật hoặc tắt | bật |
 | Hiệu ứng trượt | `editor.look.sliding` | bật hoặc tắt | bật |
+| Hình thật của game | `editor.look.game-pictures` | bật hoặc tắt | tắt |
 
 Với mỗi thiết lập, Weditor hiển thị mô tả, giá trị hiện tại, giá trị mặc định và phạm vi giá trị được chấp nhận. Nếu một khoá chưa có trong file, plugin vẫn sử dụng giá trị mặc định. Weditor sẽ ghi rõ trường hợp này để bạn không nhầm rằng giá trị mặc định đã được lưu trong file.
 
@@ -31,6 +32,7 @@ Sau khi nâng cấp, mỗi lần khởi động plugin sẽ thêm vào `config.y
 - **Thời gian trang mọc ra.** Sau khi đăng nhập, trang mọc ra từ chữ VelocityConduit. Nút **Xem thử** cho trang bạn đang mở mọc ra đúng trong thời gian vừa viết. `0s` là hiện tất cả ngay. Dù đặt bao lâu, chỉ cần bấm chuột, gõ phím hoặc lăn chuột là cả trang hiện ra.
 - **Chuyển động** tắt: không gì trong Weditor chuyển động. Phần mô phỏng trong game, như **Xem trong game**, vẫn chạy. Máy tính đã đặt giảm chuyển động thì luôn như vậy.
 - **Hiệu ứng trượt** tắt: đường sáng, các vòng tròn, ô tìm kiếm và các phần đóng mở có mặt ngay ở chỗ của chúng.
+- **Hình thật của game** bật: các món trong trình tạo menu hiện đúng như trong game. Plugin không chứa hình nào của game. Proxy tải bản game từ Mojang một lần, khoảng 40 MB, tạo hình từ đó, khoảng 1 MB, rồi xoá bản game; dưới công tắc bạn thấy đã tải tới đâu. Khi bật, bạn đồng ý với [điều khoản của Minecraft](https://www.minecraft.net/eula). Nếu không kết nối được tới Mojang, Weditor giữ hình vẽ riêng và nút **Thử lại** sẽ tải lần nữa. Tắt thì các hình bị xoá.
 
 Các thiết lập này áp dụng cho mọi người mở Weditor trên proxy này. Trong `config.yaml`, màu phải nằm trong dấu ngoặc kép, `normal: "#2fb5ea"`: không có ngoặc thì YAML coi `#` là bắt đầu ghi chú.
 

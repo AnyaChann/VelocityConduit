@@ -70,7 +70,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.16.3";
+   public static final String VERSION = "1.16.4";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -89,6 +89,7 @@ public class VelocityConduit {
    EditorBrowser editorBrowser;
    private com.bachcter.velocityconduit.editor.ShowMe showMe;
    WebServer webServer;
+   private com.bachcter.velocityconduit.pictures.GamePictures gamePictures;
    private EditorCommand editorCommand;
    /** M34a: the built /velocityconduit node, for /vc help and for the answer to an unknown subcommand. */
    private volatile com.mojang.brigadier.tree.CommandNode<CommandSource> rootNode;
@@ -369,6 +370,11 @@ public class VelocityConduit {
          this.logger::warn
       );
       this.webServer.setLook(this.configManager::getWebLook);
+      this.gamePictures = new com.bachcter.velocityconduit.pictures.GamePictures(
+         InternalFiles.directory(this.dataDirectory).resolve("game-pictures"), com.bachcter.velocityconduit.game.GameTable.newestName(),
+         () -> com.bachcter.velocityconduit.game.GameTable.itemSpans().keySet().stream().toList(), this.logger::info, this.logger::warn);
+      this.webServer.setPictures(this.gamePictures);
+      this.wantGamePictures();
       this.webServer.setLiveFacts(new ProxyLiveFacts(this.proxy));
       // M40b: Show me, from Weditor and from chat
       this.showMe = new com.bachcter.velocityconduit.editor.ShowMe(
@@ -749,6 +755,10 @@ public class VelocityConduit {
          this.webServer.stop();
       }
 
+      if (this.gamePictures != null) {
+         this.gamePictures.stop();
+      }
+
       com.bachcter.velocityconduit.animation.Animations.all().stop();
       com.bachcter.velocityconduit.actions.LiveScreens.all().stop();
       com.bachcter.velocityconduit.game.Screens.all().stop();
@@ -862,6 +872,13 @@ public class VelocityConduit {
 
    public EditorBrowser getEditorBrowser() {
       return this.editorBrowser;
+   }
+
+   /** Fetches the game's own pictures of its items where config.yaml wants them, and takes them away where it does not. */
+   void wantGamePictures() {
+      if (this.gamePictures != null) {
+         this.gamePictures.want(this.configManager.getWebLook().gamePictures());
+      }
    }
 
    /** The web editor listener, so a reload can reconcile it with the freshly parsed {@code editor.web} config. */

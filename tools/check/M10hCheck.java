@@ -412,7 +412,7 @@ public class M10hCheck {
          check(index.body().contains("href=\"/style.css\""), "index references CSS without a version suffix");
          // M42: how it looks here (editor.look) stands on the page, so that nothing else is seen first
          check(index.body().contains("<body data-look=\"{&quot;colors&quot;:{&quot;normal&quot;:&quot;auto&quot;"), "the page says how it looks");
-         harness.server.setLook(() -> new com.bachcter.velocityconduit.web.WebLook("#2fb5ea #3ddc84", "auto", "auto", 0L, false, true));
+         harness.server.setLook(() -> new com.bachcter.velocityconduit.web.WebLook("#2fb5ea #3ddc84", "auto", "auto", 0L, false, true, false));
          HttpResponse<String> other = harness.getWithHeader("/", "If-None-Match", index.headers().firstValue("etag").orElse(""));
          check(other.statusCode() == 200 && other.body().contains("&quot;#2fb5ea #3ddc84&quot;") && other.body().contains("&quot;grow&quot;:0,&quot;animations&quot;:false"),
             "and after a change a browser that has the old page gets the new one");

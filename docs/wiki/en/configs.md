@@ -20,6 +20,7 @@ The **Configs** tab edits a fixed list of settings in the plugin's `config.yaml`
 | Time the page takes to grow | `editor.look.grow-time` | 0s–10s | 2.5s |
 | Animations | `editor.look.animations` | on or off | on |
 | Sliding | `editor.look.sliding` | on or off | on |
+| The game's own pictures | `editor.look.game-pictures` | on or off | off |
 
 Each field shows its description, the current value, the default and the allowed range. A key that is absent from the file uses its default; the tab says so instead of pretending the default is written in the file.
 
@@ -31,6 +32,7 @@ After an upgrade the plugin adds the settings the new version brings to your `co
 - **Time the page takes to grow.** After signing in the page grows out of the name. **Try it** lets the page you are on grow in the time you wrote. `0s` shows everything at once. Whatever the time is, a click, a key or the wheel shows the whole page.
 - **Animations** off: nothing in Weditor moves. What it shows of the game, such as **Show me**, still does. A computer that is set to reduce motion has this anyway.
 - **Sliding** off: the line, its rings, the search and what opens or closes are at once where they belong.
+- **The game's own pictures** on: the items in the menu creator look exactly as in the game. The plugin contains none of these pictures. The proxy fetches the game from Mojang once, about 40 MB, makes the pictures from it, about 1 MB, and deletes the game again; below the switch you see how far it is. With this you accept [Minecraft's terms](https://www.minecraft.net/eula). If Mojang cannot be reached, Weditor keeps its own drawings and **Try again** asks once more. Off deletes the pictures.
 
 These hold for everyone who opens Weditor on this proxy. In `config.yaml` a colour needs quotes, `normal: "#2fb5ea"`: without them YAML takes `#` for the start of a comment.
 

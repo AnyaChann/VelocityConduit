@@ -20,6 +20,7 @@ var CONFIG_FIELD_DEFS = [
   { key: "editor.look.grow-time", label: "configs.field.lookGrowTime", group: "look", type: "growth", placeholder: "2.5s", help: "configs.field.lookGrowTimeHelp" },
   { key: "editor.look.animations", label: "configs.field.lookAnimations", group: "look", type: "boolean", help: "configs.field.lookAnimationsHelp" },
   { key: "editor.look.sliding", label: "configs.field.lookSliding", group: "look", type: "boolean", help: "configs.field.lookSlidingHelp" },
+  { key: "editor.look.game-pictures", label: "configs.field.lookPictures", group: "look", type: "boolean", help: "configs.field.lookPicturesHelp" },
   { key: "state.prune-after", label: "configs.field.pruneAfter", group: "state", type: "text", placeholder: "off / 365d", help: "configs.field.pruneAfterHelp" },
   { key: "chain.max-depth", label: "configs.field.maxDepth", group: "chains", type: "number", min: 1, max: 1000, step: 1, help: "configs.field.maxDepthHelp" },
   { key: "chain.max-runs", label: "configs.field.maxRuns", group: "chains", type: "number", min: 0, max: 100000, step: 1, none: "configs.field.maxRunsNone", help: "configs.field.maxRunsHelp" },
@@ -137,7 +138,7 @@ function configText(value) {
 
 function configShow(value) {
   var text = configText(value);
-  return text === "" ? t("configs.empty") : text;
+  return text === "" ? t("configs.empty") : text === "true" ? t("configs.on") : text === "false" ? t("configs.off") : text;
 }
 
 function configCurrentValue(key) {
@@ -381,6 +382,7 @@ function renderConfigField(field, snapshot) {
     meta.appendChild(el("span", { class: "config-effective", text: t("configs.effective", { value: configShow(effective[field.key]) }) }));
   }
   control.appendChild(meta);
+  if (field.key === "editor.look.game-pictures" && gamePicturesWanted()) control.appendChild(gamePicturesRow(snapshot.canEditPermission));
 
   row.appendChild(copy);
   row.appendChild(control);

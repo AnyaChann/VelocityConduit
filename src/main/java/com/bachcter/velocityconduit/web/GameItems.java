@@ -12,6 +12,7 @@ import java.util.Map;
  */
 public final class GameItems {
    static final String PATH = "/api/game/items";
+   static final String PICTURES = "/api/game/pictures";
    private static volatile Map<String, Object> page;
 
    private GameItems() {

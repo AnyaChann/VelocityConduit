@@ -419,6 +419,16 @@ configs:
     lookAnimationsHelp: "Tắt: không gì trong Weditor chuyển động. Phần mô phỏng trong game vẫn chạy."
     lookSliding: "Hiệu ứng trượt"
     lookSlidingHelp: "Bật: đường sáng, các vòng tròn và ô tìm kiếm trượt tới chỗ bạn mở, các phần đóng mở có chuyển động. Tắt: có mặt ngay ở đó."
+    lookPictures: "Hình thật của game"
+    lookPicturesHelp: "Bật: các món trong trình tạo menu hiện đúng như trong game. Proxy tải bản game từ Mojang một lần, khoảng 40 MB, và chỉ giữ lại các hình. Khi bật, bạn đồng ý với điều khoản của Minecraft (minecraft.net/eula)."
+  pictures:
+    asking: "Đang hỏi Mojang…"
+    loading: "{have} / {size} MB"
+    painting: "Đang vẽ các món…"
+    ready: "Đã có, từ Minecraft {version}"
+    failed: "{error}. Trong lúc đó, Weditor dùng hình vẽ riêng."
+    unread: "Trình duyệt này không tải được các hình, nên Weditor dùng hình vẽ riêng."
+    again: "Thử lại"
   look:
     from: "Màu đầu đường"
     to: "Màu cuối đường"
@@ -1779,7 +1789,13 @@ diag:
     colour: "'{key}' không phải là màu: '{raw}'; dùng màu của Weditor (viết \"#2fb5ea\", hoặc hai màu: \"#2fb5ea #3ddc84\")"
     colourNeedsQuotes: "'{key}' đang trống nên dùng màu của Weditor. Hãy viết màu trong dấu ngoặc kép, \"#2fb5ea\": không có ngoặc thì YAML coi # là bắt đầu ghi chú"
     growTime: "'{key}' phải là thời gian từ 0s đến 10s, ví dụ 2.5s (nhận được '{raw}'); dùng {default}"
-    flag: "'{key}' phải là true hoặc false (nhận được '{raw}'); dùng true"
+    flag: "'{key}' phải là true hoặc false (nhận được '{raw}'); dùng {default}"
+  pictures:
+    unreachable: "Không kết nối được tới {host} ({error})"
+    unknownAnswer: "Không đọc được danh sách phiên bản của Mojang"
+    otherFile: "File nhận được không phải file Mojang công bố"
+    noRoom: "Không ghi được file vào thư mục của plugin ({error})"
+    notPainted: "Không tạo được hình từ bản game ({error})"
   webConfig:
     editorWebSectionWebEditor: "'editor.web' phải là một section; trình chỉnh sửa web giữ các giá trị mặc định an toàn"
     editorWebPublicBaseUrl: "'editor.web.public-base-url' '{value}' phải là URL tuyệt đối không có đường dẫn (ví dụ https://mc.example.com); dùng giá trị mặc định"
@@ -7166,6 +7182,11 @@ runtime:
     velocity: "bản Velocity này có phần bên trong khác, nên không hiện được menu, hộp thoại, bảng bên phải và sách (thiếu: {missing})"
     version: "VelocityConduit chưa biết Minecraft {version} nên chưa hiện được ở đó; bản VelocityConduit mới hơn có thể đã biết"
 log:
+  pictures:
+    loading: "Đang tải Minecraft {version} từ Mojang để lấy hình các món (editor.look.game-pictures)"
+    ready: "Hình của {count} món trong Minecraft {version} đã sẵn sàng cho Weditor"
+    failed: "Weditor giữ hình vẽ riêng cho các món: {error}"
+    unwritten: "Không lưu được hình các món, lần khởi động sau sẽ tải lại: {error}"
   show:
     failed: "Không phát được một bước của bản xem thử"
   addon:
