@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -45,7 +44,6 @@ final class ScreenParser {
    private static final Map<String, Set<String>> PART_KEYS = Map.of(
       "text", Set.of(), "button", Set.of("tip", FlowParser.ACTIONS), "field", Set.of("label", "start", "long", "lines"), "switch", Set.of("label", "on"),
       "range", Set.of("label", "from", "to", "step", "start"), "choice", Set.of("label", "options", "start"));
-   private static final Pattern SPAN = Pattern.compile("(\\d{1,3})\\s*(?:-|\\.\\.)\\s*(\\d{1,3})");
    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,64}");
    private static final long ONE_SECOND = 1_000L;
    /** One tick of the game. */
@@ -173,56 +171,21 @@ final class ScreenParser {
       return null;
    }
 
-   /** Reads {@code 12}, {@code 10-17}, {@code "1, 3, 5"}, a list of those, {@code border} or {@code rest}. @return whether it only fills what is free */
+   /** See {@link MenuSlots}. @return whether it only fills what is free */
    private static boolean slots(Object raw, int rows, Set<Integer> slots, ActionLocation place, Problems problems) {
       if (raw == null) {
          problems.error(place.where(), Text.of("diag.actionParser.missingRequiredField", "key", "slot"), place.diagnostic(Diagnostic.Codes.FIELD_MISSING, "slot"));
          return false;
       }
 
-      int most = rows * MenuLook.WIDTH;
-      boolean fills = false;
-      Set<Integer> outside = new LinkedHashSet<>();
-      for (Object one : raw instanceof List<?> list ? list : List.of((Object[])String.valueOf(raw).split(","))) {
-         String text = String.valueOf(one).trim().toLowerCase(Locale.ROOT);
-         Matcher span = SPAN.matcher(text);
-         int from, to;
-         if (text.equals("border") || text.equals("rest")) {
-            fills = true;
-            for (int slot = 0; slot < most; slot++) {
-               int column = slot % MenuLook.WIDTH, row = slot / MenuLook.WIDTH;
-               if (text.equals("rest") || row == 0 || row == rows - 1 || column == 0 || column == MenuLook.WIDTH - 1) {
-                  slots.add(slot);
-               }
-            }
-            continue;
-         } else if (span.matches()) {
-            from = Integer.parseInt(span.group(1));
-            to = Integer.parseInt(span.group(2));
-         } else if (text.matches("\\d{1,3}")) {
-            from = to = Integer.parseInt(text);
-         } else {
-            from = 0;
-            to = 0;
-         }
-
-         if (from < 1 || to < from) {
-            invalid("slot", Text.of("diag.actionParser.itemSlot", "raw", text), place, problems);
-            return false;
-         }
-         for (int slot = from; slot <= to; slot++) {
-            if (slot <= most) {
-               slots.add(slot - 1);
-            } else {
-               outside.add(slot);
-            }
-         }
+      MenuSlots read = MenuSlots.read(raw, rows);
+      slots.addAll(read.slots());
+      if (read.wrong() != null) {
+         invalid("slot", Text.of("diag.actionParser.itemSlot", "raw", read.wrong()), place, problems);
+      } else if (!read.outside().isEmpty()) {
+         problems.warn(place.where(), Text.of("diag.actionParser.itemOutside", "slot", read.outside().get(0), "rows", rows, "max", rows * MenuLook.WIDTH), place.diagnostic(Diagnostic.Codes.FIELD_INVALID_VALUE, "slot"));
       }
-
-      if (!outside.isEmpty()) {
-         problems.warn(place.where(), Text.of("diag.actionParser.itemOutside", "slot", outside.iterator().next(), "rows", rows, "max", most), place.diagnostic(Diagnostic.Codes.FIELD_INVALID_VALUE, "slot"));
-      }
-      return fills;
+      return read.fills();
    }
 
    private static List<String> names(Map<String, Object> one, ActionLocation place, Problems problems) {

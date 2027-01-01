@@ -5,6 +5,7 @@ import com.bachcter.velocityconduit.commands.ChatPage.Row;
 import com.bachcter.velocityconduit.editor.ConditionTree;
 import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.EditorBrowser;
+import com.bachcter.velocityconduit.game.DialogLook;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.velocitypowered.api.command.CommandSource;
@@ -43,15 +44,22 @@ final class ConditionScreens {
          return all.getOrDefault(at.extra(), all.get(at.extra().replace('_', '-')));
       }
 
-      EditorBrowser.View view = browser.actionListAt(owner.actor(source), at.kind(), at.name(), at.part(), at.slot());
-      if (!(view instanceof EditorBrowser.ActionList list) || at.index() >= list.entries().size()) {
-         throw new ChatSheet.Gone(Text.of("chat.editor.actions.noSuch", "name", at.name(), "number", at.index() + 1));
+      EditorBrowser.ActionRow row = row(owner, source, at);
+      PieceScreens.Named piece = PieceScreens.Named.of(at.extra());
+      if (piece != null) {
+         return PieceScreens.find(row, piece).get(piece.key());
       }
-
-      EditorBrowser.ActionRow row = list.entries().get(at.index());
       int branch = branch(at.extra());
       return branch == 0 ? row.conditions().get(at.extra())
          : row.parts().stream().filter(part -> part.number() == branch).findFirst().orElseThrow(() -> new ChatSheet.Gone(Text.of("chat.page.noField", "field", at.extra()))).conditions();
+   }
+
+   private static EditorBrowser.ActionRow row(EditorCommand owner, CommandSource source, ChatScreens.Screen at) {
+      EditorBrowser.View view = owner.browser.actionListAt(owner.actor(source), at.kind(), at.name(), at.part(), at.slot());
+      if (!(view instanceof EditorBrowser.ActionList list) || at.index() >= list.entries().size()) {
+         throw new ChatSheet.Gone(Text.of("chat.editor.actions.noSuch", "name", at.name(), "number", at.index() + 1));
+      }
+      return list.entries().get(at.index());
    }
 
    /** Which branch {@code branches.2} is; 0 for a field. */
@@ -109,14 +117,15 @@ final class ConditionScreens {
       boolean or = where.startsWith("or:");
       List<Integer> path = ConditionTree.parsePath(or ? where.substring(3) : where);
       String rest = words.length > 2 ? words[2] : "";
-      if (path == null || !what.equals("add") && (path.isEmpty() || ConditionTree.get(tree, path) == null) || or && path.isEmpty()) {
+      if (path == null || !what.startsWith("add") && (path.isEmpty() || ConditionTree.get(tree, path) == null) || or && path.isEmpty()) {
          throw new EditorBrowser.EditorOperationException(Text.of("chat.trigger.badPath", "path", where));
       }
 
       return switch (what) {
-         case "add" -> {
+         case "add", "addnot" -> {
             String[] added = rest.split("\\s+", 2);
             ConditionTree leaf = leaf(registry, scope, added[0], added.length > 1 ? added[1] : "");
+            leaf = what.equals("add") ? leaf : opposite(registry, scope, leaf);
             if (!or) {
                yield ConditionTree.add(tree, path, leaf);
             }
@@ -193,6 +202,19 @@ final class ConditionScreens {
       EditorBrowser browser = owner.browser;
       var actor = owner.actor(source);
       Object list = ConditionTree.toList(tree);
+      PieceScreens.Named piece = PieceScreens.Named.of(at.extra());
+      if (piece != null) {
+         EditorBrowser.ActionRow row = row(owner, source, at);
+         List<Object> pieces = PieceScreens.all(row, piece.group());
+         Map<String, Object> now = PieceScreens.find(row, piece);
+         if (tree.isEmpty()) {
+            now.remove(piece.key());
+         } else {
+            now = PieceScreens.put(now, piece.key(), list);
+         }
+         pieces.set(piece.number() - 1, now);
+         return browser.editAction(actor, at.kind(), at.name(), at.part(), at.slot(), at.index(), null, Map.of(piece.group(), pieces));
+      }
       int branch = branch(at.extra());
       if (branch > 0) {
          return browser.changeBranch(actor, at.kind(), at.name(), at.part(), at.slot(), at.index(), new com.bachcter.velocityconduit.editor.ActionLists.BranchChange("set", branch - 1, 0, Map.of("if", list)));
@@ -220,11 +242,13 @@ final class ConditionScreens {
       List<ConditionTree> tree = written == null ? List.of() : ConditionTree.fromList(written, sheet.browser.registries().conditions(), scope);
       String base = command(sheet);
       int branch = branch(at.extra());
-      String title = branch > 0 ? sheet.tr("chat.page.change.branch", "number", branch) : sheet.words.field(at.extra());
-      String back = at.index() < 0 ? sheet.home() : ChatSheet.ROOT + " action show " + sheet.list(at.slot()) + " " + at.index();
+      PieceScreens.Named piece = PieceScreens.Named.of(at.extra());
+      String title = branch > 0 ? sheet.tr("chat.page.change.branch", "number", branch) : sheet.words.field(piece == null ? at.extra() : piece.key());
+      String back = at.index() < 0 ? sheet.home() : piece != null ? PieceScreens.page(sheet, at.slot(), at.index(), piece.piece()) : ChatSheet.ROOT + " action show " + sheet.list(at.slot()) + " " + at.index();
       List<String> way = new ArrayList<>(List.of(sheet.self()));
       if (at.index() >= 0) {
-         way.add(sheet.words.action(ActionScreens.row(sheet, at.slot(), at.index()).type()));
+         EditorBrowser.ActionRow row = ActionScreens.row(sheet, at.slot(), at.index());
+         way.add(piece != null ? sheet.words.piece(piece.group(), piece.number(), PieceScreens.find(row, piece)) : sheet.words.action(row.type()));
          way.add(back);
       }
 
@@ -238,7 +262,7 @@ final class ConditionScreens {
       if (tree == null) {
          sheet.page.add(ChatPage.node(ChatPage.text(sheet.tr("chat.page.unreadable"), ChatPage.WARN)));
       } else if (tree.isEmpty()) {
-         sheet.page.add(ChatPage.node(ChatPage.text(sheet.tr("chat.page.always"), ChatPage.QUIET)));
+         sheet.page.add(ChatPage.node(ChatPage.text(sheet.tr(piece == null ? "chat.page.always" : "chat.page.piece.always"), ChatPage.QUIET)));
       } else {
          sheet.page.add(ChatPage.node(ChatPage.text(sheet.tr("chat.page.allTrue"), ChatPage.DIM)));
          nodes(sheet, scope, tree, List.of(), base);
@@ -303,7 +327,23 @@ final class ConditionScreens {
       String typed = value instanceof Map<?, ?> range ? String.join(" ", range.entrySet().stream().map(one -> one.getKey() + "=" + one.getValue()).toList())
          : value instanceof List<?> many ? String.join(", ", many.stream().map(String::valueOf).toList()) : String.valueOf(value);
       String set = base + "set " + where + " ";
-      return ChatPage.type(bit, ChatBox.with(set, typed), ChatWords.upper(sheet.words.registered(help(sheet, scope, leaf.type()))) + "\n" + ChatBox.hint(sheet.source, set, typed, false));
+      return sheet.write(bit, set, typed, ChatWords.upper(sheet.words.registered(help(sheet, scope, leaf.type()))), () -> form(sheet, scope, leaf.type(), set, typed));
+   }
+
+   /** The window for the value of a condition; a new one can be turned round there at once. */
+   private static ChatWindows.Form form(ChatSheet sheet, ConditionRegistry.Scope scope, String id, String line, String now) {
+      String label = ChatWords.upper(sheet.words.registered(sheet.browser.registries().conditions().leafLabel(id, false)));
+      boolean added = line.contains(" add ");
+      List<DialogLook.Input> inputs = new ArrayList<>(List.of(ChatWindows.field(ChatWindows.TEXT, sheet.tr("chat.window.value"), now, false)));
+      if (added) {
+         inputs.add(new DialogLook.Switch("not", ChatWindows.words(sheet.tr("chat.window.not"), ChatPage.VALUE), false));
+      }
+      return new ChatWindows.Form(label, List.of(ChatWords.upper(sheet.words.registered(help(sheet, scope, id)))), inputs, null, values -> {
+         String value = values.getOrDefault(ChatWindows.TEXT, "");
+         int verb = line.lastIndexOf(" add ");
+         String put = added && "true".equals(values.get("not")) ? line.substring(0, verb) + " addnot " + line.substring(verb + 5) : line;
+         return value.isBlank() ? sheet.tr("chat.window.needed") : value.equals(now) ? null : sheet.owner.run(sheet.source, put + value);
+      });
    }
 
    private static String help(ChatSheet sheet, ConditionRegistry.Scope scope, String id) {
@@ -336,7 +376,7 @@ final class ConditionScreens {
          for (String value : choices(sheet, scope, asked)) {
             sheet.page.add(ChatPage.node(ChatPage.text("○", ChatPage.DIM)).at(DefinitionScreens.CHOICE, ChatPage.run(ChatPage.giving(value, ChatPage.ACT), put + value, sheet.tr("chat.page.takeHover"))));
          }
-         sheet.page.add(ChatPage.end(ChatPage.type("✎ " + sheet.tr("chat.page.typeValue"), ChatPage.ACT, put, ChatWords.upper(sheet.words.registered(help(sheet, scope, asked))))));
+         sheet.page.add(ChatPage.end(sheet.write(ChatPage.text("✎ " + sheet.tr("chat.page.typeValue"), ChatPage.ACT), put, "", ChatWords.upper(sheet.words.registered(help(sheet, scope, asked))), () -> form(sheet, scope, asked, put, ""))));
       } else {
          sheet.crumbs(sheet.tr(where.startsWith("or:") ? "chat.page.addOr" : "chat.page.addCondition"), back);
          sheet.page.line();
@@ -379,7 +419,7 @@ final class ConditionScreens {
       String add = base + "add " + where + " " + id;
       Bit bit = leaf.kind() == ConditionRegistry.ValueKind.BOOLEAN ? ChatPage.run(name, add + " true", about)
          : !choices(sheet, scope, id).isEmpty() ? ChatPage.run(name, base + "pick " + where + " " + id, about)
-         : ChatPage.type(name, add + " ", about);
+         : sheet.write(name, add + " ", "", about, () -> form(sheet, scope, id, add + " ", ""));
       return ChatPage.beside().at(ChatSheet.LIST, bit).at(150, ChatPage.giving(about, ChatPage.DIM));
    }
 }

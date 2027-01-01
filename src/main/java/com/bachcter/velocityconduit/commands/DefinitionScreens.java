@@ -10,6 +10,7 @@ import com.bachcter.velocityconduit.editor.EditorBrowser;
 import com.bachcter.velocityconduit.editor.TriggerSchema;
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.editor.schema.FieldOffer;
+import com.bachcter.velocityconduit.game.DialogLook;
 import com.bachcter.velocityconduit.i18n.Text;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -80,7 +81,7 @@ final class DefinitionScreens {
          } else if (key.equals("type")) {
             all.add(new Setting(key, sheet.words.field(key), sheet.tr("chat.page.typeWhy"), field.kind(), field.offer(), form.type().isBlank() ? "" : sheet.words.commandType(form.type()), form.type(), false, null, here));
          } else {
-            all.add(sheet.setting(key, field.help(), field.kind(), field.offer(), field.value(), field.value(), field.required(), here));
+            all.add(sheet.setting(key, field.help(), field.kind(), field.offer(), field.value(), field.value(), field.required(), here).looking(field.formatted()));
          }
       }
 
@@ -273,8 +274,21 @@ final class DefinitionScreens {
          sheet.page.add(sheet.edit ? sheet.arrows(row, at, rows.size(), base + "move " + target + " ", base + "delete " + target) : row);
       }
       if (sheet.edit) {
-         sheet.page.add(ChatPage.beside().at(ChatSheet.LIST, ChatPage.type("+ " + sheet.tr("chat.page.addStep"), ChatPage.ACT, ChatSheet.ROOT + " step add " + sheet.ref() + " executes-on=console runs-on=velocity command=", sheet.tr("chat.editor.steps.addHover"))));
+         sheet.page.add(ChatPage.beside().at(ChatSheet.LIST, sheet.write(ChatPage.text("+ " + sheet.tr("chat.page.addStep"), ChatPage.ACT), ChatSheet.ROOT + " step add " + sheet.ref() + " executes-on=console runs-on=velocity command=", "", sheet.tr("chat.editor.steps.addHover"), () -> newStep(sheet))));
       }
+   }
+
+   private static ChatWindows.Form newStep(ChatSheet sheet) {
+      Map<String, net.kyori.adventure.text.Component> who = new LinkedHashMap<>(), where = new LinkedHashMap<>();
+      List.of("console", "player").forEach(one -> who.put(one, ChatWindows.words(sheet.tr("chat.window.step." + one), ChatPage.VALUE)));
+      List.of("velocity", "backend").forEach(one -> where.put(one, ChatWindows.words(sheet.tr("chat.window.step." + one), ChatPage.VALUE)));
+      return new ChatWindows.Form(sheet.tr("chat.page.addStep"), List.of(), List.of(ChatWindows.field("command", sheet.tr("chat.editor.steps.fieldHelp.command"), "", false),
+         new DialogLook.Choice("who", ChatWindows.words(sheet.words.field("executes-on"), ChatPage.VALUE), who, "console"),
+         new DialogLook.Choice("where", ChatWindows.words(sheet.words.field("runs-on"), ChatPage.VALUE), where, "velocity")), null, values -> {
+            String command = values.getOrDefault("command", "").strip();
+            return command.isEmpty() ? sheet.tr("chat.window.needed") : sheet.owner.run(sheet.source, ChatSheet.ROOT + " step add " + sheet.ref() + " executes-on=" + values.get("who") + " runs-on=" + values.get("where")
+               + " command=" + ChatBox.quoted(command.startsWith("/") ? command.substring(1) : command));
+         });
    }
 
    /** One step of a console command: who runs it, where, and what. */
@@ -338,10 +352,10 @@ final class DefinitionScreens {
       String root = ChatSheet.ROOT;
       if (part.isEmpty()) {
          if (sheet.edit) {
-            rows.add(tool(sheet, ChatPage.type(sheet.tr("chat.page.rename"), ChatPage.ACT, root + " rename " + kind + " " + name + " ", sheet.tr("chat.editor.row.renameHover")), "chat.page.renameAbout"));
+            rows.add(tool(sheet, naming(sheet, "chat.page.rename", root + " rename " + kind + " " + name + " ", name, "chat.editor.row.renameHover"), "chat.page.renameAbout"));
          }
          if (sheet.mayEdit) {
-            rows.add(tool(sheet, ChatPage.type(sheet.tr("chat.page.copyNew"), ChatPage.ACT, root + " copy " + kind + " " + name + " ", sheet.tr("chat.editor.row.copyHover")), "chat.page.copyAbout"));
+            rows.add(tool(sheet, naming(sheet, "chat.page.copyNew", root + " copy " + kind + " " + name + " ", "", "chat.editor.row.copyHover"), "chat.page.copyAbout"));
          }
          if (sheet.at.kind() == DraftTarget.Kind.TRIGGER) {
             rows.add(tool(sheet, ChatPage.run(sheet.tr("chat.page.runs"), ChatPage.ACT, "/velocityconduit history trigger " + name, sheet.tr("chat.page.runsAbout")), "chat.page.runsAbout"));
@@ -357,13 +371,19 @@ final class DefinitionScreens {
          if (usage) {
             rows.add(tool(sheet, ChatPage.run(sheet.tr("chat.page.copyWay"), ChatPage.ACT, own.replace("%s", "copy"), sheet.tr("chat.editor.items.copyHover")), "chat.page.copyWayAbout"));
          } else {
-            rows.add(tool(sheet, ChatPage.type(sheet.tr("chat.page.rename"), ChatPage.ACT, own.replace("%s", "rename") + " ", sheet.tr("chat.editor.row.renameHover")), "chat.page.renameSubAbout"));
+            rows.add(tool(sheet, naming(sheet, "chat.page.rename", own.replace("%s", "rename") + " ", part.substring(part.lastIndexOf('/') + 1), "chat.editor.row.renameHover"), "chat.page.renameSubAbout"));
          }
          rows.add(tool(sheet, ChatPage.run(sheet.tr("chat.page.delete"), ChatPage.BAD, own.replace("%s", "delete"), sheet.tr("chat.page.deleteHover")), "chat.page.deletePartAbout"));
       }
       sheet.page.add(rows);
       sheet.page.add(ChatPage.end(ChatPage.text(sheet.tr("chat.page.file") + " ", ChatPage.DIM), ChatPage.giving(sheet.entry.file(), ChatPage.QUIET)));
       sheet.feet(sheet.button("chat.page.done", sheet.home(), "chat.page.doneHover"));
+   }
+
+   /** A new name; in a window the one of now stands there to be changed. */
+   private static Bit naming(ChatSheet sheet, String key, String line, String now, String hover) {
+      return sheet.write(ChatPage.text(sheet.tr(key), ChatPage.ACT), line, "", sheet.tr(hover),
+         () -> sheet.form(sheet.tr(key), List.of(), ChatWindows.field(ChatWindows.TEXT, sheet.tr("chat.window.name"), now, false), null, null, value -> line + value.strip()));
    }
 
    private static Row tool(ChatSheet sheet, Bit name, String about) {
@@ -400,9 +420,9 @@ final class DefinitionScreens {
 
       if (sheet.edit && !own.contains("#")) {
          sheet.page.line();
-         sheet.page.add(ChatPage.node(ChatPage.type("+ " + sheet.tr("chat.page.addSub"), ChatPage.ACT, ChatSheet.ROOT + " sub add " + sheet.ref() + " ", sheet.tr("chat.page.addSubHover")))
+         sheet.page.add(ChatPage.node(sheet.write(ChatPage.text("+ " + sheet.tr("chat.page.addSub"), ChatPage.ACT), ChatSheet.ROOT + " sub add " + sheet.ref() + " ", sheet.tr("chat.page.addSub"), sheet.tr("chat.window.name"), sheet.tr("chat.page.addSubHover")))
             .at(130, ChatPage.giving(sheet.tr("chat.page.addSubAbout", "name", sheet.at.name()), ChatPage.DIM)));
-         sheet.page.add(ChatPage.node(ChatPage.type("+ " + sheet.tr("chat.page.addWay"), ChatPage.ACT, ChatSheet.ROOT + " usage add " + sheet.ref() + " ", sheet.tr("chat.page.addWayHover")))
+         sheet.page.add(ChatPage.node(sheet.write(ChatPage.text("+ " + sheet.tr("chat.page.addWay"), ChatPage.ACT), ChatSheet.ROOT + " usage add " + sheet.ref() + " ", sheet.tr("chat.page.addWay"), sheet.words.field("arguments"), sheet.tr("chat.page.addWayHover")))
             .at(130, ChatPage.giving(sheet.tr("chat.page.addWayAbout", "name", sheet.at.name()), ChatPage.DIM)));
       }
       sheet.page.close();

@@ -213,7 +213,8 @@ function redeemToken(token, kind) {
   return api("/api/session/redeem", { method: "POST", body: payload }).then(function (body) {
     state.csrf = body.csrfToken;
     state.signedInNow = true;
-    if (history.replaceState) history.replaceState(null, "", location.pathname);
+    var place = /(?:^|[#&])(vc-workspace=[^&]+)/.exec(location.hash || ""); // a link may say what to open
+    if (history.replaceState) history.replaceState(null, "", location.pathname + (place ? "#" + place[1] : ""));
     return body;
   });
 }

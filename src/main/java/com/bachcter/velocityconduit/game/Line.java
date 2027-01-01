@@ -25,6 +25,8 @@ final class Line extends ChannelDuplexHandler {
    static final String NAME = "velocityconduit-game";
    /** The server is asked for the player's own items at most this often. */
    private static final long ASK_MILLIS = 250;
+   /** By then the server has answered. */
+   private static final long ANSWERED_MILLIS = 1_200;
    /** After joining, the game first puts up its own screen of waiting. */
    private static final long SETTLE_MILLIS = 600;
    private static final int MODE_CHANGED = 3;
@@ -54,6 +56,8 @@ final class Line extends ChannelDuplexHandler {
    /** The window we closed last: the game may still speak of it. */
    private int past = -1;
    private int menus;
+   /** Something of ours lies where the player's own items are: they have to be asked for when it goes. */
+   private boolean borrowed;
    private volatile int serverWindow;
    private long asked;
    private boolean asking;
@@ -303,6 +307,7 @@ final class Line extends ChannelDuplexHandler {
       this.active();
       if (this.menu != null && window == this.menu.window()) {
          this.endMenu(false, true);
+         this.borrowed = false;
          this.askForItems(); // some games (Bedrock's, a bot's) keep what they saw in the window; ours had none of the player's items
          return true;
       }
@@ -420,6 +425,7 @@ final class Line extends ChannelDuplexHandler {
          this.held = Math.min(8, packet.one());
       } else if (id == this.table.id(Packet.OPEN_WINDOW)) {
          this.endMenu(false); // the new one takes its place
+         this.borrowed = false; // and brings the player's items with it
          this.serverWindow = packet.one();
          if (this.serverWindow == this.past) {
             this.past = -1; // the number is theirs now: another plugin on the proxy counts as we do
@@ -449,6 +455,12 @@ final class Line extends ChannelDuplexHandler {
          this.makeWay();
          this.menu = new MenuView(this, look, ears, this.menus++);
          this.menu.open();
+         if (look.tray() == null) {
+            this.giveBack();
+         } else {
+            this.borrowed = true;
+            this.trayAgain();
+         }
       });
    }
 
@@ -459,6 +471,28 @@ final class Line extends ChannelDuplexHandler {
       }
    }
 
+   /** The player's own items come back to where something of ours lay. */
+   private void giveBack() {
+      if (this.borrowed) {
+         this.borrowed = false;
+         this.askForItems();
+      }
+   }
+
+   /** The answer to what the server was asked just before would cover what lies there now. */
+   private void trayAgain() {
+      if (this.asks > 0 && TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - this.asked) < ANSWERED_MILLIS || this.asking) {
+         MenuView shown = this.menu;
+         for (long wait : new long[]{ANSWERED_MILLIS / 4, ANSWERED_MILLIS}) {
+            this.context.executor().schedule(() -> this.run(() -> {
+               if (this.menu == shown && shown.hasTray()) {
+                  shown.tray();
+               }
+            }), wait, TimeUnit.MILLISECONDS);
+         }
+      }
+   }
+
    /** Closes the menu that is open, and one that still waits for the player's arrival; with {@code ears} only when it is theirs. */
    void closeMenu(MenuLook.Ears ears) {
       if (this.waiting != null && (ears == null || this.waiting.ears() == ears)) {
@@ -466,6 +500,7 @@ final class Line extends ChannelDuplexHandler {
       }
       if (this.menu != null && (ears == null || this.menu.ears() == ears)) {
          this.endMenu(true);
+         this.borrowed = false;
          this.askForItems();
       }
    }
@@ -610,6 +645,7 @@ final class Line extends ChannelDuplexHandler {
          }
          this.dialogs.put(token, new Asked(look, ears));
          look.show(this, token);
+         this.giveBack();
       });
    }
 

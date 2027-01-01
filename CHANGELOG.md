@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.17.0 — Made in the game (Release, 2027-01-02)
+
+The editor in chat is new. Nothing to change in your files, and every command typed before goes on working. Still an open beta.
+
+**Pages instead of long lists**
+- `/vc editor` shows one page at a time, and each fits into the open chat (20 lines). What is set stands first, in words; what is
+  not set is one row of names to add from. Hover over anything to read what it is for.
+- A change brings you back to the same page, with the changed line marked. **[Undo]** takes back one step, and **[Save]** shows
+  everything that changes before it writes.
+- New there: the conditions of a command, a trigger or an action with their groups, the ways to type a command, the branches of an
+  action in words, presets and help by topic, and one search for commands and triggers.
+- **[Weditor]** opens the browser at the command or trigger you are looking at. `/vc weditor at <command|trigger> <name>` does the
+  same.
+
+**Windows of the game (Minecraft 1.21.6 and newer)**
+- Texts are written in a window: as long as you like, with several lines and a look at the finished text. A cooldown, a condition
+  or an item of a menu has all its values in one window. What cannot be saved is told there, and what you typed stays.
+- Older games use the chat box as before. `/vc editor windows off` turns the windows off for you alone.
+
+**A menu on the chest itself (every version from 1.8 on)**
+- **[On the chest]** opens a `menu` as your players will see it. Pick an item up and put it down elsewhere, click one to write on
+  it, click an empty slot to choose from all items your game knows, with a search.
+- Done, undo, title, rows, border and a look at the finished menu lie in the lowest row. Your own items are not touched.
+- Without the chest, each item of a menu and each part of a dialog has a page of its own in the chat, with all its settings.
+
+**Repaired**
+- `while-running` as the only setting of a command without a `type` was refused, in chat and in Weditor.
+
 ## 1.16.5 — What is there (Release, 2027-01-02)
 
 Repairs of the editor in chat. Nothing to change in your files. Still an open beta.

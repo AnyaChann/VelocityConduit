@@ -201,6 +201,11 @@ final class ActionStepRoutes {
          )
          .then(LiteralArgumentBuilder.<CommandSource>literal("fields").requires(EditorCommand::pages)
             .then(this.owner.kindArg().then(this.owner.nameArg().then(this.indexArg(context -> this.page(context, "fields", ""))))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("chest").requires(EditorCommand::pages)
+            .then(this.owner.kindArg().then(this.owner.nameArg().then(this.indexArg(context -> this.page(context, "act", ""))))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("part").requires(EditorCommand::pages)
+            .then(this.owner.kindArg().then(this.owner.nameArg().then(this.indexArg(null)
+               .then(RequiredArgumentBuilder.<CommandSource, String>argument("field", StringArgumentType.word()).executes(context -> this.page(context, "piece", "")))))))
          .then(LiteralArgumentBuilder.<CommandSource>literal("choose").requires(EditorCommand::pages)
             .then(this.owner.kindArg().then(this.owner.nameArg().then(this.indexArg(null)
                .then(RequiredArgumentBuilder.<CommandSource, String>argument("field", StringArgumentType.word()).executes(context -> this.page(context, "choose", "")))))))
@@ -280,9 +285,9 @@ final class ActionStepRoutes {
       }
 
       String ref = StringArgumentType.getString(context, "name");
-      String field = page.equals("fields") ? "" : StringArgumentType.getString(context, "field");
+      String field = page.equals("fields") || page.equals("act") ? "" : StringArgumentType.getString(context, "field");
       ChatScreens.Screen screen = ChatScreens.Screen.of(page, kind, EditorCommand.refName(ref), EditorCommand.refPart(ref)).in(slotPart(rawKind), IntegerArgumentType.getInteger(context, "index")).with(field);
-      return change.isEmpty() ? this.owner.screens.open(source, screen) : ConditionScreens.change(this.owner, source, screen, change);
+      return page.equals("act") ? this.owner.chests.open(source, screen) : change.isEmpty() ? this.owner.screens.open(source, screen) : ConditionScreens.change(this.owner, source, screen, change);
    }
 
    // ---- M43d: what an action has inside it ------------------------------------------------------------
@@ -304,8 +309,9 @@ final class ActionStepRoutes {
       int number = words.length > 1 && words[1].matches("\\d{1,6}") ? Integer.parseInt(words[1]) : 0;
       String rest = words.length > 2 ? words[2] : "";
       EditorBrowser.ActionRow row = this.rowAt(source, kind, name, part, slotPart(rawKind), index);
-      if (row != null && !row.pieces().isEmpty()) {
-         return this.changePiece(source, kind, name, part, rawKind, index, row, what, number);
+      String group = row == null ? null : PieceScreens.group(this.owner.browser, row.type());
+      if (group != null) {
+         return this.changePiece(source, kind, name, part, rawKind, index, row, group, what, number, what.equals("add") ? StringArgumentType.getString(context, "change").trim().substring(3).trim() : rest);
       }
 
       ActionLists.BranchChange change = switch (what) {
@@ -326,22 +332,74 @@ final class ActionStepRoutes {
          EditorCommand.tr(source, "chat.editor.op.changeBranch", "number", index + 1, "name", name), what.equals("delete"));
    }
 
-   /** M44a: takes away or moves an item of a menu or a part of a dialog. What is in it is edited in Weditor. */
-   private int changePiece(CommandSource source, DraftTarget.Kind kind, String name, String part, String rawKind, int index, EditorBrowser.ActionRow row, String what, int number) {
-      Map.Entry<String, Object> only = row.pieces().entrySet().iterator().next();
-      List<Object> pieces = new ArrayList<>(only.getValue() instanceof List<?> list ? list : List.of());
+   /** What can be typed for an item of a menu or a part of a dialog. */
+   private static final List<String> PIECE_CHANGES = List.of("add", "copy", "set", "unset", "delete", "up", "down");
+
+   /**
+    * M44a: takes away or moves an item of a menu or a part of a dialog; M44c: {@code add [text words | field label …]},
+    * {@code copy N}, {@code set N key value} and {@code unset N key}.
+    */
+   private int changePiece(
+      CommandSource source, DraftTarget.Kind kind, String name, String part, String rawKind, int index, EditorBrowser.ActionRow row, String group, String what, int number, String rest
+   ) {
+      List<Object> pieces = PieceScreens.all(row, group);
+      boolean adds = what.equals("add"), pages = EditorCommand.pages(source);
       int to = what.equals("up") ? number - 2 : what.equals("down") ? number : number - 1;
-      if (!List.of("delete", "up", "down").contains(what) || number < 1 || number > pieces.size() || to < 0 || to >= pieces.size()) {
+      if (!PIECE_CHANGES.contains(what) || !adds && (number < 1 || number > pieces.size() || to < 0 || to >= pieces.size()) || what.endsWith("set") && rest.isBlank()) {
          return this.owner.refused(source, EditorCommand.tr(source, "chat.editor.piece.usage", "command", this.owner.commandRoot(source) + " action branch " + rawKind + " " + name + " " + index));
       }
 
-      Object moved = pieces.remove(number - 1);
-      if (!what.equals("delete")) {
-         pieces.add(to, moved);
+      ChatScreens.Screen action = ChatScreens.Screen.of("act", kind, name, part).in(slotPart(rawKind), index);
+      int shown = pieces.size() + 1;
+      try {
+         switch (what) {
+            case "add" -> {
+               if (group.equals(PieceScreens.ITEMS)) {
+                  Map<String, Object> item = new LinkedHashMap<>();
+                  item.put("slot", PieceScreens.free(pieces, PieceScreens.rows(row)));
+                  item.put("item", rest.isBlank() ? "paper" : rest);
+                  pieces.add(item);
+               } else {
+                  String[] words = rest.split("\\s", 2);
+                  pieces.add(PieceScreens.part(new ChatSheet(this.owner, source, action), pieces, words[0].toLowerCase(Locale.ROOT), words.length > 1 ? words[1] : ""));
+               }
+            }
+            case "copy" -> {
+               Map<String, Object> copy = PieceScreens.copy(PieceScreens.find(row, new PieceScreens.Named(group, number, "")));
+               if (group.equals(PieceScreens.ITEMS)) {
+                  copy.put("slot", PieceScreens.free(pieces, PieceScreens.rows(row)));
+               }
+               String value = ChatBox.kindOf(copy);
+               if (group.equals(PieceScreens.PARTS) && copy.containsKey("label") && !value.isEmpty()) {
+                  copy.put(value, copy.get(value) + "_" + shown); // what the actions know it by has to be its own
+               }
+               pieces.add(copy);
+            }
+            case "set", "unset" -> {
+               String[] words = rest.split("\\s", 2);
+               PieceScreens.Named named = new PieceScreens.Named(group, number, words[0]);
+               pieces.set(number - 1, PieceScreens.with(group, PieceScreens.find(row, named), words[0].toLowerCase(Locale.ROOT), what.equals("unset") ? null : words.length > 1 ? words[1] : ""));
+            }
+            default -> {
+               Object moved = pieces.remove(number - 1);
+               if (!what.equals("delete")) {
+                  pieces.add(to, moved);
+               }
+            }
+         }
+      } catch (EditorBrowser.EditorOperationException refusal) {
+         return this.owner.refused(source, Messages.render(source, refusal));
+      } catch (ChatSheet.Gone gone) {
+         return this.owner.refused(source, Messages.render(source, gone.text()));
       }
 
+      if (pages && (adds || what.equals("copy"))) {
+         this.owner.screens.next(source, action.page("piece").in(action.slot(), index).with(group + "." + shown));
+      } else if (pages && what.equals("delete")) {
+         this.owner.screens.next(source, action);
+      }
       EditorActor actor = this.owner.actor(source);
-      return this.owner.operate(source, actor, () -> this.owner.browser.editAction(actor, kind, name, part, slotPart(rawKind), index, null, Map.of(only.getKey(), pieces)),
+      return this.owner.operate(source, actor, () -> this.owner.browser.editAction(actor, kind, name, part, slotPart(rawKind), index, null, Map.of(group, pieces)),
          EditorCommand.tr(source, "chat.editor.op.editAction", "index", index + 1, "name", name), what.equals("delete"));
    }
 
@@ -1221,7 +1279,10 @@ final class ActionStepRoutes {
 
       EditorActor actor = this.owner.actor(context.getSource());
       if (EditorCommand.pages(context.getSource())) {
-         this.owner.screens.next(context.getSource(), ChatScreens.actions(ChatScreens.Screen.of("acts", kind, name, part).in(slot, -1)));
+         ChatScreens.Screen list = ChatScreens.Screen.of("acts", kind, name, part).in(slot, -1);
+         boolean goesOn = PieceScreens.group(this.owner.browser, type) != null; // a menu or a dialog is not done with its title
+         int count = goesOn && this.owner.browser.actionListAt(actor, kind, name, part, slot) instanceof EditorBrowser.ActionList there ? there.entries().size() : 0;
+         this.owner.screens.next(context.getSource(), goesOn ? list.page("act").in(slot, count) : ChatScreens.actions(list));
       }
       return this.owner.operate(context.getSource(), actor, () -> this.owner.browser.addAction(actor, kind, name, part, slot, type, this.typedFields(type, fields)), EditorCommand.tr(context.getSource(), "chat.editor.op.addAction", "type", type, "name", name));
    }

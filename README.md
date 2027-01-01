@@ -4,7 +4,7 @@
 
 **Make things happen across your whole Velocity network: welcomes, restart warnings, vote and rank messages, your own commands. There is no plugin to write, and when something does not run, it tells you why.**
 
-**Current version:** `1.16.5` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
+**Current version:** `1.17.0` · [Download](https://github.com/AnyaChann/VelocityConduit/releases) · [Changelog](CHANGELOG.md)
 
 > **Open beta.** Every change is tested by an automated suite, but VelocityConduit is new to public networks, so expect some bugs. Back up `plugins/velocityconduit/` before you upgrade, and please [tell us what goes wrong](https://github.com/AnyaChann/VelocityConduit/issues/new?template=bug_report.md).
 
@@ -210,7 +210,7 @@ A change that adds or edits a console command is never applied from the browser 
 
 ## Edit in game
 
-`/vc editor` opens the chat editor: clickable lists, forms, action lists, a diff, a flow map and a dry run that tests a trigger without running it. The console gets the same screens as text, with the command to type next to each button.
+`/vc editor` opens the chat editor: pages that fill the open chat, where you click what you want to change. From Minecraft 1.21.6 on, longer texts are written in a window of the game, and in every version a menu is changed on the chest itself: pick items up, put them down, click one to write on it. Changes wait in a draft until you save them, and **[Weditor]** opens the browser at the same place. The console gets the same as text, with the command to type next to each button.
 
 ## Commands and permissions
 
@@ -264,7 +264,7 @@ Build from source with JDK 21+ and Maven 3.9+ (the jar runs on Java 17 and newer
 mvn clean package
 ```
 
-The jar is created at `target/velocity-conduit-1.16.5.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
+The jar is created at `target/velocity-conduit-1.17.0.jar`. See [Contributing](CONTRIBUTING.md) for the regression suite and releases, [Extending VelocityConduit](docs/EXTENDING.md) to add an action, condition or event, and the [developer documentation](docs/development/README.md) for the design notes of every milestone.
 
 **Building another plugin on it?** VelocityConduit has a public API (stable since 1.8.0): read the loaded
 definitions, start the triggers an admin marks `external: true`, keep player variables, listen to trigger decisions,

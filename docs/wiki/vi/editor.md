@@ -258,6 +258,31 @@ Một trigger bị lỗi ở lại trong danh sách cho đến khi được sử
 
 Trong chat hoặc console, `/velocityconduit check` liệt kê những chỗ cần xử lý, còn `/velocityconduit load` cho xem mức tải.
 
+## Sửa trong chat
+
+`/velocityconduit editor` (viết tắt `/vc editor`) mở trình chỉnh sửa ngay trong khung chat của game. Hãy mở khung chat (phím **T**) để thấy trọn một trang, rồi bấm vào thứ muốn sửa. Nó dùng chung bản nháp và quyền với Weditor, và chưa ghi gì cho tới khi bạn bấm **[Lưu]**.
+
+- Những gì đã đặt nằm ở trên, viết bằng lời. Những gì chưa đặt gom vào một hàng ở cuối: bấm vào tên để thêm.
+- Bấm vào một giá trị để sửa, bấm **✕** để bỏ. Rê chuột lên bất kỳ chỗ nào để biết nó dùng làm gì.
+- Sửa xong, bạn vẫn ở đúng trang đó, dòng vừa sửa có chấm vàng. **[Hoàn tác]** lùi lại một bước. **[Lưu]** cho xem mọi thay đổi trước khi ghi.
+- **[Xem thử]** chạy cho riêng bạn xem. **[Weditor]** mở trình duyệt ở đúng chỗ bạn đang xem.
+- **Trợ giúp** ở trang đầu liệt kê mọi lệnh của trình chỉnh sửa theo việc cần làm. Console không có nút, nên ở đó bạn gõ chính các lệnh ấy.
+
+### Cửa sổ của game
+
+Từ Minecraft 1.21.6, chữ được viết trong một cửa sổ của game: dài bao nhiêu cũng được, xuống dòng được, và xem trước được. Thời gian chờ, một điều kiện hay một món đồ có mọi giá trị trong cùng một cửa sổ. Nếu có gì không lưu được, cửa sổ nói rõ lý do và giữ nguyên những gì bạn đã gõ. Game cũ hơn dùng ô chat như trước. Nếu thích ô chat hơn, gõ `/velocityconduit editor windows off` để tắt cửa sổ cho riêng bạn.
+
+### Sửa menu ngay trên rương
+
+Ở trang của hành động `menu`, nút **[Sửa trên rương]** mở menu đúng như người chơi sẽ thấy, ở mọi phiên bản game:
+
+- Bấm chuột phải vào một món để cầm lên, rồi bấm vào ô khác để đặt xuống. Đặt lên một món khác thì hai món đổi chỗ.
+- Bấm chuột trái vào một món để sửa tên, các dòng chữ, ô, số lượng và việc xảy ra khi bấm vào nó.
+- Bấm vào ô trống để chọn trong mọi vật phẩm mà game của bạn có. Các món ở nửa dưới để lấy ngay.
+- Hàng dưới cùng là các công cụ: Xong, Hoàn tác, tiêu đề, thêm hoặc bớt một hàng, viền, tìm vật phẩm, xem thử menu, và chỗ vứt món không cần.
+
+Đồ của chính bạn không bị đụng tới: trình chỉnh sửa chỉ che lên trên, đóng lại là đồ hiện ra như cũ.
+
 ## Wiki cạnh trình chỉnh sửa
 
 Nút hình quyển sách trên thanh trên cùng, hoặc phím **F1**, mở Wiki trong một cửa sổ nổi phía trên Weditor, để bạn đọc một trang ngay cạnh thứ đang chỉnh sửa. Mọi liên kết **Xem trong Wiki** trong trình chỉnh sửa cũng mở vào đó, đúng mục được nhắc tới.

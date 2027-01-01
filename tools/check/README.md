@@ -125,7 +125,9 @@ Java, no proxy. Each prints one `ok` or `FAIL` line per assertion and exits non-
 | `M43PlainCheck.java` | M43d, the plain actions (stop_sound, clear_chat, clear_bossbar, suggestions, server_links, set_cookie, set_global, log, plugin_message, add_server, remove_server, server_command), and both ends of what the proxy and a server write to... | Java only |
 | `M43ScreensCheck.java` | M43f, what VelocityConduit puts on the screen itself: menus, dialogs, sidebars and books. | Java only |
 | `M44ChatCheck.java` | M44a, the chat editor says what is there and brings it into the chat box: the editor itself, run with the default files as a player and as the console. | Java only |
+| `M44ChestCheck.java` | M44c, a menu changed on the chest itself: every press does what it says, one step at a time, and nothing of the menu gets lost. | Java only |
 | `M44PagesCheck.java` | M44b, the chat editor as pages: everything a player can reach from the first page by clicking, in both languages, with the default files. | Java only |
+| `M44WindowsCheck.java` | M44c, the chat editor in windows of the game: what is written arrives whole, and nothing gets lost without a word. | Java only |
 | `M4Check.java` | Pure-logic checks for M4 (trigger chains): the 'then' field and the run_trigger action (syntax, errors, where they are reported), the 'chain' event, the load-time graph checks (loops are allowed and count as one level, a chain deeper... | Java only |
 | `M5Check.java` | Pure-logic checks for M5 (VeloAuth's veloauth_auth_success): the trigger type, the 'auth_method' condition, the %auth_method% placeholder, the warning for an 'auth_method' condition where it can never pass, and the shipped example. | Java only |
 | `M6bCheck.java` | Pure-logic checks for M6b: the 'schedule' trigger type, TriggerSchedule (times, weekdays, time zones, daylight saving time), the 'at' / 'days' / 'timezone' / 'scope' fields, what a trigger that runs for the proxy cannot have (it has no... | Java only |
@@ -215,4 +217,5 @@ Not checks: measurements, shared helpers and readers the checks use.
 | `web-screens-acceptance.cjs` | Menu, dialog and sidebar creator browser acceptance (optional tool, like web-animation-acceptance.cjs): drives the real Weditor page in a real Chromium against the dev mock server. | Node |
 | `web-style.cjs` | M42: Weditor's stylesheet as the browser gets it. web/style.css lists the files of web/css as @import lines, and the plugin (StyleSheet.java) sends them as one; the mock server, the public Wiki's build and the checks do the same here. | Node |
 | `WebSources.java` | M22: Weditor's page script is split into src/main/resources/web/js/*.js, loaded by index.html in a fixed order. | Java only |
+| `WindowPeek.java` | M44c, for the checks: the screen of a player who uses the chat editor, with what is open on it and ways to press it. | Java only |
 

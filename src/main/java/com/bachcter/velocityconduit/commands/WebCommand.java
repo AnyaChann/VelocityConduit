@@ -43,6 +43,15 @@ public final class WebCommand {
       return LiteralArgumentBuilder.<CommandSource>literal(root)
          .executes(context -> this.open(context.getSource()))
          .then(LiteralArgumentBuilder.<CommandSource>literal("start").executes(context -> this.open(context.getSource())))
+         // M44c: straight to a definition, for a text the chat box cannot hold
+         .then(LiteralArgumentBuilder.<CommandSource>literal("at").then(RequiredArgumentBuilder.<CommandSource, String>argument("kind", StringArgumentType.word())
+            .suggests((context, builder) -> {
+               builder.suggest("command");
+               builder.suggest("trigger");
+               return builder.buildFuture();
+            })
+            .then(RequiredArgumentBuilder.<CommandSource, String>argument("name", StringArgumentType.word())
+               .executes(context -> this.open(context.getSource(), this.server.config().mode(), place(StringArgumentType.getString(context, "kind"), StringArgumentType.getString(context, "name")))))))
          // Kept from 1.4.0, where it was the only way to the relay: the same as "mode relay".
          .then(LiteralArgumentBuilder.<CommandSource>literal("relay").executes(context -> this.relay(context.getSource())))
          .then(
@@ -160,12 +169,22 @@ public final class WebCommand {
 
    /** {@code /velocityconduit weditor mode <relay|local>}: that way, this time. */
    private int open(CommandSource source, String mode) {
+      return this.open(source, mode, "");
+   }
+
+   /** What a link ends with so that the page opens there: the address the page itself has with that definition open. */
+   private static String place(String kind, String name) {
+      String where = "{\"kind\":\"" + (kind.toLowerCase(java.util.Locale.ROOT).startsWith("trigger") ? "triggers" : "commands") + "\",\"selected\":" + new com.google.gson.JsonPrimitive(name) + "}";
+      return "&vc-workspace=" + java.net.URLEncoder.encode(where, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+   }
+
+   private int open(CommandSource source, String mode, String place) {
       String chosen = mode == null ? "" : mode.trim().toLowerCase(java.util.Locale.ROOT);
       if (chosen.equals(com.bachcter.velocityconduit.web.WebConfig.MODE_RELAY)) {
-         return this.relay(source);
+         return this.relay(source, place);
       }
       if (chosen.equals(com.bachcter.velocityconduit.web.WebConfig.MODE_LOCAL)) {
-         return this.start(source);
+         return this.start(source, place);
       }
       source.sendMessage(Usefuls.PREFIX.append(Component.text(
          Messages.tr(source, "chat.web.modeUnknown", "mode", mode, "modes", String.join(", ", com.bachcter.velocityconduit.web.WebConfig.MODES)),
@@ -182,13 +201,13 @@ public final class WebCommand {
    }
 
    /** The local listener (what {@code weditor start} always did before the relay existed). */
-   private int start(CommandSource source) {
+   private int start(CommandSource source, String place) {
       EditorActor actor = actor(source);
       if (!this.openListener(source, actor)) {
          return 0;
       }
 
-      String url = this.server.startPairing(actor);
+      String url = this.server.startPairing(actor) + place;
       Component line = Usefuls.PREFIX
          .append(Component.text(Messages.tr(source, "chat.web.link") + " ", NamedTextColor.WHITE))
          .append(this.link(source, url));
@@ -218,6 +237,10 @@ public final class WebCommand {
     * the channel's key in its #fragment, so it is as private as a local link: shown once, to whoever asked.
     */
    private int relay(CommandSource source) {
+      return this.relay(source, "");
+   }
+
+   private int relay(CommandSource source, String place) {
       EditorActor actor = actor(source);
       if (!this.server.canOpenListener(actor)) {
          source.sendMessage(Usefuls.PREFIX.append(Component.text(
@@ -249,6 +272,7 @@ public final class WebCommand {
          source.sendMessage(Usefuls.PREFIX.append(Component.text(Messages.tr(source, "chat.web.relayFailed"), NamedTextColor.YELLOW)));
          return 0;
       }
+      url += place;
       Component line = Usefuls.PREFIX
          .append(Component.text(Messages.tr(source, "chat.web.link") + " ", NamedTextColor.WHITE))
          .append(this.link(source, url));

@@ -682,6 +682,42 @@ public class M43ScreensCheck {
       game.channel.writeOutbound(game.packet(GameTable.Packet.OPEN_WINDOW).writeByte(102).writeZero(8));
       check(game.told().equals(List.of("OPEN_WINDOW")) && late.getAsLong() == 1L, "the same number in the hands of another plugin is theirs");
 
+      // M44c: something of ours where the player's own items are, and in their hand
+      Map<Integer, ItemLook> below = new LinkedHashMap<>(look("", "t", "u").items());
+      ItemLook held = look("", "held").items().get(0);
+      java.util.function.ToIntFunction<List<String>> slots = sent -> (int)sent.stream().filter("SET_SLOT"::equals).count();
+      int cursor = game.table.has(GameTable.Packet.CURSOR) ? 0 : 1; // older games have it as a slot of no window
+      game.run("menu", new MenuLook(Component.text("e"), 2, look("", "x").items(), below, null), first);
+      List<String> tray = game.told();
+      check(tray.get(0).equals("OPEN_WINDOW") && slots.applyAsInt(tray) == 1 + 36, "the whole tray is filled, also where nothing lies", slots.applyAsInt(tray));
+      int window = 101 + 2, before = clicks.size();
+      game.heard();
+      game.click(window, 5, 0, 0);
+      game.click(window, 18, 1, 0);
+      game.click(window, 18 + 35, 0, 1);
+      check(clicks.subList(before, clicks.size()).equals(List.of("5 LEFT", "18 RIGHT", "53 SHIFT")) && game.heard().isEmpty(), "every slot of it answers, and the server is not asked for what does not lie there", clicks.subList(before, clicks.size()));
+      game.told();
+      game.run("changeMenu", first, new MenuLook(Component.text("e"), 2, Map.of(), below, held));
+      List<String> hand = game.told();
+      check(slots.applyAsInt(hand) == 1 + cursor && hand.contains("CURSOR") == (cursor == 0), "what is picked up leaves its slot and hangs on the mouse", hand);
+      game.click(window, 40, 0, 0);
+      check(game.told().size() == 2, "and is there again after every click");
+      game.run("menu", look("f", "x"), second);
+      Thread.sleep(260L); // it is asked four times a second at most
+      game.channel.runPendingTasks();
+      check(game.heard().contains("CLICK"), "a menu without a tray gets the player's own items back: the server is asked for them");
+      game.run("menu", new MenuLook(Component.text("e"), 2, Map.of(), below, null), first);
+      game.told();
+      Thread.sleep(320L);
+      game.channel.runPendingTasks();
+      check(slots.applyAsInt(game.told()) == 36, "its answer, which comes after the next tray, does not stay there");
+      game.run("closeMenu", first);
+      game.channel.runPendingTasks();
+      Thread.sleep(260L);
+      game.channel.runPendingTasks();
+      check(game.heard().contains("CLICK"), "and they are there again when it closes");
+      game.told();
+
       ByteBuf own = game.packet(GameTable.Packet.CLOSED).writeByte(3);
       game.says(own);
       check(game.heard().equals(List.of("CLOSED")), "a window of the server is none of ours");

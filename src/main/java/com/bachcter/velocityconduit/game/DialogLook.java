@@ -34,7 +34,11 @@ public record DialogLook(Component title, List<Part> parts, boolean esc) {
    public sealed interface Part {
    }
 
-   public record Text(Component text) implements Part {
+   /** @param wide how many dots of the screen it takes before it breaks; 0 for what the game does by itself */
+   public record Text(Component text, int wide) implements Part {
+      public Text(Component text) {
+         this(text, 0);
+      }
    }
 
    public record Button(Component label, Component tip) implements Part {
@@ -51,8 +55,17 @@ public record DialogLook(Component title, List<Part> parts, boolean esc) {
       String fit(String sent);
    }
 
-   /** @param lines how many lines there are to write in */
-   public record Field(String name, Component label, String start, int most, int lines) implements Input {
+   /**
+    * @param most  how many letters
+    * @param lines how many lines there are to write in
+    * @param tall  how many of them are in sight at once
+    * @param wide  how many dots of the screen it takes; 0 for what the game does by itself
+    */
+   public record Field(String name, Component label, String start, int most, int lines, int tall, int wide) implements Input {
+      public Field(String name, Component label, String start, int most, int lines) {
+         this(name, label, start, most, lines, lines, 0);
+      }
+
       @Override
       public String fit(String sent) {
          return sent.length() > this.most ? sent.substring(0, this.most) : sent;
@@ -144,6 +157,9 @@ public record DialogLook(Component title, List<Part> parts, boolean esc) {
             JsonObject one = new JsonObject();
             one.addProperty("type", "minecraft:plain_message");
             one.add("contents", words(text.text(), protocol));
+            if (text.wide() > 0) {
+               one.addProperty("width", text.wide());
+            }
             body.add(one);
          } else if (part instanceof Input input) {
             inputs.add(input(input, protocol));
@@ -182,10 +198,13 @@ public record DialogLook(Component title, List<Part> parts, boolean esc) {
          one.add("label", words(field.label(), protocol));
          one.addProperty("initial", field.start());
          one.addProperty("max_length", field.most());
+         if (field.wide() > 0) {
+            one.addProperty("width", field.wide());
+         }
          if (field.lines() > 1) {
             JsonObject lines = new JsonObject();
             lines.addProperty("max_lines", field.lines());
-            lines.addProperty("height", Math.min(512, 9 * field.lines() + 11));
+            lines.addProperty("height", Math.min(512, 9 * field.tall() + 11));
             one.add("multiline", lines);
          }
       } else if (input instanceof Switch toggle) {

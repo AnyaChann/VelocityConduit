@@ -1,7 +1,7 @@
 # M44 — Small details in Weditor, and the chat editor brought up to date: Scope
 
 **Status:** Approved by the owner on 2027-01-02, with all recommendations of section 6 and the additions in section 2.3. M44a is
-built (1.16.5), and so is M44b. It comes with M44c as 1.17.0, M44d as 1.18.0; its mockup was approved on 2027-01-02, with what section 4.1 adds. Sections 1 and 2 were looked at or
+built (1.16.5), and so are M44b and M44c (1.17.0). M44d comes as 1.18.0; its mockup was approved on 2027-01-02, with what section 4.1 adds. Sections 1 and 2 were looked at or
 measured on 1.16.4.
 **Milestone:** M44.
 **Audience:** Project owner, contributors.
@@ -147,6 +147,11 @@ answer comes to the proxy and no server behind sees it.
   back with what was typed.
 - The permission is asked for again with each answer.
 - A player can switch windows off for themselves, and a version of Velocity where they do not work falls back to chat on its own.
+
+**As built (1.17.0), after the approved mockup:** choosing one of many stays a page in the chat, where groups, search and a word about
+each fit better than a window of buttons; a few short choices are buttons inside the window they belong to. On the chest one picks up
+and puts down as in the game, and a click on an item opens one window for all of it. **[Weditor]** opens the browser at the same
+definition.
 
 ### 3.3 What is missing (M44b)
 

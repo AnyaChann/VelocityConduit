@@ -44,7 +44,25 @@ final class MenuView {
          out.one(this.window).words("minecraft:chest").text(this.look.title()).one(this.look.slots());
       }
       this.line.send(out);
-      this.look.items().keySet().stream().sorted().forEach(this::fill);
+      for (int slot = 0; slot < this.look.all(); slot++) {
+         if (slot >= this.look.slots() || this.look.at(slot) != null) {
+            this.fill(slot);
+         }
+      }
+      if (this.look.hand() != null) {
+         this.hand();
+      }
+   }
+
+   boolean hasTray() {
+      return this.look.tray() != null;
+   }
+
+   /** What lies below once more: the server behind has sent the player's own items in the meantime. */
+   void tray() {
+      for (int slot = this.look.slots(); slot < this.look.all(); slot++) {
+         this.fill(slot);
+      }
    }
 
    /** What it looks like now; only what is different is sent. */
@@ -56,16 +74,19 @@ final class MenuView {
          return;
       }
 
-      for (int slot = 0; slot < now.slots(); slot++) {
-         if (!Objects.equals(before.items().get(slot), now.items().get(slot))) {
+      for (int slot = 0; slot < now.all(); slot++) {
+         if (!Objects.equals(before.at(slot), now.at(slot))) {
             this.fill(slot);
          }
+      }
+      if (!Objects.equals(before.hand(), now.hand())) {
+         this.hand();
       }
    }
 
    private void fill(int slot) {
       Out out = this.slot(this.window, slot);
-      ItemLook item = this.look.items().get(slot);
+      ItemLook item = this.look.at(slot);
       if (item == null) {
          ItemLook.nothing(out);
       } else {
@@ -82,10 +103,14 @@ final class MenuView {
       return out.two(slot);
    }
 
-   /** What the game took up with the mouse goes away again. */
-   private void emptyHand() {
+   /** What the game took up with the mouse goes away again, or what hangs there comes back. */
+   private void hand() {
       Out out = this.line.table().has(Packet.CURSOR) ? new Out(this.line.table(), Packet.CURSOR) : this.slot(-1, -1);
-      ItemLook.nothing(out);
+      if (this.look.hand() == null) {
+         ItemLook.nothing(out);
+      } else {
+         this.look.hand().write(out);
+      }
       this.line.send(out);
    }
 
@@ -100,19 +125,21 @@ final class MenuView {
          packet.two();
       }
       int mode = packet.one();
-      boolean ours = slot >= 0 && slot < this.look.slots();
+      boolean ours = slot >= 0 && slot < this.look.all();
 
-      this.emptyHand();
+      this.hand();
       if (mode == CLICKED && ours) {
          this.fill(slot);
       } else {
-         for (int index = 0; index < this.look.slots(); index++) {
+         for (int index = 0; index < this.look.all(); index++) {
             this.fill(index);
          }
-         this.line.askForItems();
+         if (!this.hasTray()) {
+            this.line.askForItems();
+         }
       }
 
-      if (ours && this.look.items().containsKey(slot)) {
+      if (ours && (this.hasTray() || this.look.at(slot) != null)) { // who edits a menu presses empty slots as well
          MenuLook.Click how = mode == SHIFTED ? MenuLook.Click.SHIFT : mode != CLICKED ? MenuLook.Click.OTHER : button == 0 ? MenuLook.Click.LEFT : MenuLook.Click.RIGHT;
          if (mode != 6 && mode != 5) { // the second half of a double click, and a pull over several slots
             this.ears.clicked(slot, how);

@@ -20,6 +20,8 @@ Bản cài mới có sẵn mỗi thứ một ví dụ: gõ `/menu`, `/feedback`,
 5. **Thử bấm** cho bạn bấm như người chơi và nói điều gì sẽ xảy ra. **Xem trong game** mở nó ngay trong game của bạn.
 6. Bấm **Thêm**, rồi **Lưu** như mọi khi.
 
+Bạn cũng có thể làm menu ngay trong game, trên chính chiếc rương: xem [Sửa menu ngay trên rương](editor#sua-menu-ngay-tren-ruong).
+
 - **Xếp nhanh.** Lấy một món ở **Món hay dùng** rồi rê qua nhiều ô. **Viền** và **Lấp ô trống** đặt các tấm kính, **Chia đều các món** đặt các món cách đều nhau. Phím mũi tên đi từ ô này sang ô khác, **Delete** xoá món trong ô, **Ctrl+Z** lùi lại một bước.
 - **Đủ món của mọi phiên bản.** Ô tìm biết các món của từng bản game từ 1.8, và cho biết món có từ bản nào. Đặt **Bản game cũ nhất cần hỗ trợ** thì chỉ những món bản đó có mới được đưa ra. Với món mới hơn, **Thêm món thay cho game cũ** cho người chơi bản cũ một món hợp lý.
 - **Phiên bản được tính là của từng người chơi.** Các server có thể chạy phiên bản khác nhau: mỗi người thấy những món mà game của chính họ có. Có ViaVersion trên proxy thì cũng vậy.

@@ -293,7 +293,7 @@ public class M44PagesCheck {
    private static boolean looks(String first, String run) {
       String rest = run.substring(EDITOR.length() + 1);
       if (first.equals("action")) {
-         return rest.matches("action (show|choose|fields|if) .*") && !rest.matches("action if \\S+ \\S+ \\d+ \\S+ .*");
+         return rest.matches("action (show|part|choose|fields|if) .*") && !rest.matches("action if \\S+ \\S+ \\d+ \\S+ .*");
       }
       if (first.equals("if")) {
          return rest.split(" ").length <= 4;
@@ -310,7 +310,8 @@ public class M44PagesCheck {
 
    // ---- what one sees ---------------------------------------------------------------------------------------
 
-   private static final class Sheet {
+   /** A page as it came; M44WindowsCheck reads them too. */
+   static final class Sheet {
       final List<String> rows = new ArrayList<>(List.of(""));
       final List<Double> wide = new ArrayList<>(List.of(0.0));
       final List<String> runs = new ArrayList<>();
@@ -379,7 +380,7 @@ public class M44PagesCheck {
       }
    }
 
-   private static final class Player implements CommandSource {
+   static final class Player implements CommandSource {
       Sheet sheet = new Sheet();
       boolean looksOnly;
 
@@ -394,14 +395,16 @@ public class M44PagesCheck {
       }
    }
 
-   private static final class Env {
+   static final class Env {
       private CommandDispatcher<CommandSource> dispatcher;
-      private Player player;
+      Player player;
+      /** M44c: the editor itself, to put a screen before the player. */
+      EditorCommand editor;
       private Path dir;
       private String commands = Files.readString(Path.of("src/main/resources/default-commands.yaml"));
       private String triggers = Files.readString(Path.of("src/main/resources/default-triggers.yaml"));
       EditorService service;
-      private EditorBrowser browser;
+      EditorBrowser browser;
 
       Env(boolean presets) throws Exception {
          this.fresh();
@@ -455,7 +458,7 @@ public class M44PagesCheck {
          Supplier<DefinitionCatalog> catalog = () -> all;
          this.browser = new EditorBrowser(this.service, catalog);
          this.dispatcher = new CommandDispatcher<>();
-         this.dispatcher.register(LiteralArgumentBuilder.<CommandSource>literal("velocityconduit").then(new EditorCommand(this.browser, null).withLiveFacts(LiveFacts.NONE).build()));
+         this.dispatcher.register(LiteralArgumentBuilder.<CommandSource>literal("velocityconduit").then((this.editor = new EditorCommand(this.browser, null).withLiveFacts(LiveFacts.NONE)).build()));
          this.player = new Player();
       }
 

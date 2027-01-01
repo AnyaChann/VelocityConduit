@@ -20,6 +20,8 @@ A new installation has one of each: type `/menu`, `/feedback`, `/handbook` and `
 5. **Try it** lets you click as a player does and says what would happen. **Show me** opens it in your own game.
 6. Press **Add**, and then **Save** as always.
 
+A menu can also be made in the game, on the chest itself: see [A menu on the chest itself](editor#a-menu-on-the-chest-itself).
+
 - **Quick to fill.** Take an item from **Often used** and pull it over several slots. **Border** and **Fill the rest** lay glass panes, and **Spread evenly** gives the items equal distances. The arrow keys go from slot to slot, **Delete** empties one, and **Ctrl+Z** takes a step back.
 - **Every item of every version.** The search knows the items of each game from 1.8 on, and says since when there is one. Set **Oldest game of your players**, and only items that this game has are offered. For an item that is newer, **Another item for older games** gives the others something fitting.
 - **The version that counts is the player's own.** Your servers may run different ones: everybody sees the items their own game has. It is the same with ViaVersion on the proxy.

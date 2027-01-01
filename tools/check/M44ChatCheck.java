@@ -84,10 +84,10 @@ public class M44ChatCheck {
 
       env.say("action edit trigger welcome-show 0 text=\"" + "long ".repeat(60).trim() + "\"");
       env.say("action show trigger welcome-show 0");
-      check(env.types(" text=").get(0).endsWith("text="), "a text longer than the chat box does not come, or its end would be lost");
+      check(env.types(" text=").isEmpty() && env.runs("write action edit trigger welcome-show 0 text=").size() == 1, "a text longer than the chat box does not come, or its end would be lost: one is told how to go on");
       env.say("action edit trigger welcome-show 0 text=\"two  spaces\"");
       env.say("action show trigger welcome-show 0");
-      check(env.types(" text=").get(0).endsWith("text="), "nor one the game would change");
+      check(env.types(" text=").isEmpty() && env.runs("write action edit trigger welcome-show 0 text=").size() == 1, "nor one the game would change");
 
       env.say("trigger rank-greeting");
       check(env.runs("choose trigger rank-greeting on").size() == 1, "what starts a trigger is chosen from a list");

@@ -4,7 +4,6 @@ import com.bachcter.velocityconduit.game.ItemLook;
 import com.bachcter.velocityconduit.game.MenuLook;
 import com.bachcter.velocityconduit.game.Screens;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.util.GameProfile;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -109,7 +108,7 @@ final class OpenMenu extends LiveScreens.Shown implements MenuLook.Ears {
          placed.restValues = rest;
          int lines = item.lines().size();
          placed.look = new ItemLook(item.names(), this.amount(item.amount()), item.name() == null ? null : placed.texts.text(lines), placed.texts.texts(0, lines), item.glint(),
-            item.head() == null ? null : this.head(this.context.fill(item.head(), this.action.parameters()).trim()), item.model());
+            item.head() == null ? null : MenuAction.head(this.context.fill(item.head(), this.action.parameters()).trim(), this.player), item.model());
       }
       return placed.look;
    }
@@ -117,21 +116,6 @@ final class OpenMenu extends LiveScreens.Shown implements MenuLook.Ears {
    private int amount(String text) {
       String number = text == null ? "1" : this.context.fill(text, this.action.parameters()).trim();
       return number.matches("\\d{1,9}") ? Integer.parseInt(number) : 1;
-   }
-
-   private ItemLook.Head head(String whose) {
-      if (whose.isEmpty()) {
-         return null;
-      }
-
-      Player owner = whose.equalsIgnoreCase(this.player.getUsername()) ? this.player : com.bachcter.velocityconduit.VelocityConduit.instance == null ? null
-         : com.bachcter.velocityconduit.VelocityConduit.instance.getProxy().getPlayer(whose).orElse(null);
-      if (owner != null) {
-         GameProfile.Property skin = owner.getGameProfile().getProperties().stream().filter(one -> one.getName().equals("textures")).findFirst().orElse(null);
-         return new ItemLook.Head(owner.getUsername(), owner.getUniqueId(), skin == null ? null : skin.getValue(), skin == null ? null : skin.getSignature());
-      }
-
-      return whose.matches("\\w{1,16}") ? new ItemLook.Head(whose, null, null, null) : ItemLook.Head.skin(whose);
    }
 
    // ---- it stays up to date

@@ -10,6 +10,7 @@ import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.EditorBrowser;
 import com.bachcter.velocityconduit.editor.schema.FieldKind;
 import com.bachcter.velocityconduit.editor.schema.FieldOffer;
+import com.bachcter.velocityconduit.game.DialogLook;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.types.CommandTypeRegistry;
 import java.util.ArrayList;
@@ -141,7 +142,7 @@ final class ActionScreens {
          } else {
             String stored = row.fields().getOrDefault(key, "");
             FieldOffer offer = List.of("server", "servers").contains(key) && field.offer().live().isEmpty() ? FieldOffer.SERVERS : field.offer();
-            all.add(sheet.setting(key, field.help(), field.kind(), offer, stored, stored, field.required(), here));
+            all.add(sheet.setting(key, field.help(), field.kind(), offer, stored, stored, field.required(), here).looking(field.formatted()));
          }
       }
       return all;
@@ -181,7 +182,11 @@ final class ActionScreens {
       if (!kept.isEmpty()) {
          sheet.page.add(ChatPage.node(ChatPage.giving(sheet.tr("chat.page.kept", "fields", String.join(", ", kept)), ChatPage.DIM)));
       }
+      String group = PieceScreens.group(sheet.browser, row.type());
       pieces(sheet, row);
+      if (group != null && sheet.edit) {
+         sheet.page.add(PieceScreens.adds(sheet, group));
+      }
       branches(sheet, row, free);
       if (sheet.edit && !free.isEmpty()) {
          sheet.page.line();
@@ -189,7 +194,9 @@ final class ActionScreens {
       } else {
          sheet.page.close();
       }
-      sheet.feet(sheet.button("chat.page.done", done(sheet), "chat.page.doneHover"));
+      List<Bit> feet = new ArrayList<>(List.of(sheet.button("chat.page.done", done(sheet), "chat.page.doneHover")));
+      PieceScreens.chest(sheet, group).ifPresent(feet::add);
+      sheet.feet(feet.toArray(Bit[]::new));
    }
 
    private static String done(ChatSheet sheet) {
@@ -197,8 +204,8 @@ final class ActionScreens {
    }
 
    /** The text of an action as the player will see it. */
-   private static void text(ChatSheet sheet, Setting one, Way way, String stored) {
-      Row head = ChatPage.node(ChatPage.tip(ChatPage.text(sheet.tr("chat.page.willSee"), ChatPage.DIM), one.why()));
+   static void text(ChatSheet sheet, Setting one, Way way, String stored) {
+      Row head = ChatPage.node(ChatPage.tip(ChatPage.text(sheet.at.page().equals("piece") ? one.label() : sheet.tr("chat.page.willSee"), ChatPage.DIM), one.why()));
       sheet.mark(head, one.place());
       if (sheet.edit) {
          head.right(sheet.typed(ChatPage.text("✎ " + sheet.tr("chat.page.editText"), ChatPage.ACT), one, way, ""));
@@ -213,7 +220,7 @@ final class ActionScreens {
    }
 
    /** A short text of an action beside its name, as it looks. */
-   private static Row look(ChatSheet sheet, Setting one, Way way, String stored) {
+   static Row look(ChatSheet sheet, Setting one, Way way, String stored) {
       Component looks = looks(stored);
       if (looks == null) {
          return sheet.row(one, way);
@@ -225,7 +232,7 @@ final class ActionScreens {
       return sheet.edit && !one.required() ? row.right(ChatPage.run("✕", ChatPage.BAD, way.without(one.key()), sheet.tr("chat.page.unsetHover", "what", one.label()))) : row;
    }
 
-   private static Component looks(String stored) {
+   static Component looks(String stored) {
       try {
          Component shown = com.bachcter.velocityconduit.util.MessageFormatParser.deserialize(stored);
          return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(shown).isBlank() ? null : Component.text().color(ChatPage.VALUE).append(shown).build();
@@ -247,11 +254,10 @@ final class ActionScreens {
 
             int count = piece.get("actions") instanceof List<?> list ? list.size() : 0;
             String open = ChatSheet.ROOT + " actions " + sheet.list(ChatSheet.inside(sheet.at.slot(), row.index(), group.getKey() + "." + (at + 1) + ".actions"));
-            Row line = ChatPage.node();
-            Bit name = ChatPage.giving(sheet.words.piece(group.getKey(), at + 1, piece), ChatBox.pressed(group.getKey(), piece) ? ChatPage.ACT : ChatPage.VALUE);
-            line.add(ChatBox.pressed(group.getKey(), piece) ? ChatPage.run(name, open, sheet.tr("chat.page.openList")) : name);
-            if (count > 0) {
-               line.add(ChatPage.text("  " + sheet.count("chat.page.actions", count), ChatPage.DIM));
+            Row line = ChatPage.node(ChatPage.run(ChatPage.giving(sheet.words.piece(group.getKey(), at + 1, piece), ChatPage.VALUE), PieceScreens.page(sheet, sheet.at.slot(), row.index(), group.getKey() + "." + (at + 1)),
+               sheet.tr(sheet.edit ? "chat.page.changeHover" : "chat.button.show")));
+            if (ChatBox.pressed(group.getKey(), piece)) {
+               line.add(ChatPage.text("  ", ChatPage.DIM), ChatPage.run(count == 0 ? "+" : sheet.count("chat.page.actions", count) + " ›", ChatPage.ACT, open, sheet.tr(count == 0 ? "chat.page.piece.addClick" : "chat.page.openList")));
             }
             sheet.mark(line, ChatSheet.with(place, group.getKey(), at));
             String change = base(sheet, "branch") + " ";
@@ -296,7 +302,8 @@ final class ActionScreens {
          Bit name = ChatPage.giving(words, part.number() > 0 && sheet.edit ? ChatPage.ACT : ChatPage.VALUE);
          if (part.number() > 0 && sheet.edit) {
             name = part.conditions() != null ? ChatPage.run(name, base(sheet, "if") + " branches." + part.number(), sheet.tr("chat.page.changeIfHover"))
-               : ChatPage.type(name, ChatBox.with(change + "weight " + part.number() + " ", part.weight()), sheet.tr("chat.editor.branch.weightHover"));
+               : sheet.write(name, change + "weight " + part.number() + " ", part.weight() == null ? "" : part.weight(), sheet.tr("chat.editor.branch.weightHover"), () -> sheet.form(words, List.of(), ChatWindows.field(ChatWindows.TEXT,
+                  sheet.tr("chat.editor.branch.weightHover"), part.weight() == null ? "" : part.weight(), false), null, null, value -> change + "weight " + part.number() + " " + value));
          }
          Row line = ChatPage.node(name, ChatPage.text("  ", ChatPage.DIM), ChatPage.run(sheet.count("chat.page.actions", part.rows().size()) + " ›", ChatPage.ACT, open, sheet.tr("chat.page.openList")));
          sheet.mark(line, part.number() > 0 ? ChatSheet.with(place, part.key(), part.number() - 1) : ChatSheet.with(place, part.key()));
@@ -331,6 +338,13 @@ final class ActionScreens {
    /** @return whether several can be chosen */
    static boolean choose(ChatSheet sheet) {
       EditorBrowser.ActionRow row = row(sheet, sheet.at.slot(), sheet.at.index());
+      PieceScreens.Named named = PieceScreens.Named.of(sheet.at.extra());
+      if (named != null) {
+         Setting one = PieceScreens.settings(sheet, row, named).stream().filter(setting -> setting.key().equals(named.key()) && setting.chosen()).findFirst().orElseThrow(() -> new ChatSheet.Gone(Text.of("chat.page.noField", "field", named.key())));
+         String back = PieceScreens.page(sheet, sheet.at.slot(), row.index(), named.piece());
+         sheet.crumbs(one.label(), sheet.self()[0], sheet.home(), sheet.words.piece(named.group(), named.number(), PieceScreens.find(row, named)), back);
+         return DefinitionScreens.choose(sheet, one, PieceScreens.way(sheet, named), back);
+      }
       Setting one = settings(sheet, row).stream().filter(setting -> setting.key().equals(sheet.at.extra())).findFirst().orElseThrow(() -> new ChatSheet.Gone(Text.of("chat.page.noField", "field", sheet.at.extra())));
       sheet.crumbs(one.label(), sheet.self()[0], sheet.home(), sheet.words.action(row.type()), base(sheet, "show"));
       return DefinitionScreens.choose(sheet, one, sheet.way(sheet.at.slot(), row.index()), base(sheet, "show"));
@@ -403,13 +417,41 @@ final class ActionScreens {
       List<ActionTypeRegistry.Field> required = ActionStepRoutes.allFields(sheet.browser, type).stream().filter(field -> field.required() && field.kind() != FieldKind.CONDITION_TREE).toList();
       ActionTypeRegistry.Field main = main(sheet.browser, type);
       if (chosen(main)) {
-         return sheet.choice(sheet.words.action(type), about, ChatSheet.ROOT + " add " + sheet.list(sheet.at.slot()) + " " + type, false);
+         return sheet.choice(sheet.words.action(type), about, ChatSheet.ROOT + " add " + sheet.list(sheet.at.slot()) + " " + type, null);
       }
       if (main != null) {
-         return sheet.choice(sheet.words.action(type), about + "\n" + sheet.tr("chat.page.thenType", "what", ChatWords.lower(sheet.words.field(main.key()))), add + " ", true);
+         return sheet.choice(sheet.words.action(type), about + "\n" + sheet.tr("chat.page.thenType", "what", ChatWords.lower(sheet.words.field(main.key()))), add + " ", () -> form(sheet, type, add, List.of(main)));
       }
-      return required.isEmpty() ? sheet.choice(sheet.words.action(type), about, add, false)
-         : sheet.choice(sheet.words.action(type), about + "\n" + sheet.tr("chat.page.thenFields", "fields", String.join(" ", required.stream().map(field -> field.key() + "=…").toList())), add + " " + required.get(0).key() + "=", true);
+      return required.isEmpty() ? sheet.choice(sheet.words.action(type), about, add, null)
+         : sheet.choice(sheet.words.action(type), about + "\n" + sheet.tr("chat.page.thenFields", "fields", String.join(" ", required.stream().map(field -> field.key() + "=…").toList())), add + " " + required.get(0).key() + "=", () -> form(sheet, type, add, required));
+   }
+
+   /** The window for a new action: what has to be there, or the text it is about. */
+   private static ChatWindows.Form form(ChatSheet sheet, String type, String add, List<ActionTypeRegistry.Field> fields) {
+      List<DialogLook.Input> inputs = new ArrayList<>();
+      for (ActionTypeRegistry.Field field : fields) {
+         inputs.add(ChatWindows.field(field.key(), sheet.words.field(field.key()), "", field.kind() == FieldKind.MULTILINE_TEXT));
+      }
+      List<String> notes = new ArrayList<>(List.of(sheet.words.actionHelp(type)));
+      if (fields.size() == 1) {
+         notes.add(sheet.words.why(fields.get(0).key(), fields.get(0).help()));
+      }
+      String looks = fields.stream().filter(ActionTypeRegistry.Field::formatted).map(ActionTypeRegistry.Field::key).findFirst().orElse(null);
+      return new ChatWindows.Form(sheet.words.action(type), notes, inputs, looks, values -> {
+         StringBuilder line = new StringBuilder(add);
+         for (ActionTypeRegistry.Field field : fields) {
+            String value = values.getOrDefault(field.key(), "");
+            if (value.isBlank()) {
+               return sheet.tr("chat.window.neededField", "field", sheet.words.field(field.key()));
+            }
+            line.append(' ').append(field.key()).append("=\"").append(value.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+         }
+         String refusal = sheet.owner.run(sheet.source, line.toString());
+         if (refusal == null && type.equals("menu") && sheet.owner.windows.glass.chests(sheet.source)) { // what it is made of comes next, on the menu itself
+            sheet.owner.chests.open(sheet.source, sheet.at.page("act").in(sheet.at.slot(), list(sheet, sheet.at.slot()).entries().size() - 1));
+         }
+         return refusal;
+      });
    }
 
    /** What a new action is about, to choose from: the servers, the triggers, who it is for. */

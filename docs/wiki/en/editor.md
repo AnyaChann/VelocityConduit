@@ -177,7 +177,7 @@ A placeholder in the address or the command of a link is not filled in, so Wedit
 
 To see it in the game you have to be on your network. If you opened Weditor from the console, press **Choose a player**; they are told that it is a preview. Show me needs the edit permission.
 
-In chat: `/velocityconduit editor play trigger welcome`, or the **[Show me]** button of a definition. A subcommand comes after the name. In the console the player comes first: `/velocityconduit editor play command rules Steve building`.
+In chat: `/velocityconduit editor play trigger welcome`, or the **[See it]** button of a definition. A subcommand comes after the name. In the console the player comes first: `/velocityconduit editor play command rules Steve building`.
 
 ## Validation
 
@@ -257,6 +257,31 @@ As long as the page is open, the numbers follow by themselves every few seconds,
 A trigger that failed stays on the list until it is changed, or until it has run well for a day. The counts are in memory only: a proxy restart begins them again.
 
 From chat or the console, `/velocityconduit check` lists what needs attention, and `/velocityconduit load` shows the load.
+
+## The editor in chat
+
+`/velocityconduit editor` (short: `/vc editor`) opens an editor in the chat of the game. Open the chat (**T**) to see a page whole, and click what you want to change. It works in the same draft as Weditor, needs the same permissions, and nothing is written until you press **[Save]**.
+
+- What is set stands first, in words. What is not set is one row of names at the end: click one to add it.
+- Click a value to change it, and **✕** to take it out. Hover over anything to read what it is for.
+- After a change you are on the same page again, and the changed line has a yellow dot. **[Undo]** takes the last step back. **[Save]** shows everything that changes before it writes.
+- **[See it]** plays it for you alone. **[Weditor]** opens the browser at what you are looking at.
+- **Help** on the first page lists every command of the editor by what it does. The console has no buttons; the same commands are typed there.
+
+### Windows of the game
+
+From Minecraft 1.21.6 on, texts are written in a window of the game: as long as you like, with several lines, and with a look at the finished text. A cooldown, a condition or an item has all its values in one window. What cannot be saved is told there, and what you typed stays. Older games use the chat box as before. If you like the chat box better, `/velocityconduit editor windows off` turns the windows off for you.
+
+### A menu on the chest itself
+
+On the page of a `menu` action, **[On the chest]** opens the menu as your players will see it, in every version of the game:
+
+- Right-click an item to pick it up, then click another slot. On another item, the two change places.
+- Left-click an item for its name, lines, slot, amount and what happens on a click.
+- Click an empty slot to choose from all items your game knows. The items in the lower half are there to take at once.
+- The lowest row has the tools: Done, Undo, the title, a row more or less, a border, the search, a look at the finished menu, and a place to throw things away.
+
+Your own items are not touched: the editor only lies over them, and they are there again when it closes.
 
 ## The Wiki beside the editor
 

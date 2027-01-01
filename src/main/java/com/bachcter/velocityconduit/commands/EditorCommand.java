@@ -1,5 +1,6 @@
 package com.bachcter.velocityconduit.commands;
 
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -84,6 +85,11 @@ public final class EditorCommand {
    private final ShowChatRoutes showRoutes = new ShowChatRoutes(this);
    /** M44b: the chat editor as a player sees it. */
    final ChatScreens screens = new ChatScreens(this);
+
+   final ChatWindows windows = new ChatWindows(this);
+   final ChestEditor chests = new ChestEditor(this);
+   /** The commands below {@code editor}, for what is answered in a window. */
+   private volatile CommandDispatcher<CommandSource> typed;
    static final String EXPORT_FOLDER = "plugins/velocityconduit/";
 
    public EditorCommand(EditorBrowser browser, ProxyServer proxy) {
@@ -109,6 +115,13 @@ public final class EditorCommand {
             .executes(context -> this.find(context.getSource(), typed(context, "text")))))
          .then(LiteralArgumentBuilder.<CommandSource>literal("page").requires(EditorCommand::pages).then(RequiredArgumentBuilder.<CommandSource, Integer>argument("number", IntegerArgumentType.integer(1))
             .executes(context -> this.screens.turn(context.getSource(), IntegerArgumentType.getInteger(context, "number")))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("write").requires(EditorCommand::pages).then(RequiredArgumentBuilder.<CommandSource, String>argument("line", StringArgumentType.greedyString())
+            .executes(context -> this.screens.write(context.getSource(), typed(context, "line")))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("chest").requires(EditorCommand::pages).then(LiteralArgumentBuilder.<CommandSource>literal("find")
+            .then(RequiredArgumentBuilder.<CommandSource, String>argument("text", StringArgumentType.greedyString()).executes(context -> this.chests.find(context.getSource(), typed(context, "text"))))))
+         .then(LiteralArgumentBuilder.<CommandSource>literal("windows").requires(EditorCommand::pages)
+            .then(LiteralArgumentBuilder.<CommandSource>literal("on").executes(context -> this.windows(context.getSource(), true)))
+            .then(LiteralArgumentBuilder.<CommandSource>literal("off").executes(context -> this.windows(context.getSource(), false))))
          .then(this.about("more"))
          .then(this.about("tools"))
          .then(this.choose())
@@ -198,6 +211,28 @@ public final class EditorCommand {
 
    private static String typed(com.mojang.brigadier.context.CommandContext<CommandSource> context, String name) {
       return StringArgumentType.getString(context, name);
+   }
+
+   private int windows(CommandSource source, boolean on) {
+      this.windows.off(source, !on);
+      return this.screens.said(source, tr(source, on ? "chat.window.isOn" : "chat.window.isOff"));
+   }
+
+   /** Does what a line would do if they typed it. @return why it is refused, or null when it is done */
+   String run(CommandSource source, String line) {
+      CommandDispatcher<CommandSource> commands = this.typed;
+      if (commands == null) {
+         commands = new CommandDispatcher<>();
+         commands.register(this.build());
+         this.typed = commands;
+      }
+
+      try {
+         CommandDispatcher<CommandSource> all = commands;
+         return this.screens.attempt(source, () -> all.execute(line.substring(ROOT.length() - "editor".length()), source));
+      } catch (com.mojang.brigadier.exceptions.CommandSyntaxException notThat) {
+         return tr(source, "chat.window.notThat");
+      }
    }
 
    /** Whether somebody reads pages with buttons; the console reads and types lines. */
@@ -1453,6 +1488,8 @@ public final class EditorCommand {
       if (actor != null) {
          this.operations.clear(actor);
          this.screens.forget(actor);
+         this.windows.forget(actor);
+         this.chests.forget(actor);
       }
    }
 

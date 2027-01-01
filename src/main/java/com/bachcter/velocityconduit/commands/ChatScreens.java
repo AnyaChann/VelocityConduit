@@ -38,6 +38,7 @@ final class ChatScreens {
    private static final int LISTED = 14;
    private static final int RECENT = 4;
    private static final int PRESETS_SHOWN = 4;
+   private static final int ASKS = 500;
    /** More than any network has, for a list that is made of two. */
    private static final int ALL = 1_000_000;
 
@@ -106,6 +107,14 @@ final class ChatScreens {
       private boolean several;
       private final Deque<Screen> recent = new ArrayDeque<>();
       private final Map<DraftTarget.Kind, Integer> listed = new EnumMap<>(DraftTarget.Kind.class);
+      /** What could be written from the pages shown last, and on which of them: a page further up in the chat still works. */
+      private final Map<String, Screen> asks = new java.util.LinkedHashMap<>();
+      /** A window is waiting for the answer: what is refused is said there. */
+      private boolean catching;
+      private String caught;
+      /** Something stands before the chat: pages are not written there, and what one would have said is kept for the next. */
+      private boolean quiet;
+      private Note kept;
    }
 
    private final EditorCommand owner;
@@ -150,8 +159,11 @@ final class ChatScreens {
             ActionScreens.Around around = ActionScreens.around(at.slot());
             yield around == null ? at.page("def") : at.page("act").in(around.slot(), around.index());
          }
-         case "fields" -> at.page("act").in(at.slot(), at.index());
-         case "choose", "if" -> at.index() >= 0 ? at.page("act").in(at.slot(), at.index()) : at.page("def");
+         case "fields", "piece" -> at.page("act").in(at.slot(), at.index());
+         case "choose", "if" -> {
+            PieceScreens.Named piece = PieceScreens.Named.of(at.extra());
+            yield at.index() < 0 ? at.page("def") : piece == null ? at.page("act").in(at.slot(), at.index()) : at.page("piece").in(at.slot(), at.index()).with(piece.piece());
+         }
          default -> inside ? at.page("acts").in(at.slot(), -1) : at.page("def");
       };
    }
@@ -167,7 +179,9 @@ final class ChatScreens {
          if (!screen.page().equals("review")) {
             this.takeBack(source, seat);
          }
-         return this.draw(source, seat, screen, null);
+         Note kept = seat.kept;
+         seat.kept = null;
+         return this.draw(source, seat, screen, kept);
       }
    }
 
@@ -181,6 +195,22 @@ final class ChatScreens {
       return this.open(source, this.seat(source).now.turn(page));
    }
 
+   /** Something is told on the page that is open. */
+   int said(CommandSource source, String what) {
+      Seat seat = this.seat(source);
+      synchronized (seat) {
+         return this.draw(source, seat, seat.now, new Note(what, ChatPage.GOOD));
+      }
+   }
+
+   /** A page, and what to do next in the chat box. */
+   int told(CommandSource source, Screen screen, String what, Bit button) {
+      Seat seat = this.seat(source);
+      synchronized (seat) {
+         return this.draw(source, seat, screen, new Note(what, ChatPage.QUIET, List.of(button)));
+      }
+   }
+
    /** Something does not go; it is said on the page that is open. */
    int refused(CommandSource source, String why) {
       Seat seat = this.seat(source);
@@ -190,6 +220,11 @@ final class ChatScreens {
    }
 
    private int draw(CommandSource source, Seat seat, Screen screen, Note said) {
+      if (seat.catching && said != null && said.colour() == ChatPage.BAD) {
+         seat.caught = said.text();
+         return 1;
+      }
+
       Note note = said;
       for (Screen next = screen; next != null; next = parent(next)) {
          Screen at = next;
@@ -209,6 +244,13 @@ final class ChatScreens {
 
             this.page(sheet, seat);
             seat.now = at;
+            sheet.asks.keySet().forEach(key -> {
+               seat.asks.remove(key);
+               seat.asks.put(key, at);
+            });
+            while (seat.asks.size() > ASKS) {
+               seat.asks.remove(seat.asks.keySet().iterator().next());
+            }
             if (at.page().equals("def") && at.part().isEmpty()) {
                seat.recent.removeIf(one -> one.about(at.kind(), at.name()));
                seat.recent.addFirst(at.turn(1));
@@ -217,6 +259,10 @@ final class ChatScreens {
                }
             } else if (at.page().equals("list") && at.extra().isEmpty()) {
                seat.listed.put(at.kind(), at.n());
+            }
+            if (seat.quiet) {
+               seat.kept = said;
+               return 1;
             }
             sheet.page.turned(at.n(), page -> EditorCommand.ROOT + " page " + page, sheet.tr("chat.page.turnHover"));
             sheet.page.send(source);
@@ -228,6 +274,81 @@ final class ChatScreens {
          }
       }
       return 1;
+   }
+
+   // ---- M44c: windows --------------------------------------------------------------------------------------
+
+   /** A change that may be refused. */
+   interface Attempt {
+      void run() throws com.mojang.brigadier.exceptions.CommandSyntaxException;
+   }
+
+   /** Does it. @return why it is refused, which is then not said on the page; null when it is done */
+   String attempt(CommandSource source, Attempt work) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+      Seat seat = this.seat(source);
+      synchronized (seat) {
+         boolean outer = seat.catching;
+         seat.catching = true;
+         seat.caught = null;
+         try {
+            work.run();
+            return seat.caught;
+         } finally {
+            seat.catching = outer;
+         }
+      }
+   }
+
+   /** Does a change while a chest stands before the chat. @return why it is refused, or null */
+   String quietly(CommandSource source, java.util.function.IntSupplier work) {
+      Seat seat = this.seat(source);
+      synchronized (seat) {
+         boolean outer = seat.quiet;
+         seat.quiet = true;
+         try {
+            return this.attempt(source, work::getAsInt);
+         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException never) {
+            return null;
+         } finally {
+            seat.quiet = outer;
+         }
+      }
+   }
+
+   /** Something on a page is to be written: the page is made again unseen, for what stands there now. */
+   int write(CommandSource source, String line) {
+      Seat seat = this.seat(source);
+      synchronized (seat) {
+         String key = line.trim();
+         Screen at = seat.asks.getOrDefault(key, seat.now);
+         ChatSheet sheet = null;
+         ChatWindows.Form form = null;
+         try {
+            sheet = new ChatSheet(this.owner, source, at);
+            if (at.name().isEmpty() || sheet.entry != null) {
+               this.page(sheet, seat);
+               form = sheet.asks.containsKey(key) ? sheet.asks.get(key).get() : null;
+            }
+         } catch (ChatSheet.Gone gone) {
+            // said below
+         } catch (EditorService.EditorPermissionException denied) {
+            return this.owner.error(source, Messages.render(source, denied));
+         }
+         if (form == null) {
+            return this.draw(source, seat, seat.now, new Note(this.tr(source, "chat.window.gone"), ChatPage.WARN));
+         }
+         if (this.owner.windows.has(source)) {
+            seat.now = at;
+            this.owner.windows.open(source, at, form);
+            return 1;
+         }
+
+         // the box cannot hold what stands there
+         String box = EditorCommand.ROOT + " " + key;
+         return this.draw(source, seat, at, new Note(this.tr(source, "chat.window.tooSmall"), ChatPage.WARN, List.of(
+            ChatPage.button(this.tr(source, "chat.page.weditor"), ChatPage.ACT, sheet.weditorAt(), this.tr(source, "chat.window.inWeditor")),
+            ChatPage.type("[" + this.tr(source, "chat.window.anew") + "]", ChatPage.ACT, key.endsWith("=") ? box : box + " ", this.tr(source, "chat.window.anewHover")))));
+      }
    }
 
    private void page(ChatSheet sheet, Seat seat) {
@@ -245,6 +366,7 @@ final class ChatScreens {
          case "acts" -> ActionScreens.acts(sheet);
          case "act" -> ActionScreens.act(sheet);
          case "fields" -> ActionScreens.fields(sheet);
+         case "piece" -> PieceScreens.piece(sheet);
          case "add" -> ActionScreens.add(sheet);
          case "if" -> ConditionScreens.conditions(sheet);
          case "review" -> this.review(sheet, seat);
@@ -281,6 +403,10 @@ final class ChatScreens {
       try {
          return supplier.get();
       } catch (EditorBrowser.DraftSwitchRequiredException other) {
+         if (seat.catching) {
+            seat.caught = this.tr(source, "chat.page.otherDraft", "name", other.currentName());
+            return null;
+         }
          String open = EditorCommand.ROOT + " show " + EditorCommand.singular(other.currentKind()) + " " + other.currentName();
          this.draw(source, seat, seat.now, new Note(this.tr(source, "chat.page.otherDraft", "name", other.currentName()), ChatPage.WARN,
             List.of(ChatPage.button(this.tr(source, "chat.page.openDraft"), ChatPage.ACT, open, this.tr(source, "chat.page.openDraftHover")))));
@@ -555,6 +681,11 @@ final class ChatScreens {
          sheet.page.add(ChatPage.node(ChatPage.run(sheet.tr("chat.page.presets"), ChatPage.VALUE, root + " presets", sheet.tr("chat.usage.presets"))).at(ChatPage.VALUES, ChatPage.giving(sheet.tr("chat.page.presetsAbout"), ChatPage.DIM)));
       }
       sheet.page.add(ChatPage.node(ChatPage.run(sheet.tr("chat.editor.menu.backups"), ChatPage.VALUE, root + " backups", sheet.tr("chat.editor.menu.backupsHover"))).at(ChatPage.VALUES, ChatPage.giving(sheet.tr("chat.page.backupsAbout"), ChatPage.DIM)));
+      if (this.owner.windows.glass.dialogs(sheet.source)) {
+         boolean windows = this.owner.windows.has(sheet.source);
+         sheet.page.add(ChatPage.node(ChatPage.run(sheet.tr("chat.window.windows"), ChatPage.VALUE, root + " windows " + (windows ? "off" : "on"), sheet.tr(windows ? "chat.window.offHover" : "chat.window.onHover")))
+            .at(ChatPage.VALUES, ChatPage.giving(sheet.tr(windows ? "chat.window.about" : "chat.window.aboutOff"), ChatPage.DIM)).right(ChatPage.text(sheet.tr(windows ? "chat.page.on" : "chat.page.off"), windows ? ChatPage.GOOD : ChatPage.DIM)));
+      }
       sheet.page.add(ChatPage.end(ChatPage.run(sheet.tr("chat.editor.menu.help"), ChatPage.VALUE, root + " help", sheet.tr("chat.editor.menu.helpHover"))).at(ChatPage.VALUES, ChatPage.giving(sheet.tr("chat.page.helpAbout"), ChatPage.DIM)));
 
       List<DraftSession> open = this.owner.drafts(sheet.actor).stream().filter(DraftSession::changed).toList();
@@ -584,7 +715,7 @@ final class ChatScreens {
    }
 
    private Bit search(ChatSheet sheet, String command) {
-      return ChatPage.type(ChatPage.text("[" + sheet.tr("chat.page.search") + "]", ChatPage.ACT), EditorCommand.ROOT + " " + command + " ", sheet.tr("chat.page.searchHover"));
+      return sheet.write(ChatPage.text("[" + sheet.tr("chat.page.search") + "]", ChatPage.ACT), EditorCommand.ROOT + " " + command + " ", sheet.tr("chat.page.search"), sheet.tr("chat.page.searchHover"), sheet.tr("chat.page.searchHover"));
    }
 
    private void list(ChatSheet sheet) {
@@ -673,7 +804,7 @@ final class ChatScreens {
 
       sheet.crumbs(sheet.tr("chat.page.create"), EditorCommand.kindTitle(sheet.source, sheet.at.kind()), EditorCommand.ROOT + " " + EditorCommand.pluralPath(sheet.at.kind()));
       sheet.page.line();
-      sheet.page.add(ChatPage.node(ChatPage.type(sheet.tr("chat.page.scratch"), ChatPage.ACT, EditorCommand.ROOT + " new " + sheet.kind() + " ", sheet.tr(sheet.at.kind() == DraftTarget.Kind.COMMAND ? "chat.page.nameCommand" : "chat.page.nameTrigger")))
+      sheet.page.add(ChatPage.node(sheet.write(ChatPage.text(sheet.tr("chat.page.scratch"), ChatPage.ACT), EditorCommand.ROOT + " new " + sheet.kind() + " ", sheet.tr("chat.page.create"), sheet.tr("chat.window.name"), sheet.tr(sheet.at.kind() == DraftTarget.Kind.COMMAND ? "chat.page.nameCommand" : "chat.page.nameTrigger")))
          .at(110, ChatPage.text(sheet.tr("chat.page.scratchAbout"), ChatPage.DIM)));
       sheet.page.line();
       sheet.page.add(ChatPage.node(ChatPage.text(sheet.tr("chat.page.fromPreset"), ChatPage.DIM)));

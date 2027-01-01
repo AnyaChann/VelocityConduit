@@ -39,6 +39,11 @@ final class HelpScreens {
          line("enable|disable <command|trigger> <name>", "chat.usage.enable"),
          line("rename <command|trigger> <from> <to>", "chat.usage.rename"),
          line("delete <command|trigger> <name>", "chat.usage.delete"))),
+      new Topic("windows", "chat.page.help.windows", "chat.page.help.windowsAbout", List.of(
+         line("windows on|off", "chat.usage.windows"),
+         line("action chest <command|trigger> <name> <index>", "chat.usage.chest"),
+         line("chest find <text>", "chat.usage.chestFind"),
+         line("action part <command|trigger> <name> <index> items.<number>", "chat.usage.part"))),
       new Topic("save", "chat.page.help.save", "chat.page.help.saveAbout", List.of(
          line("review", "chat.usage.review"),
          line("undo | redo", "chat.usage.undo"),

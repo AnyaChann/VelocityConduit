@@ -365,6 +365,8 @@ public class M15d6Check {
 
          FakeConsole console = new FakeConsole(EditorPermission.BROWSE, EditorPermission.EDIT);
          check(run(d, console, "weditor code") == 1 && !console.click(Clicks.COPY_TO_CLIPBOARD), "the console gets the code with no click events");
+         FakeConsole there = new FakeConsole(EditorPermission.BROWSE, EditorPermission.EDIT);
+         check(run(d, there, "weditor at trigger on-join") == 1 && there.plain().matches("(?s).*/#pair=[A-Za-z0-9_-]+&vc-workspace=%7B%22kind%22%3A%22triggers%22%2C%22selected%22%3A%22on-join%22%7D.*"), "a link can lead straight to a definition: " + there.plain());
       }
    }
 

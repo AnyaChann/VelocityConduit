@@ -1,10 +1,12 @@
 package com.bachcter.velocityconduit.actions;
 
+import com.bachcter.velocityconduit.game.ItemLook;
 import com.bachcter.velocityconduit.game.MenuLook;
 import com.bachcter.velocityconduit.game.Screens;
 import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.types.CommandParameter;
 import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.util.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -127,6 +129,34 @@ public final class MenuAction implements FlowAction, VisibleAction {
       OpenMenu menu = new OpenMenu(this, context, null);
       menu.open();
       return menu::close;
+   }
+
+   /** Whose head it is: of somebody who is here, of a name, or a skin. @param viewer who looks at it, or null */
+   public static ItemLook.Head head(String whose, Player viewer) {
+      if (whose.isEmpty()) {
+         return null;
+      }
+
+      Player owner = viewer != null && whose.equalsIgnoreCase(viewer.getUsername()) ? viewer : com.bachcter.velocityconduit.VelocityConduit.instance == null ? null
+         : com.bachcter.velocityconduit.VelocityConduit.instance.getProxy().getPlayer(whose).orElse(null);
+      if (owner != null) {
+         GameProfile.Property skin = owner.getGameProfile().getProperties().stream().filter(one -> one.getName().equals("textures")).findFirst().orElse(null);
+         return new ItemLook.Head(owner.getUsername(), owner.getUniqueId(), skin == null ? null : skin.getValue(), skin == null ? null : skin.getSignature());
+      }
+
+      return whose.matches("\\w{1,16}") ? new ItemLook.Head(whose, null, null, null) : ItemLook.Head.skin(whose);
+   }
+
+   /** M44c: the same, for somebody who goes on with something else once it is closed. @return false when it cannot be shown */
+   public boolean show(ExecutionContext context, Runnable closed) {
+      if (LiveScreens.trouble(context.player()) != null) {
+         return false;
+      }
+
+      OpenMenu menu = new OpenMenu(this, context, null);
+      menu.open();
+      menu.over().thenRun(closed);
+      return true;
    }
 
    @Override

@@ -248,6 +248,12 @@ waitForServer(function () { (async function () {
   await page.evaluate(function () { window.dispatchEvent(new Event("focus")); });
   await page.waitForSelector("#workspace:not(.hidden)", { timeout: 8000 }).catch(function () {});
   check(await visible("#workspace"), "signing in from another tab resumes this tab when it regains focus");
+  // M44c: a link from the chat can lead straight to a definition
+  var third = await context.newPage();
+  await third.goto(base + "/#pair=dev-pairing-token&vc-workspace=" + encodeURIComponent(JSON.stringify({ kind: "triggers", selected: "on-join" })));
+  await third.waitForSelector("#detail h2:has-text('on-join')", { timeout: 8000 }).catch(function () {});
+  check((await third.locator("#detail h2").first().innerText().catch(function () { return ""; })).indexOf("on-join") >= 0 && (await third.evaluate(function () { return location.hash; })).indexOf("pair=") < 0, "a link with a place opens that definition, and the token is out of the address");
+  await third.close();
   await second.close();
 
   // ================= M15c: route v2 and unsaved-input recovery =================

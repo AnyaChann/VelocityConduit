@@ -140,6 +140,12 @@ public final class Screens {
       return line != null && line.hasServerSidebar();
    }
 
+   /** Whether the player's game knows an item of that name. */
+   public boolean hasItem(Player player, String name) {
+      GameTable table = GameTable.of(player.getProtocolVersion().getProtocol());
+      return table != null && table.item(name) != null;
+   }
+
    /** Opens it. @return false when it cannot be shown to this player */
    public boolean menu(Player player, MenuLook look, MenuLook.Ears ears) {
       return this.at(player, line -> line.menu(look, ears));
