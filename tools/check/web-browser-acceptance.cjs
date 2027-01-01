@@ -2845,9 +2845,29 @@ waitForServer(function () { (async () => {
       return { turned: turned.join(), joined: root.classList.contains('is-joined'), wires: circuit && circuit.wires.length, rows: rows.length, off: rows.map(y => Math.round(Math.min(...stops.map(s => Math.abs(s - y))))), lamp: Math.round(lamp.left + lamp.width / 2 - lane), taps: circuit && circuit.taps.length, shapes: root.querySelectorAll('.gate-sheet .gate-shape').length,
         names: Array.from(root.querySelectorAll('.logic-gate')).map(g => { const w = g.querySelector('.gate-name').getBoundingClientRect(), r = g.getBoundingClientRect(); return w.left >= r.left && w.right <= r.right && w.top >= r.top && w.bottom <= r.bottom; }) };
     }, cond);
+    // and every other one a ring there: inside its block, before its words, with the line going on up to it; the words of all stand in one line
+    const rings = await mp.evaluate(c => {
+      const root = document.querySelector(c), box = root.getBoundingClientRect(), stops = Array.from(root.querySelectorAll('.gate-sheet .gate-ring')).map(n => n.getBoundingClientRect());
+      return { says: Array.from(root.querySelectorAll('.line-stop:not(.not-sign) + .select-control')).map(s => { const block = s.parentNode.getBoundingClientRect(), words = s.getBoundingClientRect(), y = words.top + words.height / 2, ring = stops.find(r => Math.abs(r.top + r.height / 2 - y) <= 1) || { left: 0, right: 0 };
+        const tap = root._circuit.taps.map(p => [Math.abs(p[0] / devicePixelRatio + box.top - y), p[1] / devicePixelRatio + box.left]).sort((a, b) => a[0] - b[0])[0][1];
+        return ring.left > block.left + 2 && ring.right < words.left && Math.abs(ring.left - tap) <= 2; }), lefts: new Set(Array.from(root.querySelectorAll('.line-stop + .select-control')).map(s => Math.round(s.getBoundingClientRect().left))).size };
+    }, cond);
+    check(rings.says.length === 2 && rings.says.every(Boolean) && rings.lefts === 1, 'M43: the ring of a condition is inside its block, as the sign of a NOT is, and the words stay in one line', JSON.stringify(rings));
     check(drawn.turned === 'true', 'M43: a condition that is turned round has the sign of a NOT inside its block, where the line comes in, and its words say no', JSON.stringify(drawn));
     check(drawn.joined && drawn.wires >= 4 && drawn.taps === 3 && drawn.rows === 3 && drawn.off.every(d => d <= 1) && Math.abs(drawn.lamp) <= 1 && drawn.shapes === 2 && drawn.names.every(Boolean),
       'M43: the line of the page runs through the circuit, with a stop at every condition and the lamp on it, and each gate holds its name', JSON.stringify(drawn));
+    // folded away, nothing of the circuit is left on the page, and it is there again when it is opened
+    const wayOf = () => mp.evaluate(() => Array.from(document.querySelectorAll('#stages > .wire path')).map(p => p.getAttribute('d')).join(' '));
+    const fold = (open) => mp.evaluate(async ([c, open]) => {
+      const part = document.querySelector(c).closest('details'); part.querySelector('summary').click();
+      await new Promise(done => setTimeout(done, 500)); return part.open === open;
+    }, [cond, open]);
+    const farRight = () => mp.evaluate(() => { // how far to the right the line of the page goes beside what follows the conditions
+      const part = document.querySelector('#stages > .wire'), box = part.getBoundingClientRect(), scale = box.width / (part.viewBox.baseVal.width || box.width);
+      return Math.max(...Array.from(part.querySelectorAll('path')).filter(p => p.getAttribute('d')).map(p => p.getBBox()).map(b => (b.x + b.width) * scale));
+    });
+    const wayBefore = await wayOf(), farBefore = await farRight(), folded = await fold(false), farFolded = await farRight(), unfolded = await fold(true);
+    check(folded && unfolded && farBefore > 300 && farFolded < 200 && await wayOf() === wayBefore, 'M43: folded away the conditions leave nothing of their circuit on the page, and it comes back as it was', JSON.stringify([folded, unfolded, farBefore, farFolded]));
     const value = () => mp.evaluate(c => JSON.stringify(document.querySelector(c)._conditionValue), cond);
     const gate = (at) => mp.locator('#condition-conditions-' + at + 'gate'), kind = (at) => gate(at).evaluate(b => b.parentNode.dataset.kind);
     const turn = async (at, to) => { await gate(at).click(); await mp.click('#condition-conditions-' + at + 'gate-' + to); };

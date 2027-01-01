@@ -645,7 +645,9 @@ function createTriggerConditionEditor(trigger, key) {
     function write() { list[index] = rowNode(row); root._conditionValue = tree; }
     // the same question the other way round
     var turn = turnButton(row.negated, t("ui.conditions.turn", { phrase: leafPhrase(row.id, !row.negated) }), at, function (id) { set(row.id, !row.negated, id); });
-    if (row.negated) head.appendChild(notSign(t("ui.conditions.turned")));
+    var stop = row.negated ? notSign(t("ui.conditions.turned")) : el("span", { "aria-hidden": "true" });
+    stop.classList.add("line-stop"); // as wide with a ring as with the sign, so the words stay where they are
+    head.appendChild(stop);
     // One select names the check and whether it must hold: "is on server" / "is not on server".
     var what = el("select", { id: partId(at, "kind"), class: "trigger-condition-type", "aria-label": t("ui.createTriggerConditionEditor.condition2") });
     var choices = [];

@@ -2,9 +2,9 @@
 
 // M43: conditions as a circuit that is a part of the line of the page. Every condition is a block on it: the line goes into it at the
 // left and comes out of it at the right, and from there down into the gate of the list (all of them, or one of them). What comes out of that runs
-// back under the list to the lamp at the left, and on to what is done. Where the line goes in stands a ring. What is turned round has the sign
-// of a NOT instead: a condition inside its block, before its words, and a gate under its tip. A group is the same once more, beside the lines that pass it. No line crosses another: the last condition goes down nearest to the words, those above it
-// further to the right. All of it is measured in pixels of the screen (wire-sheet.js). In the definition the line of the page draws the wires
+// back under the list to the lamp at the left, and on to what is done. Inside each block, before its words, the line ends in a ring. What is
+// turned round has the sign of a NOT instead: a condition in the place of its ring, and a gate under its tip. A group is the same once more,
+// beside the lines that pass it. No line crosses another: the last condition goes down nearest to the words, those above it further to the right. All of it is measured in pixels of the screen (wire-sheet.js). In the definition the line of the page draws the wires
 // (through, tree-wire.js); elsewhere, as in the creator of a menu, they are drawn here.
 
 var GATE = { lane: 14, wide: 60, high: 28, pad: 8, stop: 10, lamp: 14, lead: 22 };
@@ -84,13 +84,16 @@ function drawGates(root, held, runs, flow) {
     shape("circle", { cx: x - sheet.x + (down ? 0 : at), cy: y - sheet.y + (down ? at : 0), r: (size - thick) / 2 }, "gate-not");
     return tip + size;
   }
-  // A condition: the line goes in at its left, through a ring or on to the sign of a NOT, and comes out at its right
+  // A condition: the line goes in at its left, up to a ring or the sign of a NOT before its words, and comes out at its right
   function row(node, x) {
-    var head = node.querySelector(":scope > .trigger-condition-node-head"), sign = head.querySelector(":scope > .not-sign"), on = held(node), own = wireBox(head);
-    var asked = wireBox(head.querySelector(":scope > .select-control") || head), y = wireOn((asked.top + asked.bottom) / 2), size = wireRing(GATE.stop), start = own.left - size;
+    var head = node.querySelector(":scope > .trigger-condition-node-head"), stop = head.querySelector(":scope > .line-stop"), on = held(node), own = wireBox(head);
+    var asked = wireBox(head.querySelector(":scope > .select-control") || head), y = wireOn((asked.top + asked.bottom) / 2), size = wireRing(GATE.stop), start = wireOn(wireBox(stop).left);
     head.classList.toggle("is-live", on === true); head.classList.toggle("is-dead", on === false);
-    if (sign) { start = wireOn(wireBox(sign).left); not(start, y, false); }
-    else shape("circle", { cx: start + size / 2 - sheet.x, cy: y - sheet.y, r: (size - thick) / 2 }, "gate-ring" + state(on));
+    if (stop.classList.contains("not-sign")) not(start, y, false);
+    else {
+      start += L(11) + wireRing(7) - size; // it ends where the sign would, near the words
+      shape("circle", { cx: start + size / 2 - sheet.x, cy: y - sheet.y, r: (size - thick) / 2 }, "gate-ring" + state(on));
+    }
     taps.push([y - box.top, start - box.left]);
     if (!rail) wire([[lane, y - cut], [lane + cut, y], [start, y]], undefined, 0);
     return { from: [[own.right, y], [x - cut, y], [x, y + cut]], x: x, on: on, step: 0 };

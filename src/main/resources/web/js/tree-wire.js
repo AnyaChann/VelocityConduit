@@ -11,9 +11,17 @@ function drawStageWire(rail, moving) {
   placeWire(sheet);
   var x = wireLane(sheet, rail), away = wireLen(13), round = wireRing(24), cut = wirePx.cut, lines = [], lastSet = -1, slides = false;
   function middle(node) { var own = wireBox(node); return wireOn((own.top + own.bottom) / 2 - sheet.y); }
-  function shown(nodes) { return Array.prototype.filter.call(nodes, function (node) { return node.offsetHeight; }); }
+  // What was open once keeps its size when it is folded away (Chrome), so the folds around it are asked as well
+  function seen(node) {
+    if (!node.offsetHeight) return false;
+    for (var fold = node.parentElement.closest("details:not([open])"); fold; fold = fold.parentElement.closest("details:not([open])")) {
+      if (!fold.firstElementChild.contains(node)) return false; // its summary is always there
+    }
+    return true;
+  }
+  function shown(nodes) { return Array.prototype.filter.call(nodes, seen); }
   function own(node, name) { // what stands right in it, when it is seen
-    for (var one = node && node.firstElementChild; one; one = one.nextElementSibling) if (one.classList.contains(name) && one.offsetHeight) return one;
+    for (var one = node && node.firstElementChild; one; one = one.nextElementSibling) if (one.classList.contains(name) && seen(one)) return one;
     return null;
   }
 
