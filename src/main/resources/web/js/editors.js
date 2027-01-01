@@ -182,10 +182,14 @@ function nestedMutate(which, body, onDone) {
 
 // Cancel in the form of a step: the row closes, or the Add form empties and gives its button back.
 function cancelNested(which, data, name, rowId) {
-  nestedState.stepEdit = null;
   discardUnsavedInputs(document.getElementById("nested-" + which));
   if (!rowId) foldAway("step-add-fold");
-  renderNested(which, data, name);
+  if (rowId) openStep(data, name, null);
+  else {
+    var fold = document.getElementById("step-add-fold");
+    nestedState.stepEdit = null;
+    slideBox(function () { return document.getElementById("step-add-fold"); }, function () { renderNested(which, data, name); }, { gone: fold && fold.querySelector(".add-form") });
+  }
   var opener = rowId ? document.getElementById(rowId) : null;
   if (opener) opener.querySelector(".block-open").focus({ preventScroll: true });
   else focusAddFold("step-add-fold");
@@ -206,6 +210,15 @@ function nestedSelect(id, options, value, words) {
 // field is marked by the label's class, not by a star in the text.
 function nestedField(field, forId, control, required) {
   return [el("label", { text: fieldLabel(field), for: forId, title: field.key || field, class: required ? "required" : null }), el("div", { class: "field-control" }, [control, fieldOffers(field, control), fieldHint(field)])];
+}
+
+// Opens the form of a step in its row, and closes the one that was open. null: closes it
+function openStep(data, name, key) {
+  function row(key) { return function () { return document.getElementById("step-row-" + key); }; }
+  var was = nestedState.stepEdit, form = was && row(was)() && row(was)().querySelector(".add-form");
+  function draw() { nestedState.stepEdit = key; renderNested("steps", data, name); }
+  function close() { if (was) slideBox(row(was), draw, { gone: form }); else draw(); }
+  if (key) slideBox(row(key), close); else close();
 }
 
 function stepEditor(data, name) {
@@ -231,7 +244,7 @@ function stepEditor(data, name) {
       el(data.canEdit ? "button" : "div", {
         type: data.canEdit ? "button" : null, class: "block-open" + (data.canEdit ? "" : " is-static"), "aria-expanded": data.canEdit ? String(editingThis) : null, "aria-label": data.canEdit ? t("ui.stepEditor.editStep", { key: step.key }) : null,
         title: t("ui.stepEditor.rowHover", { executes: who, runs: where }), "aria-description": data.canEdit ? otherKeysWords(step.foreign) : null,
-        onclick: data.canEdit ? function () { nestedState.stepEdit = editingThis ? null : step.key; renderNested("steps", data, name); } : null,
+        onclick: data.canEdit ? function () { openStep(data, name, editingThis ? null : step.key); } : null,
       }, [
         el("span", { class: "block-icon who-" + cls(who), "aria-hidden": "true" }),
         el("span", { class: "block-type", text: whoWords[who] || who }),
@@ -317,11 +330,11 @@ function commandTypePicker(select, onPick) {
     if (search) search.redraw(typeChoices(types, info, id));
   }
   function setOpen(open, back) {
-    if (search) search.remove();
+    if (search) { if (open) search.remove(); else slideOut(search); }
     search = open ? pickSearch({ label: t("ui.commandType.choose"), groups: [], items: typeChoices(types, info, select.value), pick: choose, close: function () { setOpen(false, true); }, drawn: drawBranches }) : null;
     chip.setAttribute("aria-expanded", String(open));
     root.classList.toggle("is-picking", open);
-    if (search) { search.id = "form-type-picker"; root.closest(".type-control").insertAdjacentElement("afterend", search); search.start(); }
+    if (search) { search.id = "form-type-picker"; root.closest(".type-control").insertAdjacentElement("afterend", search); search.start(); slideIn(search); }
     else drawWaiting();
     drawBranches();
     if (back) chip.focus({ preventScroll: true });

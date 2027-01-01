@@ -117,7 +117,10 @@ function wayNode(one) {
   var inside = one.inside || [], mini = inside.slice(0, 5).map(function (item) { return el("span", { class: "way-mini-icon", title: actionTypeWords(item.type, actionInfo(item.type)) }, [actIcon(actTypeIcon(item.type))]); });
   if (inside.length > 5) mini.push(el("span", { text: "+" + (inside.length - 5) }));
   var node = el("section", { class: "way", id: one.id, "data-part": one.part === undefined ? null : one.part });
-  var fold = el("button", { type: "button", class: "way-fold", "aria-controls": one.id + "-body", onclick: function () { waySetOpen(node, node.classList.contains("is-folded")); drawBranches(); } }, [explorerActionIcon("chevron")]);
+  var fold = el("button", { type: "button", class: "way-fold", "aria-controls": one.id + "-body", onclick: function () {
+    slideBox(node, function () { waySetOpen(node, node.classList.contains("is-folded")); }, { keep: function () { return [document.getElementById(one.id + "-body")]; } });
+    drawBranches();
+  } }, [explorerActionIcon("chevron")]);
   var words = el(one.open ? "button" : "span", { class: "way-open" + (one.open ? "" : " is-still"), type: one.open ? "button" : null, "aria-expanded": one.open ? "false" : null, "aria-label": one.label || null, onclick: one.open ? function () { one.open(node); } : null }, one.words);
   node.appendChild(el("div", { class: "way-head card-head" }, [el("span", { class: "way-dot", "aria-hidden": "true" }), words, fold,
     el("span", { class: "way-mini", "aria-hidden": "true" }, mini.length ? mini : [t("ui.way.nothing")]), one.chips || null].concat(one.tools || [])));
@@ -164,9 +167,16 @@ function actionPick(place, pick) {
 
 // Puts what is open where it belongs: under the plus, or in the row of the action.
 function lodge(inner) {
-  var at = tree.at, host = at && hostOf(at);
-  if (at && at.inner && at.inner !== inner) at.inner.remove();
-  if (!host) { tree.at = null; formState.select = null; return false; }
+  var at = tree.at, host = at && hostOf(at), old = at && at.inner !== inner ? at.inner : null;
+  if (!host) { if (old) old.remove(); tree.at = null; formState.select = null; return false; }
+  if (!actInside(host)) slideBox(host, function () { lodgeIn(at, host, inner, old); });
+  else { lodgeIn(at, host, inner, old); if (!old) slideIn(inner); }
+  return true;
+}
+// Whether more of an action stands below what is open in it
+function actInside(host) { return !!host.querySelector(":scope > .ways, :scope > .way-body"); }
+function lodgeIn(at, host, inner, old) {
+  if (old) old.remove();
   at.inner = inner;
   if (at.branch !== undefined) {
     host.classList.add("is-set-open");
@@ -174,7 +184,7 @@ function lodge(inner) {
     host.querySelector(":scope > .way-head > .way-open").setAttribute("aria-expanded", "true");
     host.insertBefore(inner, host.querySelector(":scope > .way-body"));
     drawBranches();
-    return true;
+    return;
   }
   var adding = at.index === null, form = inner.classList.contains("act-form"), opener = host.querySelector(adding ? ":scope > .act-plus" : ":scope > .card-head > .block-open");
   host.hidden = false;
@@ -183,20 +193,22 @@ function lodge(inner) {
   opener.setAttribute("aria-expanded", "true");
   host.insertBefore(inner, host.querySelector(":scope > .ways"));
   drawBranches();
-  return true;
 }
 function closeAct(back) {
   var at = tree.at, host = at && hostOf(at);
   tree.at = null; formState.select = null; formState.editIndex = null; formState.editType = null; formState.place = null; formState.more = null;
   if (!at) return;
-  if (at.inner) at.inner.remove();
-  if (!host) return;
+  if (!host) { if (at.inner) at.inner.remove(); return; }
+  if (!at.inner || actInside(host)) { if (at.inner) slideOut(at.inner); closeHost(at, host); }
+  else slideBox(function () { return hostOf(at); }, function () { at.inner.remove(); closeHost(at, host); }, { gone: at.inner }); // what was sent closes in the row that is drawn with the answer
+  if (back) host.querySelector(actOpener(at)).focus({ preventScroll: true });
+  drawBranches();
+}
+function actOpener(at) { return at.branch !== undefined ? ":scope > .way-head > .way-open" : at.index === null ? ":scope > .act-plus" : ":scope > .card-head > .block-open"; }
+function closeHost(at, host) {
   host.classList.remove("is-open", "is-form", "editing", "is-set-open"); host.removeAttribute("aria-current");
   if (host._full) host.hidden = true; // the list became full while this one was being written
-  var opener = host.querySelector(at.branch !== undefined ? ":scope > .way-head > .way-open" : at.index === null ? ":scope > .act-plus" : ":scope > .card-head > .block-open");
-  opener.setAttribute("aria-expanded", "false");
-  if (back) opener.focus({ preventScroll: true });
-  drawBranches();
+  host.querySelector(actOpener(at)).setAttribute("aria-expanded", "false");
 }
 
 // ---- the form of one action, in its row or where it is added
@@ -327,9 +339,11 @@ function loadActions() {
     // A redraw of the same definition (a language switch, a reload) hands over what was typed in the action form.
     var carried = state.carriedActionForm || null;
     state.carriedActionForm = null;
-    if (tree.at) closeAct();
-    drawTree();
-    restoreActionForm(carried);
+    stillSlide(function () {
+      if (tree.at) closeAct();
+      drawTree();
+      restoreActionForm(carried);
+    });
     restoreValidationMarks();
     releaseDetailHeight();
     resumeFocus();
@@ -345,11 +359,12 @@ function loadActions() {
 // Draws every list again. What stands open is taken out before and put back after, so what was typed in it and the caret stay.
 function drawTree() {
   var held = document.activeElement, inner = tree.at && tree.at.inner, panel = tree.panel && tree.panel.node, host = tree.local ? tree.local.host : document.getElementById("action-editor");
+  function putBack() { if (inner) stillSlide(function () { lodge(inner); }); } // it was open before
   if (inner) inner.remove();
   if (panel) panel.remove();
   if (tree.local) {
     host.replaceChildren(el("div", { class: "act-tree" }, actList(mainPlace()).filter(Boolean)));
-    if (inner) lodge(inner);
+    putBack();
     if (held && held !== document.activeElement && inner && inner.contains(held)) held.focus({ preventScroll: true });
     var next = tree.opening;
     tree.opening = null;
@@ -358,7 +373,7 @@ function drawTree() {
   }
   if (host) { host.textContent = ""; host.appendChild(actionEditor(tree.alist)); host.inert = false; }
   if (state.kind === "commands") drawSubcommands();
-  if (inner) lodge(inner);
+  putBack();
   if (panel) lodgePanel();
   if (held && held !== document.activeElement && (inner && inner.contains(held) || panel && panel.contains(held))) held.focus({ preventScroll: true });
   drawActionPreview();

@@ -30,7 +30,7 @@ After an upgrade the plugin adds the settings the new version brings to your `co
 - **Colours.** The line through the page has a colour for each state of your session's clock: normal, a warning in the last two minutes, and the last 30 seconds. Pick one in the two squares, which are the two ends of the line, or write it: `auto` for Weditor's own, one colour such as `#2fb5ea`, or two that run into each other, `#2fb5ea #3ddc84`. The piece of line above the field shows what becomes of it. Where a colour would be hard to see on the light or the dark theme, a darker or lighter tone of it is used.
 - **Time the page takes to grow.** After signing in the page grows out of the name. **Try it** lets the page you are on grow in the time you wrote. `0s` shows everything at once. Whatever the time is, a click, a key or the wheel shows the whole page.
 - **Animations** off: nothing in Weditor moves. What it shows of the game, such as **Show me**, still does. A computer that is set to reduce motion has this anyway.
-- **Sliding** off: the line, its rings and the search are at once where they belong.
+- **Sliding** off: the line, its rings, the search and what opens or closes are at once where they belong.
 
 These hold for everyone who opens Weditor on this proxy. In `config.yaml` a colour needs quotes, `normal: "#2fb5ea"`: without them YAML takes `#` for the start of a comment.
 

@@ -159,7 +159,7 @@
 .wiki-nav.open .wiki-pages-toggle::after { margin-bottom: -3px; transform: rotate(-135deg); }
 @media (max-width: 820px) {
   .wiki-pages-toggle { display: flex; }
-  .wiki-nav:not(.open) .wiki-pages { display: none; }
+  .wiki-nav:not(.open) .wiki-pages:not(.is-leaving) { display: none; }
 }
 
 /* M29: the floating Wiki, over the editor. Moved by its title bar, resized from its corner (CSS resize), minimized to its
@@ -223,7 +223,7 @@
 .wiki-float .wiki-nav { position: sticky; top: 0; z-index: 2; height: auto; padding: 8px 10px 6px; border-right: 0; border-bottom: 1px solid var(--line); background: var(--panel); }
 .wiki-float .wiki-search { height: 40px; margin: -8px -10px 8px; padding: 2px 10px 0; }
 .wiki-float .wiki-pages-toggle { display: flex; min-height: 34px; margin: 0; }
-.wiki-float .wiki-nav:not(.open) .wiki-pages { display: none; }
+.wiki-float .wiki-nav:not(.open) .wiki-pages:not(.is-leaving) { display: none; }
 .wiki-float .wiki-nav.open .wiki-pages { max-height: min(50vh, 360px); overflow: auto; }
 .wiki-float .wiki-article { max-width: none; padding: 14px 16px 20px; }
 .wiki-float .wiki-article h2 { margin-top: 0; font-size: 18px; }

@@ -420,7 +420,7 @@ configs:
     lookAnimations: "Animations"
     lookAnimationsHelp: "Off: nothing in Weditor moves. What it shows of the game still does."
     lookSliding: "Sliding"
-    lookSlidingHelp: "On: the line, its rings and the search slide to what you open. Off: they are there at once."
+    lookSlidingHelp: "On: the line, its rings and the search slide to what you open, and parts open and close in one movement. Off: all of it is there at once."
   look:
     from: "Where the line begins"
     to: "Where it ends"

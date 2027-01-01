@@ -384,8 +384,8 @@ function openImportDialog() {
       button.textContent = t(result ? "ui.import.hideDiff" : "ui.import.showDiff");
     }
     button.addEventListener("click", function () {
-      if (diffs[item.id]) { delete diffs[item.id]; show(null); return; }
-      api("/api/import/diff?planId=" + encodeURIComponent(plan.planId) + "&item=" + item.id).then(function (result) { diffs[item.id] = result; show(result); }, fail);
+      if (diffs[item.id]) { delete diffs[item.id]; slideBox(host.parentElement, function () { show(null); }, { keep: function () { return [host]; } }); return; }
+      api("/api/import/diff?planId=" + encodeURIComponent(plan.planId) + "&item=" + item.id).then(function (result) { diffs[item.id] = result; show(result); slideIn(host); }, fail);
     });
     show(diffs[item.id]);
     return { button: button, host: host };

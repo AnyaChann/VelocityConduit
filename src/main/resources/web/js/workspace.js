@@ -403,7 +403,7 @@ function renderRecoveryBanner() {
     var done = tn("ui.recovery.restored", offer.restored);
     if (offer.conflicts.length) done += " " + tn("ui.recovery.conflicts", offer.conflicts.length);
     line.appendChild(el("span", { class: "recovery-text", text: done }));
-    line.appendChild(el("button", { type: "button", id: "recovery-show", "aria-expanded": String(!!offer.showConflicts), text: t("ui.recovery.show"), onclick: function () { offer.showConflicts = !offer.showConflicts; renderRecoveryBanner(); } }));
+    line.appendChild(el("button", { type: "button", id: "recovery-show", "aria-expanded": String(!!offer.showConflicts), text: t("ui.recovery.show"), onclick: function () { slideBox(function () { return document.getElementById("recovery-banner"); }, function () { offer.showConflicts = !offer.showConflicts; renderRecoveryBanner(); }, { gone: document.querySelector("#recovery-banner .recovery-conflicts") }); } }));
     line.appendChild(el("button", { type: "button", id: "recovery-dismiss", text: t("ui.recovery.dismiss"), onclick: function () { state.recoveryOffer = null; var b = document.getElementById("recovery-banner"); if (b && b.parentNode) b.parentNode.removeChild(b); captureRecoveryNow(); } }));
   }
   banner.appendChild(line);

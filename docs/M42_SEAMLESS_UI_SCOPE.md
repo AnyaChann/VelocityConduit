@@ -200,6 +200,8 @@ long something takes, one in ten may be late (`tools/check/timed.cjs`).
   `js/shell-wire.js` knows where the line goes, `js/current.js` lets the clock's colour run through it, `js/surge.js` the lights
   of the plus and the current of a switch, and `js/grow.js` lets the page grow along it after signing in. The public Wiki takes
   the first two and some functions of the third (`wiki-site/build.mjs`), among them the one that draws the line of the Wiki.
+- **What opens and closes** goes through `js/slide.js` (since 1.16.3): the page has the new state at once, and only its height
+  takes a moment to follow. The line is told where such a part ends for now (`slideFloor`).
 - **Its look** is `js/look.js`, which makes the colours of both themes and says whether anything moves, `js/look-fields.js`, the fields
   of the Configs tab, and `web/WebLook.java`, which reads `editor.look`.
 - **The outline** is one function in `js/wiki.js`, for articles and for the reference pages.

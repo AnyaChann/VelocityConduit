@@ -226,7 +226,7 @@ function closePart(back) {
   var panel = tree.panel, node = panel && partNode(panel.part);
   tree.panel = null;
   if (!panel) return;
-  if (panel.node) panel.node.remove();
+  if (panel.node) slideOut(panel.node);
   if (!node) return;
   var head = node.querySelector(":scope > .way-head > .way-open");
   node.classList.remove("is-set-open");
@@ -250,6 +250,7 @@ function openPart(part, key) {
     if (tree.panel !== panel) return; // another one was opened meanwhile
     panel.form = body.form;
     drawPanel(panel);
+    slideIn(panel.node);
     var node = partNode(part), first = panel.node.querySelector("input:not([type='checkbox']), textarea, .select-trigger");
     if (key) panel.show(key); else if (first) first.focus({ preventScroll: true });
     if (node) node.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
@@ -320,7 +321,7 @@ function drawPanel(panel) {
   panel.controls = controls;
   panel.show = function (key) { // a value that is not set comes out, ready to be filled in
     if (!form.fields.some(function (spec) { return spec.key === key; }) && !controls[key]) return;
-    if (!(key in controls)) { panel.shown[key] = true; drawPanel(panel); }
+    if (!(key in controls)) { panel.shown[key] = true; slideBox(function () { return panel.node.querySelector(".field-inputs"); }, function () { drawPanel(panel); }); }
     var place = key === args ? panel.node.querySelector(".use-args input, .use-args ~ .way-add, .use-plain") : key === "conditions" ? panel.node.querySelector(".trigger-condition-editor .select-trigger, .trigger-condition-editor input, .trigger-condition-actions .add-link") : panel.controls[key];
     if (key === args && !panel.node.querySelector(".use-arg, .use-plain")) panel.node.querySelector(".use-args ~ .way-add").click();
     else if (key === "conditions" && place && place.classList.contains("add-link")) place.click();

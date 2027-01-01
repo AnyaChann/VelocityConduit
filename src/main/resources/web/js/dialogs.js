@@ -403,7 +403,7 @@ function eventByPick(select) {
   loadReference().then(function (reference) {
     var list = (reference.events || []).filter(function (one) { return one && select.querySelector('option[value="' + CSS.escape(one.id) + '"]'); }), open = null;
     if (!list.length) return;
-    function end(trigger) { if (open) open.remove(); open = null; trigger.setAttribute("aria-expanded", "false"); trigger.focus(); }
+    function end(trigger) { if (open) slideOut(open); open = null; trigger.setAttribute("aria-expanded", "false"); trigger.focus(); }
     select._opens = function (trigger) {
       if (open) { end(trigger); return; }
       var all = eventChoices(list, { chosen: [select.value] });
@@ -416,6 +416,7 @@ function eventByPick(select) {
       trigger.setAttribute("aria-expanded", "true");
       trigger.closest(".select-control").insertAdjacentElement("afterend", open);
       open.start();
+      slideIn(open);
     };
   }).catch(function () { /* the plain list does */ });
 }

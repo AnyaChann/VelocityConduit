@@ -593,6 +593,13 @@ function renderList(body) {
     return count;
   }
 
+  // A folder or a file of the list, opened or closed by hand
+  function foldRow(key, shut) {
+    function row() { return list.querySelector('li[data-key="' + CSS.escape(key) + '"]'); }
+    var now = row();
+    slideBox(row, function () { state.collapsedFiles[key] = shut; renderList(state.listBody); }, { gone: now && now.querySelector(":scope > .explorer-children") });
+  }
+
   function appendFolder(folder, parent) {
     var key = state.kind + ":folder:" + folder.path;
     var collapsed = !!state.collapsedFiles[key];
@@ -601,10 +608,7 @@ function renderList(body) {
       class: "explorer-toggle explorer-folder-toggle",
       "aria-expanded": String(!collapsed),
       title: folder.path,
-      onclick: function () {
-        state.collapsedFiles[key] = !state.collapsedFiles[key];
-        renderList(state.listBody);
-      }
+      onclick: function () { foldRow(key, !state.collapsedFiles[key]); }
     }, [
       explorerCaret(),
       explorerFolderIcon(),
@@ -645,13 +649,11 @@ function renderList(body) {
       onclick: function (event) {
         if (event && event.target && event.target.closest && event.target.closest(".explorer-label")) {
           state.targetFileName = file.name;
-          state.collapsedFiles[key] = false;
-          renderList(state.listBody);
+          foldRow(key, false);
           toast(t("ui.renderList.newDefinitionsWillAdded", { path: file.path }), "info");
           return;
         }
-        state.collapsedFiles[key] = !state.collapsedFiles[key];
-        renderList(state.listBody);
+        foldRow(key, !state.collapsedFiles[key]);
       }
     }, [
       explorerCaret(),

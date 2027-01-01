@@ -94,7 +94,7 @@ function stageEl(key, options) {
     if (options.jump) head.addEventListener("click", function () { flowJump(options.jump); });
   } else {
     stageShow(root, stageIsOpen(key, options.open !== false));
-    head.addEventListener("click", function () { stageSetOpen(root, body.hidden); });
+    head.addEventListener("click", function () { slideBox(card, function () { stageSetOpen(root, body.hidden); }, { keep: function () { return [body]; } }); });
   }
   return { root: root, body: body, head: head };
 }

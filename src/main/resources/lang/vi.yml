@@ -418,7 +418,7 @@ configs:
     lookAnimations: "Chuyển động"
     lookAnimationsHelp: "Tắt: không gì trong Weditor chuyển động. Phần mô phỏng trong game vẫn chạy."
     lookSliding: "Hiệu ứng trượt"
-    lookSlidingHelp: "Bật: đường sáng, các vòng tròn và ô tìm kiếm trượt tới chỗ bạn mở. Tắt: có mặt ngay ở đó."
+    lookSlidingHelp: "Bật: đường sáng, các vòng tròn và ô tìm kiếm trượt tới chỗ bạn mở, các phần đóng mở có chuyển động. Tắt: có mặt ngay ở đó."
   look:
     from: "Màu đầu đường"
     to: "Màu cuối đường"

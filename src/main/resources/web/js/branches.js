@@ -325,7 +325,7 @@ function actMore(specs, stored, place) {
     });
   }
   function takeAway(spec) {
-    var button = iconButton("close", t("ui.branch.takeAway", { field: moreLabel(spec) }), false, function () { shown[spec.key] = false; values[spec.key] = tall(spec) ? [] : ""; draw(); var link = links.querySelector("[data-more='" + spec.key + "']"); if (link) link.focus({ preventScroll: true }); });
+    var button = iconButton("close", t("ui.branch.takeAway", { field: moreLabel(spec) }), false, function () { shown[spec.key] = false; values[spec.key] = tall(spec) ? [] : ""; slideBox(rows, draw); var link = links.querySelector("[data-more='" + spec.key + "']"); if (link) link.focus({ preventScroll: true }); });
     button.classList.add("act-off");
     return button;
   }
@@ -360,7 +360,7 @@ function actMore(specs, stored, place) {
   function show(key) {
     var spec = specs.filter(function (one) { return one.key === key; })[0], first;
     if (!spec) return;
-    if (!shown[key]) { shown[key] = true; if (isBooleanSpec(spec)) values[key] = "true"; draw(); }
+    if (!shown[key]) { shown[key] = true; if (isBooleanSpec(spec)) values[key] = "true"; if (rows.hidden) { draw(); slideIn(rows); } else slideBox(rows, draw); }
     if (editors[key]) { if (values[key].length) first = editors[key].querySelector(".select-trigger, input"); else firstCondition(editors[key]); }
     else first = document.getElementById(actionFieldId(key) + "-who-control") || document.getElementById(actionFieldId(key) + "-control") || actionControl(key);
     if (first) first.focus({ preventScroll: true });

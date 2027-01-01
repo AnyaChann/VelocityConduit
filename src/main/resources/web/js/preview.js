@@ -399,7 +399,7 @@ function renderDependencyNode(ref, parent, depth, ancestry, budget, sequence, tr
     class: "dependency-toggle",
     disabled: true,
     "aria-hidden": "true",
-    onclick: function () { setExpanded(toggle.getAttribute("aria-expanded") !== "true"); }
+    onclick: function () { slideBox(li, function () { setExpanded(toggle.getAttribute("aria-expanded") !== "true"); }, { keep: function () { return [children]; } }); }
   }, [explorerActionIcon("chevron")]);
   function setExpanded(expanded) {
     toggle.setAttribute("aria-expanded", expanded ? "true" : "false");

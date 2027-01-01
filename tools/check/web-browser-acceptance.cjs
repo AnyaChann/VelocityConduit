@@ -2483,6 +2483,42 @@ waitForServer(function () { (async () => {
       check(!rest.rings && !rest.runs && entered.rings === 1 && !entered.runs && !entered.moves && entering.runs === !calm && entering.moves === (calm ? 0 : 1), 'the search of the Wiki turns its glass, and the line runs out under it when it is entered (' + reducedMotion + ')', JSON.stringify([rest, entering, entered]));
       await wp.context().close();
     }
+    // what opens and closes does so in one movement (js/slide.js): the page says the new state at once, and what is seen gets there
+    // by way of heights between, ends where it does without the movement, and leaves nothing behind
+    const slid = {};
+    for (const how of ['moves', 'still', 'noslide']) {
+      const op = await open({ viewport: { width: 1280, height: 860 }, reducedMotion: how === 'still' ? 'reduce' : 'no-preference' });
+      if (how === 'noslide') await op.evaluate(() => document.documentElement.setAttribute('data-no-slide', ''));
+      await op.evaluate(() => navigateToDefinition('triggers', 'lobby-greeting'));
+      await op.waitForSelector('#action-block-1 .block-open');
+      await op.waitForTimeout(900);
+      slid[how] = await op.evaluate(async () => {
+        const wait = ms => new Promise(done => setTimeout(done, ms)), out = {};
+        for (const [name, press, part] of [['stage', '.stage-run .stage-head', '.stage-run .stage-card'], ['action', '#action-block-1 .block-open', '#action-block-1'], ['add', '#action-editor .act-plus', '#action-editor .act-add'],
+          ['fold', '.trigger-settings-advanced:not(.in-more) > summary', '.trigger-settings-advanced:not(.in-more)'], ['event', '.event-chip-pick', '.stage-when .stage-card'], ['file', '#list .explorer-file-toggle', '#list li.explorer-file']]) {
+          const find = query => document.querySelector(query), high = () => Math.round(find(part).getBoundingClientRect().height), says = () => press.endsWith('summary') ? find(part).open : find(press).getAttribute('aria-expanded') === 'true';
+          const once = async () => { // the two heights it stands at, whether it says at once what it is, and how many heights lie between
+            const was = high(), open = says(), seen = new Set(), from = performance.now();
+            find(press).click();
+            const told = says() !== open;
+            await new Promise(done => requestAnimationFrame(function look() { seen.add(high()); if (performance.now() - from < 700) requestAnimationFrame(look); else done(); }));
+            const end = high();
+            return { was, end, told, between: Array.from(seen).filter(h => Math.min(was, end) + 1 < h && h < Math.max(was, end) - 1).length, over: Array.from(seen).some(h => h > Math.max(was, end) + 2 || h < Math.min(was, end) - 2) };
+          };
+          find(press).scrollIntoView({ block: 'center', behavior: 'instant' });
+          const there = await once(), back = await once(), rest = high();
+          find(press).click(); await wait(50); find(press).click(); await wait(700); // pressed again on its way
+          out[name] = { ends: [there.was, there.end], between: [there.between, back.between], right: there.told && back.told && !there.over && !back.over && back.end === there.was && high() === rest };
+        }
+        out.left = document.querySelectorAll('.is-sliding, .is-leaving, .is-shutting').length;
+        return out;
+      });
+      await op.context().close();
+    }
+    const parts = Object.keys(slid.moves).filter(name => name !== 'left');
+    check(parts.length === 6 && parts.every(name => slid.moves[name].right && slid.moves[name].between.every(Boolean)) && !slid.moves.left, 'what opens and closes does so in one movement, says at once what it is, and leaves nothing behind', JSON.stringify(slid.moves));
+    check(['still', 'noslide'].every(how => parts.every(name => slid[how][name].right && !slid[how][name].between.some(Boolean) && slid[how][name].ends.every((h, i) => Math.abs(h - slid.moves[name].ends[i]) <= 1))),
+      'without the movement it is there at once, and as high', JSON.stringify([slid.still, slid.noslide]));
     const moves = Array.from(styled.matchAll(/^\.i-(\w+) \{ --i/gm)).map(m => m[1]).sort().join();
     const names = {}, twice = [];
     for (const file of fs.readdirSync(path.join(root, 'src/main/resources/web/js'))) for (const m of fs.readFileSync(path.join(root, 'src/main/resources/web/js', file), 'utf8').matchAll(/^(?:var|let|const|function) (\w+)/gm)) { if (names[m[1]] && names[m[1]] !== file) twice.push(m[1] + ' in ' + names[m[1]] + ' and ' + file); names[m[1]] = file; }

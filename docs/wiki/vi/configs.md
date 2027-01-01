@@ -30,7 +30,7 @@ Sau khi nâng cấp, mỗi lần khởi động plugin sẽ thêm vào `config.y
 - **Màu sắc.** Đường sáng chạy qua trang có một màu cho mỗi trạng thái của đồng hồ phiên: bình thường, cảnh báo trong hai phút cuối, và 30 giây cuối. Hãy chọn màu ở hai ô vuông (hai đầu của đường sáng) hoặc tự viết: `auto` là màu của Weditor, một màu như `#2fb5ea`, hoặc hai màu chuyển dần `#2fb5ea #3ddc84`. Đoạn đường sáng phía trên ô nhập cho thấy kết quả. Nếu một màu khó nhìn trên nền sáng hoặc nền tối, Weditor dùng tông đậm hơn hoặc nhạt hơn của chính màu đó.
 - **Thời gian trang mọc ra.** Sau khi đăng nhập, trang mọc ra từ chữ VelocityConduit. Nút **Xem thử** cho trang bạn đang mở mọc ra đúng trong thời gian vừa viết. `0s` là hiện tất cả ngay. Dù đặt bao lâu, chỉ cần bấm chuột, gõ phím hoặc lăn chuột là cả trang hiện ra.
 - **Chuyển động** tắt: không gì trong Weditor chuyển động. Phần mô phỏng trong game, như **Xem trong game**, vẫn chạy. Máy tính đã đặt giảm chuyển động thì luôn như vậy.
-- **Hiệu ứng trượt** tắt: đường sáng, các vòng tròn và ô tìm kiếm có mặt ngay ở chỗ của chúng.
+- **Hiệu ứng trượt** tắt: đường sáng, các vòng tròn, ô tìm kiếm và các phần đóng mở có mặt ngay ở chỗ của chúng.
 
 Các thiết lập này áp dụng cho mọi người mở Weditor trên proxy này. Trong `config.yaml`, màu phải nằm trong dấu ngoặc kép, `normal: "#2fb5ea"`: không có ngoặc thì YAML coi `#` là bắt đầu ghi chú.
 

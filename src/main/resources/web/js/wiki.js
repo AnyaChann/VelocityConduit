@@ -395,7 +395,7 @@ function wikiNavButton(id, label, badge) {
 function setWikiNavOpen(open) {
   wiki.navOpen = !!open;
   var nav = document.querySelector(".wiki-nav");
-  if (nav) nav.classList.toggle("open", wiki.navOpen);
+  if (nav && nav.classList.contains("open") !== wiki.navOpen) slideBox(nav, function () { nav.classList.toggle("open", wiki.navOpen); }, { keep: function () { return [nav.querySelector(".wiki-pages")]; } });
   var toggle = document.getElementById("wiki-pages-toggle");
   if (toggle) toggle.setAttribute("aria-expanded", wiki.navOpen ? "true" : "false");
 }

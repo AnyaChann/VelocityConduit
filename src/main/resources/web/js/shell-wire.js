@@ -341,6 +341,10 @@ function drawListWire() {
       var y = wireOn(painted(box.top, box.bottom) + .75 * scale), row = li.wireRow = { side: side, from: y - (x - side), x: x, y: y };
       row.arrow = [[x - arm, y - arm], [x, y], inner ? [x + arm, y - arm] : [x - arm, y + arm]];
       if (inner) row.rows = inner.classList.contains("explorer-definitions") ? leavesOf(inner, x) : rowsOf(inner, x);
+      if (inner && li.classList.contains("is-sliding")) { // it is opening or closing: what lies below its foot is not to be seen
+        var foot = wireWhole(li.getBoundingClientRect().bottom * scale) - sheet.y;
+        row.rows = row.rows.filter(function (one) { return one.y <= foot; });
+      }
       rows.push(row);
     }
     return rows;

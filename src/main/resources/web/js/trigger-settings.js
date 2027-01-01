@@ -561,7 +561,7 @@ function createTriggerConditionEditor(trigger, key) {
     var was = finding;
     finding = null;
     if (!was) return;
-    was.node.remove();
+    slideOut(was.node);
     was.opener.setAttribute("aria-expanded", "false");
     if (was.hides) was.hides.classList.remove("hidden");
     if (back) was.opener.focus({ preventScroll: true });
@@ -583,6 +583,7 @@ function createTriggerConditionEditor(trigger, key) {
     if (hides) hides.classList.add("hidden");
     place(node);
     node.start();
+    slideIn(node);
   }
   // The control somebody goes on with after a condition was picked: its value, or what it is when it has none
   function nextOf(at, id) { var leaf = triggerConditionLeaf(schema, id); return partId(at, leaf && leaf.kind === "boolean" ? "kind" : "value"); }
@@ -1162,7 +1163,8 @@ function renderTriggerSettings(t, name) {
     state.openFolds = state.openFolds || Object.create(null);
     state.openFolds[openKey] = open && !pickerInline;
     state.eventReplace = replaceTarget ? { name: name, event: replaceTarget } : null;
-    if (picker) picker.remove();
+    var fresh = !picker;
+    if (picker) { if (open) picker.remove(); else slideOut(picker); }
     picker = null;
     updateSelectedSummary();
     if (open) {
@@ -1174,7 +1176,7 @@ function renderTriggerSettings(t, name) {
       });
       picker.id = "trigger-event-picker";
       chosenWrap.appendChild(picker);
-      if (byHand) picker.start();
+      if (byHand) { picker.start(); if (fresh) slideIn(picker); }
     } else drawWaiting();
     drawBranches();
   }

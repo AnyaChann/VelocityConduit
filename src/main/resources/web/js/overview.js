@@ -245,7 +245,9 @@ function overviewMore(what, count, few) {
   if (count <= few) return null;
   var all = !!overview.all[what];
   return el("button", { type: "button", id: "ov-more-" + what, class: "link btn-sm ov-more", "aria-expanded": String(all),
-    text: all ? t("ui.overview.fewer") : t("ui.overview.all", { count: count }), onclick: function () { overview.all[what] = !all; renderOverview(); } });
+    text: all ? t("ui.overview.fewer") : t("ui.overview.all", { count: count }), onclick: function () {
+      slideBox(function () { var more = document.getElementById("ov-more-" + what); return more && more.parentElement; }, function () { overview.all[what] = !all; renderOverview(); });
+    } });
 }
 
 // A number, and a way to what is behind it when there is something.

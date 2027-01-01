@@ -176,7 +176,7 @@ function drawMoreStage(rail, away, all) {
     label: t("ui.pick.option"), groups: [], drawn: drawBranches,
     items: away.map(function (part) { return { id: part.id, icon: optionIcon(part.id), name: part.name, say: part.why, find: part.id.replace(/[-_]/g, " ") }; }),
     pick: function (item) { bringOut(item.id); },
-    close: function () { stageSetOpen(stage, false); storeChoice(MORE_OPEN_STORE, false); parts.head.focus({ preventScroll: true }); drawBranches(); }
+    close: function () { slideBox(stage.querySelector(".stage-card"), function () { stageSetOpen(stage, false); }, { keep: function () { return [body]; } }); storeChoice(MORE_OPEN_STORE, false); parts.head.focus({ preventScroll: true }); drawBranches(); }
   }));
   body.appendChild(el("div", { class: "more-all" }, [el("button", {
     type: "button", role: "switch", id: "more-all", class: "switch" + (all ? " on" : ""), "aria-checked": String(all), onclick: function () {
@@ -207,6 +207,7 @@ function bringOut(id) {
   place.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
   if (control) control.focus({ preventScroll: true });
   flash(place);
+  slideIn(place);
 }
 
 // A jump, an error or recovered text leads to a node: the part it is in comes out first.
