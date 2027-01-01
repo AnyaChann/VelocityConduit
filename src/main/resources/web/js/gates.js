@@ -27,14 +27,16 @@ function gateDent(kind, wide, high, at) { // how far below its edge the back of 
 function gateInputs(level) { return Array.prototype.slice.call(level.querySelectorAll(":scope > .gate-in > .trigger-condition-list > .trigger-condition-node")); }
 function gateOf(level) { return level.querySelector(":scope > .logic-gate"); }
 function gateInner(node) { return node.querySelector(":scope > .trigger-condition-group > .gate-level"); }
-// The parts of a definition it belongs to, when the line of the page comes by there: not in the form of an action
-function gateRail(root) {
-  var rail = root.closest("#stages");
-  return rail && (!root.closest(".act-tree") || root.closest(".way-set")) ? rail : null;
+// The parts of a definition it belongs to, when the line of the page comes by there
+function gateRail(root) { return root.closest("#stages"); }
+// The ring at the head of what it is about: a branch, or the conditions of one action in its form
+function gateHead(root) {
+  var own = root.closest(".act-if"), way = !own && root.closest(".way-set") && root.closest(".way");
+  return own ? own.previousElementSibling.querySelector(".way-dot") : way ? way.querySelector(":scope > .way-head > .way-dot") : null;
 }
 // Where the line comes down: that of the page, of the branch it is about, or one of its own
 function gateLane(root, rail) {
-  var way = rail && root.closest(".way-set") && root.closest(".way"), dot = way && way.querySelector(":scope > .way-head > .way-dot");
+  var dot = gateHead(root);
   return wireOn(dot ? wireBox(dot).left + wireRing(24) / 2 : rail ? wireBox(rail).left + 7 * wirePx.scale : wireBox(root).left + wireLen(GATE.pad));
 }
 
@@ -124,9 +126,11 @@ function drawGates(root, held, runs, flow) {
 
   // what comes out of all runs back under the list, to the lamp
   var end = list(plan, x0, null), under = wireBox(top), low = wireOn(under.bottom - L(6)), says = root.querySelector(".gate-out"), shown = says && says.offsetHeight, on = end.on === undefined ? undefined : runs, after = low + cut;
-  wire(end.from.concat([[end.x, low - cut], [end.x - cut, low], [lane + cut, low], [lane, after]]), on, end.step);
+  var joins = !!rail && !!root.closest(".act-if"); // those of one action go on beside their own line, back to that of the page (asks, tree-wire.js)
+  if (joins) after = low;
+  wire(end.from.concat([[end.x, low - cut], [end.x - cut, low], [lane + cut, low]], joins ? [] : [[lane, after]]), on, end.step);
   if (!rail) { // here nothing comes from above: it begins with a ring beside the first of them
-    var begins = wireOn(box.top + taps[0][0] - L(18)), begin = wireRing(8);
+    var head = gateHead(root), at = head && wireBox(head), begins = at ? wireOn((at.top + at.bottom) / 2) : wireOn(box.top + taps[0][0] - L(18)), begin = wireRing(at ? 10 : 8);
     shape("circle", { cx: lane - sheet.x, cy: begins - sheet.y, r: (begin - thick) / 2 }, "gate-ring");
     wire([[lane, begins + begin / 2], [lane, box.top + taps[taps.length - 1][0] - cut]], undefined, 0);
   }
@@ -147,7 +151,7 @@ function drawGates(root, held, runs, flow) {
   }
   if (!rail) { root._circuit = null; return; }
   // what the line of the page needs to know of it, from the corner of the builder
-  var circuit = { x: lane - box.left, taps: taps, wires: wires, out: after - box.top, runs: on !== false, test: tried }, words = JSON.stringify(circuit);
+  var circuit = { x: lane - box.left, taps: taps, wires: wires, out: after - box.top, runs: on !== false, test: tried, joins: joins && cut }, words = JSON.stringify(circuit);
   if (root._circuitWords === words) return;
   root._circuitWords = words; root._circuit = circuit;
   drawStageWire(rail);

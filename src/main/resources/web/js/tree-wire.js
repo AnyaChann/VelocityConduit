@@ -64,6 +64,7 @@ function drawStageWire(rail, moving) {
       one.go(x, y, on);
       one.ring(on ? "is-end" : "is-plain", x, y, round, wireBox(number).right - sheet.x);
       if (search) under(one, search, x);
+      asks(one, own(row, "act-form"), x, on);
       if (own(row, "ways")) fork(one, own(row, "ways"), x, on);
     });
     var plus = add && plusOf(add), y = plus && middle(plus), search = searchIn(add), lit = after || !!search || !!own(add, "act-form");
@@ -71,7 +72,23 @@ function drawStageWire(rail, moving) {
     one.go(x, y, lit);
     one.ring(lit ? "is-end" : "is-plain", x, y, round);
     if (search) under(one, search, x);
+    asks(one, own(add, "act-form"), x, true);
     return y;
+  }
+  // The conditions of one action, in its form: they stand beside the line, which goes on past them too, because what comes after the action
+  // runs without them as well. What comes out of them goes back to it
+  function asks(one, form, x, on) {
+    if (!form) return;
+    within(form, function () {
+      shown(form.querySelectorAll(".act-if-label > .way-dot")).forEach(function (dot) {
+        var editor = own(dot.parentNode.nextElementSibling, "trigger-condition-editor"), y = middle(dot), inner = wireOn(wireBox(dot).left - sheet.x + round / 2), side;
+        if (!editor) return;
+        side = leave(one, x, y, inner, on, on);
+        side.ring(on ? "is-end" : "is-plain", inner, y, wireRing(10));
+        through(side, editor, inner, on, x);
+        if (editor._circuit) one.go(x, wireBox(editor).top - sheet.y + editor._circuit.out + cut, on);
+      });
+    });
   }
   function plusOf(add) { return add.querySelector(":scope > .act-plus > .btn-icon") || add; }
   function searchIn(node) { return own(node, "pick"); }
@@ -103,8 +120,8 @@ function drawStageWire(rail, moving) {
   }
   // Conditions are a part of the line (gates.js): it leaves for each of them, and what comes out of their last gate is where it goes on. Where a
   // try found that they do not hold it is dark from there. Returns the line that goes on
-  function through(one, editor, x, on) { return within(editor, function () { return throughIt(one, editor, x, on); }); }
-  function throughIt(one, editor, x, on) {
+  function through(one, editor, x, on, back) { return within(editor, function () { return throughIt(one, editor, x, on, back); }); }
+  function throughIt(one, editor, x, on, back) {
     var c = editor._circuit, box = wireBox(editor), left = box.left - sheet.x, top = box.top - sheet.y, finds = shown(editor.querySelectorAll(".pick"));
     if (!c) { finds.forEach(function (search) { under(one, search, x); }); return one; }
     var page = pageWire(), start = one.way[one.way.length - 1][1], begin = one.at + one.long;
@@ -127,6 +144,11 @@ function drawStageWire(rail, moving) {
       });
     });
     var out = stroke(far([c.x, c.out]));
+    if (c.joins) { // to the line they hang from
+      if (top + c.out > floor) return out;
+      [[x + c.joins, top + c.out], [back + cut, top + c.out], [back, top + c.out + cut]].forEach(function (place) { out.go(place[0], place[1], on && c.runs); });
+      return out;
+    }
     out.go(x, top + c.out, on && c.runs);
     if (c.test) leave(out, x, top + c.test[1], left + c.test[0], on && c.runs, false);
     return out;
@@ -142,6 +164,7 @@ function drawStageWire(rail, moving) {
     var rows = rowsOf(own(body, "blocks")), last = rows.length ? middle(rows[rows.length - 1].querySelector(":scope > .card-head")) : 0;
     rows.forEach(function (row) { // on its line are only a search that stands open in it, and the branches of an action
       if (searchIn(row)) under(side, searchIn(row), inner);
+      asks(side, own(row, "act-form"), inner, on);
       if (own(row, "ways")) fork(side, own(row, "ways"), inner, on);
     });
     if (last > side.way[side.way.length - 1][1]) side.go(inner, last, on);
@@ -149,6 +172,7 @@ function drawStageWire(rail, moving) {
     else if (add) {
       var form = own(add, "act-form"), next = form ? form.querySelector(":scope > .act-head > .block-icon") : plusOf(add), box = wireBox(next), lit = on && !!form;
       leave(side, inner, middle(next), wireOn((box.left + box.right) / 2 - sheet.x - wireLen(form ? 13 : 11)), lit, lit);
+      asks(side, form, inner, lit);
     }
     if (ways) fork(side, ways, inner, on);
   }

@@ -348,7 +348,7 @@ function actMore(specs, stored, place) {
       } else {
         control = el("div", { class: "field-control act-plain" }, withTextTools(spec, createFieldControl(spec, { id: id, type: "text", placeholder: fieldPlaceholder(spec) }, values[spec.key]), function () { return textPlaceHere(formState.place); }).concat(needs(spec) ? null : takeAway(spec), fieldHint(spec)));
       }
-      rows.appendChild(el(tall(spec) ? "span" : "label", { class: (tall(spec) ? "act-if-label" : "") + (spec.required ? " required" : ""), for: tall(spec) ? null : spec.suggest === "recipients" ? id + "-who-control" : id, title: spec.key, text: moreLabel(spec) }));
+      rows.appendChild(el(tall(spec) ? "span" : "label", { class: (tall(spec) ? "act-if-label" : "") + (spec.required ? " required" : ""), for: tall(spec) ? null : spec.suggest === "recipients" ? id + "-who-control" : id, title: spec.key }, tall(spec) ? [el("span", { class: "way-dot", "aria-hidden": "true" }), el("span", { text: moreLabel(spec) })] : [document.createTextNode(moreLabel(spec))]));
       rows.appendChild(control);
       var input = tall(spec) ? null : control.querySelector("#" + id);
       if (input) { values[spec.key] = input.value; ["input", "change"].forEach(function (event) { input.addEventListener(event, function () { values[spec.key] = input.value; }); }); }

@@ -401,7 +401,8 @@ From there it goes down into the gate of the list, and what comes out runs back 
 words; the try hangs below it as a small branch. The last condition goes down nearest to the words and those above it further to the
 right, so no line crosses another, however deep the groups go. A try lights what holds (`held` in the answer of `/api/conditions/test`, by
 the place of a condition), and where it says no, the line is dark from there. It is the same on a phone, where a branch has conditions,
-and in the creator of a menu. Three versions before it did not last: with the gates at the left on the line one had to search for them,
+and in the creator of a menu. The conditions of one action stand beside the line, which goes on past them: the actions
+after it run without them too. What comes out of them goes back to it. Three versions before it did not last: with the gates at the left on the line one had to search for them,
 with the line under each condition it seemed to pass below it instead of through it, and a NOT as a plate with its name in it was plain
 to read but ugly.
 

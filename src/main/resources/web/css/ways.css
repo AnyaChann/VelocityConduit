@@ -252,16 +252,18 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .act-to > .select-control, .act-to > input:not([type="hidden"]) { flex: 1 1 0; min-width: 160px; }
 .act-to > input[hidden], .act-to > [hidden] { display: none; }
 .act-to > .trigger-condition-suggest { flex: 1 1 100%; }
-.act-if { flex-wrap: nowrap; align-items: start; }
+/* The conditions of one action hang beside the line, as a branch does: a ring at their name, and under it the whole width for them. What
+   takes them away stands beside the name */
+.act-if { position: relative; flex-wrap: nowrap; align-items: start; grid-column: 1 / -1; }
 .act-if > .trigger-condition-editor { flex: 1 1 auto; min-width: 0; }
-/* on a phone the whole width is for the conditions: what takes them away stands beside their name */
+.act-if > .trigger-condition-editor + .icon-btn { position: absolute; right: 0; bottom: 100%; margin-bottom: 12px; }
 @container stage-body (max-width: 560px) {
-  .act-if { position: relative; }
-  .act-if > .trigger-condition-editor + .icon-btn { position: absolute; right: 0; bottom: 100%; margin-bottom: -4px; }
+  .act-if > .trigger-condition-editor + .icon-btn { margin-bottom: 6px; }
 }
 .act-plain > :is(.select-control, input, .fillable) { flex: 1 1 0; min-width: 0; }
 .act-plain > .field-hint { flex: 1 1 100%; margin: 0; }
-.act-if-label { align-self: start; padding-top: 11px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.field-inputs > .act-if-label { display: flex; align-items: center; gap: 9px; grid-column: 1 / -1; min-height: 36px; padding: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.act-if-label > .way-dot { flex: none; width: var(--ring); height: var(--ring); }
 .act-server { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .act-server:empty { display: none; }
 .act-server::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }

@@ -231,6 +231,20 @@ async function run(id, port) {
       var at = sign.getBoundingClientRect();
       return at.left > block.left && at.right < words.getBoundingClientRect().left && at.top > block.top && at.bottom < block.bottom;
     }, sound), "a condition of an action can be turned round, which shows in its block");
+    var hangs = await page.evaluate(function (row) { // the line of the page leaves for the ring at their name, goes through them, and what comes out is back on it
+      var editor = document.querySelector(row + " .act-if .trigger-condition-editor"), dot = document.querySelector(row + " .act-if-label > .way-dot").getBoundingClientRect(), circuit = editor._circuit, scale = devicePixelRatio, box = editor.getBoundingClientRect();
+      if (!circuit) return "no circuit";
+      var x = dot.left + dot.width / 2, page = document.getElementById("stages").wire, corner = page.svg.getBoundingClientRect(), rings = page.stops.map(function (ring) { return [corner.left + ring.x / wirePx.scale, corner.top + ring.y / wirePx.scale]; });
+      function at(y) { return rings.some(function (ring) { return Math.abs(ring[0] - x) <= 1.5 && Math.abs(ring[1] - y) <= 1.5; }); }
+      var step = document.querySelector(row + " .step").getBoundingClientRect(), lane = step.left + step.width / 2, low = box.top + circuit.out / scale, svg = document.querySelector("#stages > .wire"), home = svg.getBoundingClientRect(), size = svg.viewBox.baseVal.width ? home.width / svg.viewBox.baseVal.width : 1;
+      var back = Array.from(svg.querySelectorAll("path")).some(function (path) { // one that is level at their foot, and turns down into the line there
+        var marks = (path.getAttribute("d") || "").match(/-?[\d.]+/g) || [];
+        for (var i = 0; i + 1 < marks.length; i += 2) { var px = home.left + marks[i] * size, py = home.top + marks[i + 1] * size; if (Math.abs(px - lane) <= 1.5 && py > low + 3 && py < low + 12) return true; }
+        return false;
+      });
+      return [Math.abs(box.left + circuit.x / scale - x) <= 1.5, at(dot.top + dot.height / 2), back, !document.querySelector(row + " .gate-sheet .gate-wire")].join();
+    }, sound);
+    say(hangs === "true,true,true,true", "the line of the page goes through the conditions of an action, and what comes out of them is back on it", hangs);
     await look("only if not", true);
     await page.locator(sound + " .act-if-label + .field-control > .act-off").click();
     await page.waitForSelector(sound + " [data-more='if']");
