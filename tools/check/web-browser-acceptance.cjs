@@ -180,7 +180,7 @@ waitForServer(function () { (async () => {
   const onlyAdd = page.locator('#part-adds .way-add', { hasText: 'Only when' });
   check(await onlyWhen.count() === 1 && !await onlyWhen.isVisible() && await onlyAdd.count() === 1, 'Only when is one word to press while the trigger has no condition');
   await onlyAdd.click();
-  await onlyWhen.locator('summary').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {}); // it slides open: no height yet in the first frames
+  await onlyWhen.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {}); // it slides open: its heading has a height from the first frame on, the whole part only later
   check(await onlyWhen.evaluate(d => d.open) && await onlyWhen.isVisible() && /^Only when$/.test((await onlyWhen.locator('summary').innerText()).trim()) && await onlyAdd.count() === 0, 'Only when opens on demand, under its own name');
   const beforeCond = requests.length;
   await page.locator('#trigger-field-conditions button:has-text("+ Condition")').first().click();
