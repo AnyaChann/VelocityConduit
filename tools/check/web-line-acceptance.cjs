@@ -1074,8 +1074,8 @@ var GROWS = [
   { name: "the Wiki far down", scale: 1.5, width: 1280, height: 640, before: "showHelp()", down: 2500, same: true }, { name: "the Wiki far down, on a phone", scale: 2, width: 390, height: 780, theme: "dark", before: "showHelp()", down: 4000, same: true },
   { name: "with a change that is not saved", scale: 1.5, width: 1280, height: 640, draft: true, before: "navShowDefinitions('commands', 'welcome'); rawApi('/api/commands/welcome/actions', { method: 'POST', body: { op: 'add', type: 'message', fields: { message: 'hi' } } })", same: true }
 ];
-// signs in with a link, in a tab where another page may have been open before. hold: the growth is held where it is told to be
-async function signIn(browser, how, hold) {
+// signs in with a link, in a tab where another page may have been open before. hold: the growth is held where it is told to be. calm: nothing grows
+async function signIn(browser, how, hold, calm) {
   var context = await browser.newContext(Object.assign({ reducedMotion: how.calm ? "reduce" : "no-preference" }, how.scale ? { viewport: null } : { viewport: { width: how.width, height: how.height || 700 } }));
   await context.addInitScript(function (set) { if (location.protocol !== "http:") return; localStorage.setItem("vc-weditor-locale", set[0]); localStorage.setItem("vc-weditor-theme", set[1]); }, [how.locale || "vi", how.theme || "light"]);
   var page = await context.newPage();
@@ -1097,6 +1097,7 @@ async function signIn(browser, how, hold) {
       new MutationObserver(function () { grown.seen.push(document.documentElement.dataset.grow || ""); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-grow"] });
     });
   }, !!hold);
+  if (calm) await page.addInitScript(function () { addEventListener("DOMContentLoaded", function () { window.growSeed = window.growPage = function () {}; }); });
   page.on("request", function (one) { if (/\/api\//.test(one.url())) page.asked.push(one.method() + " " + one.url().replace(base, "")); });
   if (how.slow) await page.route(how.slow[0], function (route) { setTimeout(function () { route.continue().catch(function () {}); }, how.slow[1]); });
   await page.goto("about:blank");
@@ -1197,16 +1198,19 @@ async function growsAt(how) {
     check(left.grow === undefined && !left.drawn && !left.hidden && !left.runs && !left.growing, id + ": nothing of it is left", left);
     var after = await steady(page);
     await page.evaluate("drawWires()"); await rest(page);
-    var drawn = await steady(page), other = null;
-    if (how.same) { // what does not tell the time looks the same as without all that
-      await page.context().addInitScript(function () { addEventListener("DOMContentLoaded", function () { window.growSeed = window.growPage = function () {}; }); });
-      await page.goto("about:blank"); await page.goto(base + "/#pair=dev"); await page.waitForSelector("#workspace:not(.hidden)"); await page.waitForLoadState("networkidle"); await page.waitForTimeout(700);
-      await page.evaluate(function () { document.getElementById("session-clock-time").style.visibility = "hidden"; }); await rest(page);
-      other = await steady(page);
+    var drawn = await steady(page), other = null, high = [await page.evaluate("document.documentElement.scrollHeight")];
+    if (how.same) { // what does not tell the time looks the same as without all that, in a browser that has gone the same way: on Linux the next page of the same browser can have letters of other heights
+      var second = await display(how);
+      try {
+        var still = await signIn(second, how.draft ? Object.assign({}, how, { before: how.before.split(";")[0] }) : how, false, true); // the change is there already
+        await still.waitForSelector("#workspace:not(.hidden)"); await still.waitForLoadState("networkidle"); await still.waitForTimeout(700);
+        await still.evaluate(function () { document.getElementById("session-clock-time").style.visibility = "hidden"; }); await rest(still);
+        other = await steady(still); high.push(await still.evaluate("document.documentElement.scrollHeight"));
+      } finally { await second.close(); }
     }
     var differ = [await pixels.differ(empty, after, drawn), other ? await pixels.differ(empty, after, other, true) : 0];
     if (pictures) [["after", after], ["drawn", drawn], ["other", other]].forEach(function (one) { if (one[1]) fs.writeFileSync(path.join(pictures, "grow-" + how.name.replace(/\W/g, "-") + "-" + one[0] + ".png"), one[1]); });
-    glimpse(differ.every(function (one) { return !one || one.count < 200; }), id + ": and the page is the same as without it", differ); // the browser itself may give the rows of a table other heights the next time (seen on Linux at 150 %)
+    glimpse(differ.every(function (one) { return !one || one.count < 200; }), id + ": and the page is the same as without it", differ.concat({ high: high }));
     check(!page.wrong.length, id + ": no script errors", page.wrong);
   } finally { await browser.close(); }
 }
