@@ -26,6 +26,20 @@ function itemWords(typed) {
   Object.keys(known).sort(function (a, b) { return b.length - a.length; }).forEach(function (word) { text = (" " + text + " ").split(" " + word + " ").join(" " + known[word].replace(/ /g, "_") + " ").trim(); });
   return text.split(/\s+/).filter(Boolean);
 }
+// That the game's own pictures can be shown, for whoever can switch them on, until it is put away. leave(go): out of here first
+var PICTURES_KEY = "vc.menu.pictures-known";
+function picturesHint(leave) {
+  var known = false;
+  try { known = !!localStorage.getItem(PICTURES_KEY); } catch (closed) { /* then it is said each time */ }
+  if (known || gamePicturesWanted() || !state.canEdit) return null;
+  var node = el("p", { class: "mm-pictures" }, [el("span", { text: t("ui.menu.pictures.drawn") }), " ",
+    el("button", { type: "button", id: "mm-pictures", class: "ln-more", title: t("configs.field.lookPicturesHelp"), text: t("ui.menu.pictures.show"), onclick: function () { leave(function () { openConfigField("editor.look.game-pictures"); }); } }),
+    el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.menu.pictures.known"), title: t("ui.menu.pictures.known"), onclick: function () {
+      try { localStorage.setItem(PICTURES_KEY, "1"); } catch (closed) { /* then only for this time */ }
+      node.remove();
+    } }, [explorerActionIcon("close")])]);
+  return node;
+}
 var OLDEST_KEY = "vc.menu.oldest"; // the oldest game a menu is made for, as it was chosen last in this browser
 function oldestGame() { try { return Number(localStorage.getItem(OLDEST_KEY)) || 0; } catch (closed) { return 0; } }
 
@@ -66,7 +80,7 @@ function itemChooser(how) {
   oldest.addEventListener("change", function () { try { localStorage.setItem(OLDEST_KEY, oldest.value); } catch (closed) { /* then it holds for this time */ } list(); });
   var back = how.back ? el("button", { type: "button", id: "mm-back", class: "link icon-btn", "aria-label": t("ui.menu.keepItem"), title: t("ui.menu.keepItem"), onclick: how.back }, [explorerActionIcon("close")]) : null;
   var which = how.below ? null : el("div", { class: "anim-row mm-oldest" }, [el("label", { for: "mm-oldest", text: t("ui.menu.oldest") }), oldest]);
-  [el("div", { class: "mm-find" }, [explorerActionIcon("search"), find, back]), which, grid, end, says].forEach(function (one) { if (one) node.appendChild(one); });
+  [el("div", { class: "mm-find" }, [explorerActionIcon("search"), find, back]), which, how.leave ? picturesHint(how.leave) : null, grid, end, says].forEach(function (one) { if (one) node.appendChild(one); });
   loadGameItems().then(function () {
     var now = oldestGame();
     oldest.appendChild(el("option", { value: "0", text: t("ui.menu.anyGame") }));

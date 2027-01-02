@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -28,6 +29,8 @@ import java.util.Set;
  * @param firstJoin     whether the imagined join is a first join, or null when the fact is absent
  * @param line          M31: the line the player is imagined to type for a command (for example {@code /warp lobby}),
  *                      or null when the fact is absent
+ * @param supposed      M44d: single conditions whose answer is given instead of worked out, by
+ *                      {@link DryRunConditions#key}: true when it is to hold
  */
 public record DryRunContext(
    String event,
@@ -37,9 +40,11 @@ public record DryRunContext(
    String authMethod,
    Integer onlinePlayers,
    Boolean firstJoin,
-   String line
+   String line,
+   Map<String, Boolean> supposed
 ) {
    public DryRunContext {
+      supposed = Map.copyOf(supposed);
       permissions = permissions == null ? null : Set.copyOf(permissions);
       if (server != null) {
          server = server.toLowerCase(Locale.ROOT);
@@ -52,6 +57,22 @@ public record DryRunContext(
    /** A context with every fact absent; useful as a starting point in tests. */
    public static DryRunContext empty() {
       return builder().build();
+   }
+
+   /** M44d: what is known of somebody else: nothing but what was supposed. */
+   public DryRunContext somebodyElse() {
+      return empty().supposing(this.supposed);
+   }
+
+   /** M44d: the same facts, with answers of single conditions. @param answers by {@link DryRunConditions#key}; what is no yes or no is left out */
+   public DryRunContext supposing(Map<?, ?> answers) {
+      Map<String, Boolean> all = new java.util.HashMap<>(this.supposed);
+      answers.forEach((key, holds) -> {
+         if (key instanceof String text && holds instanceof Boolean answer) {
+            all.put(text, answer);
+         }
+      });
+      return new DryRunContext(this.event, this.playerName, this.server, this.permissions, this.authMethod, this.onlinePlayers, this.firstJoin, this.line, all);
    }
 
    public boolean hasPlayerName() {
@@ -219,7 +240,8 @@ public record DryRunContext(
             this.authMethod,
             this.onlinePlayers,
             this.firstJoin,
-            this.line
+            this.line,
+            Map.of()
          );
       }
    }

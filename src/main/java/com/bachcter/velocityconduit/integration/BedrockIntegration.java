@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.triggers.Condition;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
@@ -25,10 +25,10 @@ public final class BedrockIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
+   protected Text connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       Object instance = container.getInstance().orElse(null);
       if (instance == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       ClassLoader loader = instance.getClass().getClassLoader();
@@ -36,14 +36,14 @@ public final class BedrockIntegration extends PluginApiIntegration {
          this.access = "floodgate".equals(container.getDescription().getId()) ? BedrockAccess.floodgate(loader) : BedrockAccess.geyser(loader);
          return null;
       } catch (IllegalStateException e) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
    }
 
    @Override
-   protected String how() {
+   protected Text how() {
       BedrockAccess bedrock = this.access;
-      return bedrock == null ? "" : Messages.server("log.integration.bedrock.through", "plugin", bedrock.source());
+      return bedrock == null ? null : Text.of("log.integration.bedrock.through", "plugin", bedrock.source());
    }
 
    @FunctionalInterface

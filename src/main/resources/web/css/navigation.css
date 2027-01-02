@@ -30,7 +30,7 @@
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-2);
   text-align: left;
   cursor: pointer;
   transition: color .12s ease, background-color .12s ease;
@@ -73,18 +73,16 @@
      a pill behind the icon, which grows from its middle; in a wider window, with room beside the icon, one around both. */
   .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview { flex: 1 1 0; width: auto; height: auto; flex-direction: column; border-radius: var(--radius-sm); position: relative; justify-content: flex-start; gap: 2px; padding: 5px 2px 6px; }
   .tab-help { margin-top: 0; }
-  /* Commands and Triggers, the two places most visits are for, sit in the middle of the bar where a thumb lands
-     first, with the Overview, where one starts, at the edge. Only the visual order changes: the DOM (so screen-reader and
-     Tab order) is that of the desktop rail. About, the page opened least, has no place
-     in the bar: it is in the account panel there (shell.js sessionPanel), which leaves six even columns. */
+  /* The same order as in the rail of a laptop; the Wiki comes last there as well. About, the page opened least, has no
+     place in the bar: it is in the account panel there (shell.js sessionPanel), which leaves six even columns. */
   .tab-overview { order: 1; }
-  .tab-configs { order: 2; }
-  .tab[data-kind="commands"] { order: 3; }
-  .tab[data-kind="triggers"] { order: 4; }
+  .tab[data-kind="commands"] { order: 2; }
+  .tab[data-kind="triggers"] { order: 3; }
+  .tab-configs { order: 4; }
   .tab-recovery { order: 5; }
   #help-tab { order: 6; }
   .tab.active, .tab-help.active, .tab-recovery.active, .tab-configs.active, .tab-overview.active { box-shadow: none; }
-  .tab-label { width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: 11px; max-width: 100%; text-overflow: ellipsis; position: relative; z-index: 1; }
+  .tab-label { width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: nowrap; font-size: var(--fs-1); max-width: 100%; text-overflow: ellipsis; position: relative; z-index: 1; }
 }
 .tab-short { display: none; }
 @container detail-tabs (max-width: 440px) {
@@ -166,12 +164,12 @@
   .nav-rail { justify-content: center; gap: 4px; padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
   .nav-rail > button { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; height: 36px; padding: 0 14px; }
   .nav-rail > button .tab-icon { flex-basis: var(--icon); height: var(--icon); }
-  .nav-rail > button .tab-label { font-size: 13px; }
+  .nav-rail > button .tab-label { font-size: var(--fs-2); }
   .nav-rail > button::after { top: 0; left: 0; width: 100%; height: 100%; margin: 0; border-radius: 18px; transform: scaleX(.7); }
 }
 
 /* M15c.6: another tab of this browser is signed in (flows with the page, scrolls away) */
-.tabs-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 8px 12px; font-size: 13px; background: var(--panel-2, #1c2430); color: var(--text); border-bottom: 1px solid var(--warn); }
+.tabs-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 8px 12px; font-size: var(--fs-2); background: var(--panel-2, #1c2430); color: var(--text); border-bottom: 1px solid var(--warn); }
 .tabs-banner.hidden { display: none; }
 .tabs-banner button { padding: 3px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: transparent; color: inherit; cursor: pointer; }
 .tabs-banner button:hover { background: rgba(var(--warn-rgb), .18); }

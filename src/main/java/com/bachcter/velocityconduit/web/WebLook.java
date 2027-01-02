@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 public record WebLook(String normal, String warning, String critical, long growMillis, boolean animations, boolean sliding, boolean gamePictures) {
    public static final String AUTO = "auto";
    public static final long MAX_GROW_MILLIS = 10_000L;
-   public static final WebLook DEFAULTS = new WebLook(AUTO, AUTO, AUTO, 2_500L, true, true, false);
+   public static final WebLook DEFAULTS = new WebLook(AUTO, AUTO, AUTO, 2_500L, true, true, true);
 
    public static final String NORMAL = "editor.look.colors.normal";
    public static final String WARNING = "editor.look.colors.warning";
@@ -41,7 +41,7 @@ public record WebLook(String normal, String warning, String critical, long growM
    public static WebLook parse(Section config, Problems problems) {
       return new WebLook(
          colour(config, NORMAL, problems), colour(config, WARNING, problems), colour(config, CRITICAL, problems),
-         growTime(config, problems), flag(config, ANIMATIONS, true, problems), flag(config, SLIDING, true, problems), flag(config, GAME_PICTURES, false, problems)
+         growTime(config, problems), flag(config, ANIMATIONS, true, problems), flag(config, SLIDING, true, problems), flag(config, GAME_PICTURES, true, problems)
       );
    }
 

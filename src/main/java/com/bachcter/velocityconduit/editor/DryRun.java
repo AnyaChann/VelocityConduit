@@ -81,8 +81,19 @@ public final class DryRun {
     * @param action     M36e: the YAML entry of the action the line is about, for a view that draws it like the editor's
     *                   own rows; null on any other line, and when the raw entry is not at hand
     * @param conditions the raw condition list the line is about; null on any other line
+    * @param asks       M44d: those of its conditions whose answer is not known or was supposed
     */
-   public record Line(int depth, State state, Text message, Map<String, Object> action, Object conditions) {
+   public record Line(int depth, State state, Text message, Map<String, Object> action, Object conditions, List<DryRunConditions.Ask> asks) {
+      public Line(int depth, State state, Text message, Map<String, Object> action, Object conditions) {
+         this(depth, state, message, action, conditions, List.of());
+      }
+
+      /** A line about conditions. */
+      static Line about(int depth, State state, Text message, Object raw, DryRunContext context) {
+         boolean open = state != State.PASS && state != State.FAIL; // once it is settled, only what was supposed is of interest
+         return new Line(depth, state, message, null, raw, DryRunConditions.asks(raw, context).stream().filter(ask -> open || ask.holds() != null).toList());
+      }
+
       public Line(int depth, State state, Text message) {
          this(depth, state, message, null, null);
       }
@@ -334,8 +345,8 @@ public final class DryRun {
                : DryRunConditions.evaluate(raw, this.context);
 
             Object shape = raw == UNAVAILABLE ? Text.of("preview.dry.conditionUnavailable") : describeConditions(raw);
-            this.lines.add(new Line(depth, state(result), Text.of("preview.dry.conditions", "shape", shape, "result", Text.of("preview.state." + result.name())),
-               null, raw == UNAVAILABLE ? null : raw));
+            this.lines.add(Line.about(depth, state(result), Text.of("preview.dry.conditions", "shape", shape, "result", Text.of("preview.state." + result.name())),
+               raw == UNAVAILABLE ? null : raw, this.context));
 
             if (result == FlowPreview.Result.FAIL) {
                if (level == 1) {
@@ -559,13 +570,16 @@ public final class DryRun {
       }
 
       private void condition(int depth, State state, String key, Object raw) {
-         this.lines.add(new Line(depth, state, Text.of(key, "shape", raw == null ? "?" : describeConditions(raw)), null, raw));
+         this.lines.add(Line.about(depth, state, Text.of(key, "shape", raw == null ? "?" : describeConditions(raw)), raw, this.context));
       }
 
-      /** Says that nobody can tell whether the action runs. */
+      /** Says that nobody can tell whether the action runs, or that it was supposed to. */
       private void maybe(FlowPreview.Result allowed, Map<String, Object> entry, int depth) {
+         Object raw = entry == null ? null : entry.get("if");
          if (allowed != FlowPreview.Result.PASS) {
-            this.condition(depth, state(allowed), "preview.dry.maybe", entry == null ? null : entry.get("if"));
+            this.condition(depth, state(allowed), "preview.dry.maybe", raw);
+         } else if (raw != null && DryRunConditions.asks(raw, this.context).stream().anyMatch(ask -> ask.holds() != null)) {
+            this.condition(depth, State.PASS, "preview.dry.supposed", raw);
          }
       }
 
@@ -603,21 +617,21 @@ public final class DryRun {
                raw = entry.get("until");
                state = state(this.ask(raw));
                if (state == State.PASS) {
-                  this.lines.add(new Line(depth, State.PASS, Text.of("preview.dry.branch.already"), null, raw));
+                  this.lines.add(Line.about(depth, State.PASS, Text.of("preview.dry.branch.already"), raw, this.context));
                   return PathOutcome.CONTINUE;
                }
-               this.lines.add(new Line(depth, State.UNKNOWN, Text.of("preview.dry.branch.waits"), null, raw));
+               this.lines.add(Line.about(depth, State.UNKNOWN, Text.of("preview.dry.branch.waits"), raw, this.context));
                state = State.INFO;
                raw = null;
             } else if (action instanceof ForEachAction each) {
                raw = entry.get("matching");
                if (each.players().others()) {
-                  this.context = DryRunContext.empty(); // somebody else: nothing is known of them
+                  this.context = own.somebodyElse();
                }
                state = raw == null ? State.INFO : state(this.ask(raw));
             }
 
-            this.lines.add(new Line(depth, state, partText(action, part, ""), null, raw));
+            this.lines.add(Line.about(depth, state, partText(action, part, ""), raw, this.context));
             if (state == State.FAIL && !(action instanceof ForEachAction)) {
                continue;
             }
@@ -653,7 +667,7 @@ public final class DryRun {
             Map<String, Object> piece = part.number() > 0 ? ActionLists.branch(entry, part.key(), part.number()) : Map.of();
             Object raw = piece.get("if");
             FlowPreview.Result seen = raw == null ? FlowPreview.Result.PASS : this.ask(raw);
-            this.lines.add(new Line(depth, raw == null ? State.INFO : state(seen), pressedText(part, piece), null, raw));
+            this.lines.add(Line.about(depth, raw == null ? State.INFO : state(seen), pressedText(part, piece), raw, this.context));
             if (seen != FlowPreview.Result.FAIL) {
                this.steps(part.list(), ActionLists.inside(entry, part.key(), part.number()), depth + 1, level);
             }
@@ -667,7 +681,7 @@ public final class DryRun {
          for (FlowAction.Part part : action.parts()) {
             Object raw = part.number() > 0 ? ActionLists.branch(entry, part.key(), part.number()).get("if") : null;
             FlowPreview.Result result = part.number() > 0 ? this.ask(raw) : FlowPreview.Result.PASS;
-            this.lines.add(new Line(depth, part.number() > 0 ? state(result) : State.INFO, partText(action, part, raw == null ? "?" : describeConditions(raw)), null, raw));
+            this.lines.add(Line.about(depth, part.number() > 0 ? state(result) : State.INFO, partText(action, part, raw == null ? "?" : describeConditions(raw)), raw, this.context));
             if (result == FlowPreview.Result.FAIL) {
                continue;
             }
@@ -877,7 +891,7 @@ public final class DryRun {
    /** M43c: the conditions of a command, answered as those of a trigger are. @param raw as they are written */
    static State askConditions(Object raw, DryRunContext context, List<Line> lines) {
       FlowPreview.Result result = DryRunConditions.evaluate(raw, context);
-      lines.add(new Line(0, state(result), Text.of("preview.dry.conditions", "shape", describeConditions(raw), "result", Text.of("preview.state." + result.name())), null, raw));
+      lines.add(Line.about(0, state(result), Text.of("preview.dry.conditions", "shape", describeConditions(raw), "result", Text.of("preview.state." + result.name())), raw, context));
       if (result != FlowPreview.Result.PASS && result != FlowPreview.Result.FAIL) {
          lines.addAll(missing(raw, context, 0));
          lines.add(new Line(0, state(result), Text.of("preview.dry.actionsConditionsUnknown", "result", Text.of("preview.state." + result.name()))));

@@ -422,9 +422,9 @@ async function runFresh(id, port) {
       }
     }
     await page.click("#overview-tab");
-    await page.waitForSelector(".ov-status", { timeout: 5000 });
+    await page.waitForSelector("#ov-players", { timeout: 5000 });
     if (pictures) await page.screenshot({ path: path.join(pictures, id + "-overview.png") });
-    say(await page.locator(".ov-need").count() === 0 && await page.locator(".ov-status-head > .is-pass").count() === 1, "the check-up has nothing to report");
+    say(await page.locator(".ov-need").count() === 0 && await page.locator(".ln-first > .ln-head > [data-kind=end]").count() === 1, "the check-up has nothing to report");
     var offers = await page.evaluate(async function () {
       var list = (await api("/api/presets?lang=en")).presets, out = [];
       for (var preset of list) {
@@ -469,7 +469,7 @@ async function runCooldown(id, port) {
     if (pictures) { await page.locator("#field-cooldown").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(pictures, id + "-cooldown.png") }); }
     say(await page.inputValue("#field-cooldown") === "30s" && await page.locator('label[for="field-cooldown"]').textContent() === (how.locale === "vi" ? "Thời gian chờ" : "Cooldown"), "a cooldown goes into the draft");
     await page.click("#detail-tab-try");
-    await page.locator("#detail-panel-try .primary").first().click();
+    await page.locator("#dryrun-run").first().click();
     await page.waitForSelector(".dryrun-notes", { timeout: 5000 });
     say(/30s/.test(await page.locator(".dryrun-notes").textContent()), "the dry run says how long the wait is", await page.locator(".dryrun-notes").textContent());
   } catch (e) {

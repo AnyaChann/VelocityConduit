@@ -237,13 +237,13 @@ public final class DraftSessionManager {
       }
    }
 
-   /** M36: whether the admin has any live draft, of either kind (a Configs draft waits for both). */
+   /** M36: whether the admin has unsaved changes of either kind (a Configs draft waits for both). */
    public boolean hasAny(UUID admin) {
       this.lock.lock();
       try {
          this.sweepLocked(this.now());
          EnumMap<DraftTarget.Kind, DraftSession> mine = this.sessions.get(admin);
-         return mine != null && mine.values().stream().anyMatch(DraftSessionManager::live);
+         return mine != null && mine.values().stream().anyMatch(one -> live(one) && one.changed());
       } finally {
          this.lock.unlock();
       }
@@ -275,10 +275,19 @@ public final class DraftSessionManager {
     * that left every value as it was never leaves a pending draft behind. Returns whether a draft was released.
     */
    public boolean releaseIfUnchanged(UUID admin) {
+      return this.release(admin, false);
+   }
+
+   /** M44d: the same, but a draft whose changes were all taken back stays as long as they can be put back. */
+   public boolean releaseIfDone(UUID admin) {
+      return this.release(admin, true);
+   }
+
+   private boolean release(UUID admin, boolean keepRedo) {
       this.lock.lock();
       try {
          DraftSession session = this.currentLocked(admin);
-         if (session == null || session.changed() || session.state() == DraftSession.State.SAVING) {
+         if (session == null || session.changed() || keepRedo && session.canRedo() || session.state() == DraftSession.State.SAVING) {
             return false;
          }
 

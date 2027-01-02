@@ -82,22 +82,20 @@ waitForServer(function () { (async function () {
   await signIn();
   await page.click("#configs-tab");
   await page.waitForSelector(".config-integrations", { timeout: 6000 });
-  check((await page.locator(".config-integrations summary h3").innerText()) === "Integrations", "the Configs tab has an Integrations section");
-  check((await page.locator(".config-integrations .badge").first().innerText()) === "Read-only", "and it says it is read-only");
-  check(await page.evaluate(function () { return !document.querySelector(".config-integrations").open; }), "it starts folded");
-  await page.click(".config-integrations > summary");
+  check((await page.locator("#config-part-integrations h3").innerText()) === "Integrations", "the Configs tab has an Integrations section");
+  check(/set in config\.yaml/.test(await page.locator("#config-part-integrations > p").first().innerText()), "and it says where that is set");
   var text = await page.locator(".config-integrations").innerText();
   check(text.indexOf("Velocity") >= 0 && text.indexOf("Active") >= 0 && text.indexOf("3.4.0") >= 0, "the proxy is listed as active with its version", text);
   check(text.indexOf("VeloAuth") >= 0 && text.indexOf("Not installed") >= 0, "VeloAuth is listed as not installed");
   check(text.indexOf("on: veloauth_auth_success") >= 0 && text.indexOf("auth_method") >= 0, "what VeloAuth provides is listed");
   check(text.indexOf("1 loaded trigger depends on it: welcome-login") >= 0, "the trigger that depends on it is named", text);
   check(text.indexOf("%proxy_server_online:") >= 0, "the proxy's placeholders are listed");
-  check((await page.locator(".config-integrations input, .config-integrations select, .config-integrations textarea, .config-integrations button").count()) === 0, "there is nothing to edit in it");
-  var open = await page.evaluate(function () { return document.querySelector(".config-integrations").open; });
-  await page.click("#configs-tab");
-  await page.click("#configs-tab");
-  await page.waitForSelector(".config-integrations", { timeout: 6000 });
-  check(open && await page.evaluate(function () { return document.querySelector(".config-integrations").open; }), "it stays open when the Configs tab is shown again");
+  check((await page.locator("#config-part-integrations input, #config-part-integrations select, #config-part-integrations textarea, #config-part-integrations button").count()) === 0, "there is nothing to edit in it");
+  await page.locator("#configs-find").pressSequentially("veloauth");
+  var sifted = await page.evaluate(function () { return [Array.from(document.querySelectorAll(".config-group")).filter(function (one) { return one.offsetHeight > 0; }).map(function (one) { return one.dataset.part; }).join(), document.querySelectorAll(".config-integrations > dt:not(.hidden)").length]; });
+  check(sifted[0] === "integrations" && sifted[1] === 1, "a search leaves the settings that it names", JSON.stringify(sifted));
+  await page.keyboard.press("Escape");
+  check(await page.locator("#config-part-language").isVisible() && (await page.inputValue("#configs-find")) === "", "Escape empties it, and all of them are back");
   var found = await violations("integrations section");
   check(found.length === 0, "no accessibility violations" + (axeSource ? "" : " (axe-core not installed, skipped)"), found.join(" | "));
 
@@ -112,7 +110,7 @@ waitForServer(function () { (async function () {
   check(await page.locator('#trigger-event-picker .pick-item[data-id="join"]').count() === 1 && await page.locator('#trigger-event-picker .pick-item[data-id="join"] .pick-needs').count() === 0, "an event that needs nothing has no badge");
   var onlyWhen = page.locator('#trigger-settings details.trigger-settings-advanced[data-flow-group="Only when"]');
   if (await onlyWhen.count()) await onlyWhen.evaluate(function (d) { bringOutPartOf(d); d.open = true; }); // while it holds nothing it is a word to press
-  var conditionAdd = page.locator('#trigger-field-conditions button:has-text("+ Condition")').first();
+  var conditionAdd = page.locator('#trigger-field-conditions .way-add:has-text("Condition")').first();
   if (await conditionAdd.count()) {
     await conditionAdd.click();
     await page.fill("#trigger-field-conditions .pick-input", "luckperms_group");

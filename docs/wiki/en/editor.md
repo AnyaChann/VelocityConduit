@@ -2,7 +2,7 @@
 
 The **Commands** and **Triggers** tabs share one layout: the list of your files on the left, the page of the selected definition on the right.
 
-On a phone or in a narrow window (up to 820 px) the list and the page are two screens. Tap a definition to open it; the bar at the top (**‹ Commands** or **‹ Triggers**) or the browser's Back returns to the list where you left it. Each tab keeps its open definition. On those screens the buttons that move, copy and remove an action, a step or a subcommand are in the **⋯** menu at the end of its row.
+On a phone or in a narrow window (up to 820 px) the list and the page are two screens. Tap a definition to open it; the bar at the top (**‹ Commands** or **‹ Triggers**) or the browser's Back returns to the list where you left it. Each tab keeps its open definition. On those screens the buttons that move, copy and remove an action, a step or a subcommand are in the **⋮** menu at the end of its row.
 
 ## The list
 
@@ -10,9 +10,13 @@ On a phone or in a narrow window (up to 820 px) the list and the page are two sc
 - **Preset**, first in the row over the list, starts a command or a trigger from a [preset](#presets) or from nothing.
 - **New file**, **Import** and **Export** beside it create a YAML file, import YAML and export everything. In a narrow list they are icons without a name; on a very small screen a **⋮** menu holds them.
 - The magnifier after them, or the `/` key, opens the search. It filters by name, type, summary or file; a type is found by its name on the page or by its id in the YAML. **Esc** clears what you typed, and then closes the search.
+- The funnel arranges the list: **By file**, **By event** (commands: **By type**) or **By the first word of the name**, and shows **Only what needs a look**, **Only what is off** or what is **On, but has not run** lately. Your browser remembers the arrangement.
+- With more than 200 commands or triggers, all files are closed at first and one is open at a time.
+- **Ctrl+K**, or the magnifier at the top of the page, goes to any command, trigger, setting, page or Wiki article from wherever you are: type a part of its name and press **Enter**. Before you type it lists what you opened lately.
+- A yellow dot behind a name marks the command or trigger that has unsaved changes.
 - The button at the end of the row folds or unfolds all files.
 - The small tab on the edge of the list hides it, and so does **Ctrl+B**. Press Ctrl+B again, or click the narrow strip that is left, to bring it back.
-- On a file, **+** adds a command or a trigger to it. Its **⋯** menu renames, exports or deletes the file, opens its backups and saves the whole file as a preset.
+- On a file, **+** adds a command or a trigger to it. Its **⋮** menu renames, exports or deletes the file, opens its backups and saves the whole file as a preset.
 - To rename or delete **one definition**, select it and use the **⋮** menu beside its **Enabled** switch. Either one goes into your draft, and nothing is written until you press **Save**. A command's `command:` text follows the new name; anything else that refers to the old name (a trigger's `then` list, for example) is yours to change.
 - The tag on a file says where the file comes from: **Weditor** (made in this editor), **default** (the file that comes with the plugin) or **by hand** (written outside the editor). All three are edited the same way. Renaming a default or hand-written file asks you to confirm first. Deleting one also needs a one-time command in the proxy console, and a deleted default file is not made again.
 - **On a Windows server** a file made in the editor is tagged **by hand**, and is renamed or deleted with the same questions as a hand-written one. The editor can tell its own files from others only by the file's identity on disk, which Java does not give on Windows, so it takes the safe side. Nothing else changes: the file works and can be edited as usual.
@@ -37,7 +41,7 @@ A preset is a ready-made command, trigger or group of them that asks a few quest
 
 ### Save as preset
 
-Any command or trigger can become a preset, in any file, whoever wrote it. Choose **Save as preset** in the **⋮** menu of the open definition or on its row in the list. In the **⋯** menu of a file it takes everything in that file.
+Any command or trigger can become a preset, in any file, whoever wrote it. Choose **Save as preset** in the **⋮** menu of the open definition or on its row in the list. In the **⋮** menu of a file it takes everything in that file.
 
 1. **Preset name**: it must differ from your other presets and from the built-in ones. Capitals, accents and spaces make no difference. You can replace one of your own.
 2. **What goes in**: the definition and the triggers it starts. Untick what you do not want.
@@ -46,7 +50,7 @@ Any command or trigger can become a preset, in any file, whoever wrote it. Choos
 
 A preset leaves out the aliases of a command, because two commands cannot share one. Saving a preset does not change the definition it was made from.
 
-The **⋯** menu of one of your presets downloads or deletes it. Deleting or replacing a preset asks first and keeps a [backup](backups#backups-of-presets); what was made from it stays. To hand a preset to someone or to write one by hand, see [Preset files](import-export#preset-files).
+The **⋮** menu of one of your presets downloads or deletes it. Deleting or replacing a preset asks first and keeps a [backup](backups#backups-of-presets); what was made from it stays. To hand a preset to someone or to write one by hand, see [Preset files](import-export#preset-files).
 
 ### Presets in chat
 
@@ -68,7 +72,7 @@ The **⋯** menu of one of your presets downloads or deletes it. Deleting or rep
 | **Recent runs** | For a trigger: [what happened to it lately](#recent-runs). |
 | **Links** | The definitions it starts; for a trigger also those that start it, with a map of the whole chain. See [Trigger chains](chains). |
 
-A change goes into your draft as soon as you press **Enter** or leave the field. The bar at the bottom then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Commands and triggers have a draft each, and a draft holds one definition at a time.
+A change goes into your draft as soon as you press **Enter** or leave the field, in an action as in a setting: there is nothing else to press. The bar at the bottom then offers **Save** (or **Ctrl+S**), **Review changes** and **Discard**. Its two arrows take back the last change and put it back, one at a time and as often as you like; **Ctrl+Z** and **Ctrl+Y** do the same. While you are typing, they belong to the field, as everywhere. Commands and triggers have a draft each, and a draft holds one definition at a time.
 
 A list with more than a dozen entries, such as the players, the servers or the events, can be searched: open it and type a part of the name. Capitals and accents make no difference. It shows the first 50 and says how many more there are; the arrow keys, **Enter** and **Esc** work as in any list.
 
@@ -218,9 +222,11 @@ At the top, **Would run**, **Would not run** or **Cannot tell from these facts**
 |---|---|
 | ✓ | it holds for what you assumed |
 | ✕ | it does not hold |
-| ? | a fact is missing; the line under it names what is still to assume |
+| ? | it cannot be told: a fact is missing, or it is something only the real moment knows |
 
-**What it would do** lists the actions in order; the actions of a trigger that one of them starts are shown inside its row. An action tagged **not simulated** is one a dry run does not do, so it cannot tell what comes of it: a console or backend command, or a move to another server. The time, a random draw and a variable cannot be assumed either. Cooldowns and run limits are not checked. Placeholders other than a command's own arguments are filled only when it really runs.
+**Suppose this is true / false.** The time, a random draw, a variable or the answer of another plugin cannot be worked out here. Such a condition asks you instead: choose **true** or **false**, and the dry run goes on from there, so that you see where each answer leads. Press the same word once more to take the answer back. This works for the conditions of an action and of a branch too.
+
+**What it would do** lists the actions in order; the actions of a trigger that one of them starts are shown inside its row. An action tagged **not simulated** is one a dry run does not do, so it cannot tell what comes of it: a console or backend command, or a move to another server. Cooldowns and run limits are not checked. Placeholders other than a command's own arguments are filled only when it really runs.
 
 ### From chat or the console
 
@@ -237,7 +243,7 @@ The **Recent runs** tab of a trigger shows what happened to it lately, newest fi
 
 A player's name opens **their** runs across every trigger, each line naming its trigger; **Back** returns to the trigger. With the edit permission, that view also offers to clear the player's counters for this trigger (`once`, `max_times` and the cooldown start again for them, as `/velocityconduit state reset` does); it asks first, and the trigger itself does not change.
 
-It is fetched when you open the tab and when you press **Refresh**. The plugin keeps up to 20,000 lines for all triggers together. When they are used up, the trigger with the most lines gives up its oldest, so a reminder that runs for everyone does not push out the trigger that failed this morning. They are in memory only: a proxy restart empties them. From chat or the console, `/velocityconduit history` shows the same.
+It is fetched when you open the tab and when you press **Refresh**. The plugin keeps up to 20,000 lines for all triggers together. When they are used up, the trigger with the most lines gives up its oldest, so a reminder that runs for everyone does not push out the trigger that failed this morning. They are in memory only: a proxy restart empties them. How often a trigger ran, was skipped or failed is counted beyond that, for up to 30 days ([`state.keep-runs`](configs)), and the tab shows it above the lines. From chat or the console, `/velocityconduit history` shows the same.
 
 ## Overview
 
@@ -246,7 +252,8 @@ It is fetched when you open the tab and when you press **Refresh**. The plugin k
 - **What needs attention** is at the top. Each entry gives its reason, and **Open** goes to the definition.
   - **Problems:** a file that could not be read; a trigger whose runs failed; a server name this proxy does not have, with the nearest one that it does; an event or a condition of a plugin that is missing or switched off; a chain whose next trigger is off.
   - **Suggestions** (marked with a question mark): two triggers that both greet a new player, and the other warnings from the last load.
-- **The numbers:** players online, commands and triggers that are switched on, and how often triggers have run since the proxy started. Each leads to what is behind it.
+- **The numbers:** players online, commands and triggers that are switched on, and how often triggers have run. Each leads to what is behind it.
+- **24 hours, 7 days or 30 days** at the top chooses how far back the page looks. A long list shows its first entries; **See all** opens the rest with a search and an order to choose.
 - **Players by server:** the servers with the most players first.
 - **Coming up:** what the clock starts next, and how often the others repeat. The times are in your own time zone. When a schedule is written in another one, its own time shows when you point at it.
 - **Ran lately:** each trigger with its runs, its failures and its last run. Its name opens its [recent runs](#recent-runs).
@@ -254,7 +261,7 @@ It is fetched when you open the tab and when you press **Refresh**. The plugin k
 
 As long as the page is open, the numbers follow by themselves every few seconds, and every row keeps its place. What needs attention is looked for when the page opens, after a change was loaded, and when you press **Check again**. It is about what is loaded, not about an open draft, and it changes nothing.
 
-A trigger that failed stays on the list until it is changed, or until it has run well for a day. The counts are in memory only: a proxy restart begins them again.
+A trigger that failed stays on the list until it is changed, or until it has run well for a day. The counts go on after a proxy restart; how long they are kept is set by `state.keep-runs` in [Configs](configs).
 
 From chat or the console, `/velocityconduit check` lists what needs attention, and `/velocityconduit load` shows the load.
 
@@ -295,7 +302,7 @@ The book button in the top bar, or **F1**, opens the Wiki in a window over Wedit
 
 ## Export and import
 
-Definitions, files and whole sets move between servers as YAML: **Export** is in the menu of a definition (**⋮**) and of a file (**⋯**). Over the list, **Export** takes everything as one bundle, and **Import** takes YAML in. See [Export and import](import-export).
+Definitions, files and whole sets move between servers as YAML: **Export** is in the menu of a definition (**⋮**) and of a file (**⋮**). Over the list, **Export** takes everything as one bundle, and **Import** takes YAML in. See [Export and import](import-export).
 
 ## Recovered text
 

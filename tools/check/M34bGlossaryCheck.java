@@ -149,7 +149,7 @@ public final class M34bGlossaryCheck {
       System.out.println("-- the glossary page and the texts agree");
       String glossary = Files.readString(Path.of("docs/GLOSSARY.md"), StandardCharsets.UTF_8);
       String viYml = String.join("\n", vi.stream().map(Text::text).toList());
-      for (String term : new String[] {"Xem lại & áp dụng", "Xem thay đổi", "bản nháp", "định nghĩa", "chạy thử", "lần chạy gần đây", "tải lại"}) {
+      for (String term : new String[] {"Xem thay đổi", "bản nháp", "định nghĩa", "chạy thử", "lần chạy gần đây", "tải lại"}) {
          check(glossary.toLowerCase().contains(term.toLowerCase()) && viYml.toLowerCase().contains(term.toLowerCase()),
             "\"" + term + "\" is in the glossary and in lang/vi.yml", "");
       }

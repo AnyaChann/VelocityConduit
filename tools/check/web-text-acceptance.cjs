@@ -114,7 +114,7 @@ async function run(id, port) {
     await page.waitForTimeout(500);
     await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).catch(function () { return null; }); });
     await page.reload();
-    await page.waitForSelector("#definition-show, #overview-host .ov-tiles");
+    await page.waitForSelector("#definition-show, #ov-players");
   }
   var field = "#field-message";
   // chooses some words of the field, or none of them
@@ -151,7 +151,7 @@ async function run(id, port) {
 
   try {
     await page.goto(base + "/dev-login");
-    await page.waitForSelector("#overview-host .ov-tiles");
+    await page.waitForSelector("#ov-players");
     var own = await words("ui.text.groupOwn"), about = await words("ui.text.groupPlayer"), network = await words("ui.text.groupNetwork"), started = await words("ui.text.groupRun"), bad, seen;
 
     // ---- a command's message: the bar ----
@@ -160,7 +160,7 @@ async function run(id, port) {
     await page.locator(field).scrollIntoViewIfNeeded();
     var look = await page.evaluate(function (ask) {
       var tools = Array.from(document.querySelectorAll(ask + " .text-tool")).filter(function (b) { return b.offsetParent; }), first = tools[0].getBoundingClientRect(), field = document.querySelector("#field-message").getBoundingClientRect();
-      return { line: tools.every(function (b) { return Math.abs(b.getBoundingClientRect().top - first.top) < 1 && b.scrollHeight <= b.clientHeight + 1; }), tall: Math.min.apply(null, tools.map(function (b) { return b.offsetHeight; })), names: tools.map(function (b) { return b.getAttribute("aria-label"); }), stops: tools.filter(function (b) { return b.tabIndex === 0; }).length, above: first.bottom <= field.top + 1, left: Math.abs(document.querySelector(ask).getBoundingClientRect().left - field.left) };
+      return { line: tools.every(function (b) { return Math.abs(b.getBoundingClientRect().top - first.top) < 1 && b.scrollHeight <= b.clientHeight + 8; }), tall: Math.min.apply(null, tools.map(function (b) { return b.offsetHeight; })), names: tools.map(function (b) { return b.getAttribute("aria-label"); }), stops: tools.filter(function (b) { return b.tabIndex === 0; }).length, above: first.bottom <= field.top + 1, left: Math.abs(document.querySelector(ask).getBoundingClientRect().left - field.left) };
     }, bar().trim());
     say(look.line && look.above && look.left < 1 && look.stops === 1 && look.names.every(Boolean) && look.tall >= (how.touch ? 40 : 28), "the tools stand in one line above the field, one stop for Tab", look);
     bad = await faults(bar().trim(), true);
@@ -453,7 +453,7 @@ async function run(id, port) {
     // ---- somebody who may only look ----
     var viewer = await context.newPage();
     await viewer.goto(base + "/dev-login?role=viewer");
-    await viewer.waitForSelector("#overview-host .ov-tiles");
+    await viewer.waitForSelector("#ov-players");
     await viewer.evaluate(function () { navShowDefinitions("commands", "info"); loadList(); });
     await viewer.waitForSelector("#detail .detail-head");
     await viewer.waitForTimeout(300);

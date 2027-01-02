@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.util.Usefuls;
 import com.velocitypowered.api.plugin.PluginContainer;
@@ -35,10 +35,10 @@ public final class TabIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
+   protected Text connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       Object instance = container.getInstance().orElse(null);
       if (instance == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       ClassLoader loader = instance.getClass().getClassLoader();
@@ -48,7 +48,7 @@ public final class TabIntegration extends PluginApiIntegration {
          api = type.getMethod("getInstance").invoke(null);
       } catch (InvocationTargetException e) {
          if (e.getCause() instanceof IllegalStateException) {
-            return Messages.server("log.integration.plugin.apiNotReady");
+            return Text.of("log.integration.plugin.apiNotReady");
          }
          throw e;
       }
@@ -64,8 +64,8 @@ public final class TabIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String how() {
-      return Messages.server("log.integration.tab.names", "example", "%velocityconduit_player_name%");
+   protected Text how() {
+      return Text.of("log.integration.tab.names", "example", "%velocityconduit_player_name%");
    }
 
    @Override

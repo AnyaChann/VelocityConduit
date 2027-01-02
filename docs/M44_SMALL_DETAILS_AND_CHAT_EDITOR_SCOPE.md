@@ -1,8 +1,9 @@
 # M44 — Small details in Weditor, and the chat editor brought up to date: Scope
 
 **Status:** Approved by the owner on 2027-01-02, with all recommendations of section 6 and the additions in section 2.3. M44a is
-built (1.16.5), and so are M44b and M44c (1.17.0). M44d comes as 1.18.0; its mockup was approved on 2027-01-02, with what section 4.1 adds. Sections 1 and 2 were looked at or
-measured on 1.16.4.
+built (1.16.5), and so are M44b and M44c (1.17.0). M44d is
+1.18.0, after the mockup approved on 2027-01-02 and with what section 4.1 adds; pictures for presets (W18) come later. Sections 1
+and 2 were looked at or measured on 1.16.4.
 **Milestone:** M44.
 **Audience:** Project owner, contributors.
 **Primary outcome:** What M43 added can be edited in the game without knowing a command by heart, and the small differences between
@@ -90,7 +91,7 @@ Looked at on a laptop at 150 % and on a phone, in Vietnamese, dark and light; th
 | W16 | a title | its times are asked for in ticks; everything else is in seconds |
 | W17 | a clash of two editors | "you saw revision 0, it is now revision 1" says nothing to a reader |
 | W18 | presets | 47 of them in words only. What a player will see is shown after choosing one |
-| W19 | the search for an item | nothing says there that the game's own pictures can be switched on |
+| W19 | the search for an item | nothing says there that the game's own pictures can be switched on (since 1.18.0 they are on at first and fetched when somebody first signs in to Weditor, by the owner's choice) |
 | W20 | a condition | one cannot say "suppose this is true" to see where the line goes |
 
 ### 2.3 What the owner added

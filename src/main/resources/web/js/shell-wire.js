@@ -278,7 +278,7 @@ function drawTopWire() {
   var was = wireTaps.first;
   wireTaps.first = rest ? rest.name : name;
   if (was !== wireTaps.first) [was, wireTaps.first].forEach(function (one) {
-    if (one) ({ menu: drawMenuWire, list: drawListHead, kinds: drawKindsWire, wiki: drawWikiWire })[one]();
+    if (one) ({ menu: drawMenuWire, list: drawListHead, kinds: drawKindsWire, wiki: drawWikiWire, page: drawPageLanes })[one]();
   });
   if (moved) drawPageWire(); // its branch hangs from there
 }
@@ -569,7 +569,7 @@ function drawPageWire() {
   if (seen) sheet.views = viewPlaces(views, sheet, tabs.top);
   var yaml = +(views.lastChild.getAttribute("aria-pressed") === "true");
   sheet.way = above.concat(viewWay(x, y, sheet.views, yaml, +seen).way); sheet.gate = wireLong(above); sheet.stop = [end, y];
-  var r = (wireRing(10) - wirePx.thick) / 2, goes = doesHolder(), node = nodeStop(wireLane(sheet, bar.closest(".detail-tabs-row")), y);
+  var r = (wireRing(10) - wirePx.thick) / 2, goes = doesHolder() || laneTab(), node = nodeStop(wireLane(sheet, bar.closest(".detail-tabs-row")), y);
 
   // What has been changed in the same definition runs there, whoever draws first after that. at: where each of them is now
   var of = state.kind + "/" + (state.detail && state.detail.name), key = open.getAttribute("data-tab"), same = sheet.of === of, at = {};
@@ -655,6 +655,7 @@ function drawDoesWire(moving) {
   var holder = doesHolder(), page = pageWire();
   page.does = null; page.whole = page.far;
   if (holder) (holder.id === "stages" ? drawStageWire : drawYamlWire)(holder, moving);
+  else if (laneTab()) { page.does = drawTabLanes; drawTabLanes(); }
 }
 
 // Nothing of that is lit before the ring has got to its tab, and then the light comes out of it and goes down (moving). way: all of
@@ -720,11 +721,11 @@ function shadeDoes() {
 }
 function followPage() {
   shadeDoes();
-  if (window.innerWidth <= 820) { drawListHead(); drawBackWire(); } // there the page moves, not the list in it
+  if (window.innerWidth <= 820) { drawListHead(); drawBackWire(); if (state.backupsOpen) drawPageLanes(); } // there the page moves, not the list in it
 }
 // Another page of Weditor: what hangs from the top bar goes with the one before. A page may be there for a moment and be gone
 // again in the same frame, which nothing that watches its size gets to know; so all are asked when it is settled.
-var drawBranches = onceAFrame(function () { drawListHead(); drawPageWire(); drawKindsWire(); drawWikiWire(); });
+var drawBranches = onceAFrame(function () { drawListHead(); drawPageWire(); drawKindsWire(); drawWikiWire(); drawPageLanes(); });
 
 function onceAFrame(call) {
   var waiting = false;
@@ -754,7 +755,8 @@ function drawKindsWire(moving) {
   if (end === null) end = wireOn(kindMiddle(kind) * wirePx.scale - sheet.x);
   tapWire("kinds", x + sheet.x, true);
   function way(to) { return branchWay("kinds", x, box.top, barGone(head)).concat([[x, y - cut], [x + cut, y], [to, y]]); }
-  runWire(sheet, wireLong(way(end)), null, moving, function (long) { paintUnder(sheet, box, way(box.right), long); });
+  var on = drawBackupFiles(undefined, true), down = on === null ? null : [[x, y - cut], [x, box.bottom]]; // and on to the files (js/lanes.js)
+  runWire(sheet, wireLong(way(end)), null, moving, function (long) { paintUnder(sheet, box, way(box.right), long, down, on); });
 }
 
 // The Wiki: the branch goes down the edge of its list to a ring beside the page that is open. The search over that list is always
@@ -818,62 +820,18 @@ function drawFindWire(field, used, moving) {
 }
 
 // A row whose lower edge the line runs along, to a ring under what is open in it
-function paintUnder(sheet, box, way, long) {
+// down: a way that leaves it there, which is lit or not
+function paintUnder(sheet, box, way, long, down, lit) {
   var run = wireRun(way, long), turned = way[way.length - 2], y = turned[1], side = way[way.length - 1][0] < turned[0] ? -1 : 1;
   sheet.shade.along(turned[0], 0, run.ring === null ? turned[0] + side : run.ring, 0);
-  paintWire(sheet, { hair: wireWay([[box.left, hairOn(y)], [box.right, hairOn(y)]]), lit: [run.way] }, run.ring === null ? [] : [endStop(run.ring, y)]);
-}
-
-// A dry run is one line as well: through the numbers of what it would do, and at 45° into what a trigger among them starts. It
-// is not lit, and does not come from the clock: nothing runs.
-function drawRunWire(host) {
-  var top = host && host.querySelector(":scope > .dryrun-steps"), sheet = host && host.wire;
-  if (!top || !host.offsetHeight) return;
-  if (!sheet) { sheet = host.wire = lineSheet(host, "wire-run"); watchWire(host, function () { drawRunWire(host); }); }
-  placeWire(sheet);
-  var round = wireRing(24), ways = [], stops = [];
-  // the lists inside an action: each hangs from the ring of the action, and its own actions from its mark
-  function branches(item, from) {
-    var list = item.querySelector(":scope > .dryrun-called > .dryrun-branches");
-    if (list) Array.prototype.forEach.call(list.children, function (one) {
-      var node = one.querySelector(":scope > .dryrun-branch > .dryrun-mark"), box = wireBox(node), half = wireWhole((node.classList.contains("is-plain") ? 5 : 10) * wirePx.scale), bend = wireWhole(8 * wirePx.scale);
-      var x = wireOn((box.left + box.right) / 2 - sheet.x), y = wireOn((box.top + box.bottom) / 2 - sheet.y);
-      ways.push(wireWay([[from.x, from.y], [from.x, y - bend], [from.x + bend, y], [x - half, y]]));
-      var steps = one.querySelector(":scope > .dryrun-called > .dryrun-steps"), mark = { x: x, y: y + half };
-      if (steps) Array.prototype.forEach.call(steps.children, function (step) {
-        var inner = step.querySelector(":scope > .dryrun-called > .dryrun-steps");
-        branches(step, mark);
-        if (inner) follow(inner, mark);
-      });
-    });
-  }
-  function follow(list, from) { // from: the ring that this list hangs on
-    var x = null, way = [];
-    Array.prototype.forEach.call(list.children, function (item) {
-      var number = item.querySelector(":scope > .dryrun-step > .step"), inner = item.querySelector(":scope > .dryrun-called > .dryrun-steps");
-      if (!number) return;
-      var box = wireBox(number), y = wireOn((box.top + box.bottom) / 2 - sheet.y);
-      if (x === null) {
-        x = box.left - sheet.x + round / 2;
-        if (from) way.push([from.x, from.y]);
-        if (from && x !== from.x) way.push([from.x, Math.max(from.y, y - (x - from.x))]);
-      }
-      way.push([x, y]); stops.push({ x: x, y: y, size: round, right: box.right - sheet.x, class: "is-plain" });
-      if (inner) follow(inner, { x: x, y: y });
-      branches(item, { x: x, y: y });
-    });
-    if (way.length > 1) ways.push(wireWay(way));
-  }
-  follow(top, null);
-  paintWire(sheet, { plain: ways.join("") }, stops);
+  paintWire(sheet, { hair: wireWay([[box.left, hairOn(y)], [box.right, hairOn(y)]]), plain: down && !lit ? wireWay(down) : "", lit: [run.way].concat(down && lit ? [down] : []) }, run.ring === null ? [] : [endStop(run.ring, y)]);
 }
 
 // Everything again: the window has another size, or the page another scale
 function drawWires() {
   var mark = document.getElementById("about-mark");
-  drawTopWire(); drawMenuWire(); fitListWire(); drawPageWire(); drawKindsWire(); drawWikiWire();
+  drawTopWire(); drawMenuWire(); fitListWire(); drawPageWire(); drawKindsWire(); drawWikiWire(); drawPageLanes();
   if (mark) drawMark(mark);
-  Array.prototype.forEach.call(document.querySelectorAll(".dryrun-body-lines"), drawRunWire);
   Array.prototype.forEach.call(document.querySelectorAll(".look-line"), drawLookLine);
 }
 

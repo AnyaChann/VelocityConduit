@@ -65,6 +65,7 @@ function bind() {
         // (all of the switch is in state before hideHelp(), which saves the workspace snapshot)
         rememberSelectionOfKind();
         state.kind = tab.dataset.kind;
+        arrangeKind();
         state.targetFileName = null;
         state.selected = null;
         state.restoreSelection = (state.selectedByKind || {})[state.kind] || null;
@@ -87,6 +88,8 @@ function bind() {
   if (localeSelect) {
     localeSelect.addEventListener("change", function () { setLocale(localeSelect.value); });
   }
+  var jumpButton = document.getElementById("jump-open");
+  if (jumpButton) jumpButton.addEventListener("click", openJump);
   var themeToggle = document.getElementById("theme-toggle");
   if (themeToggle) {
     themeToggle.addEventListener("click", function () { setTheme(nextTheme(storedTheme()), themeToggle); });
@@ -183,8 +186,14 @@ function bind() {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === "s" && state.session) {
       e.preventDefault();
       if (dialogIsOpen()) return;
-      if (state.draft) quickSave();
-      else toast(t("ui.quickSave.nothing"), "info");
+      quickSave();
+      return;
+    }
+    // Ctrl/Cmd+Z and Ctrl+Y: the last change of the draft. In a field the browser's own comes first, as long as something typed is in it
+    var step = (e.ctrlKey || e.metaKey) && !e.altKey && state.draft && { z: e.shiftKey ? "redo" : "undo", y: "redo" }[String(e.key).toLowerCase()];
+    if (step && !dialogIsOpen() && !(typing && (!e.target.closest("#detail") || e.target.value !== e.target.defaultValue))) {
+      e.preventDefault();
+      stepDraft(step === "undo");
       return;
     }
     if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !dialogIsOpen()) {
@@ -198,14 +207,10 @@ function bind() {
         wikiSearch.select();
         return;
       }
-      if (state.backupsOpen) {
-        var backupSearch = document.getElementById("backups-file-query");
-        if (backupSearch && backupSearch.offsetParent !== null) {
-          e.preventDefault();
-          backupSearch.focus();
-          backupSearch.select();
-          return;
-        }
+      if (state.backupsOpen || state.configsOpen) {
+        var own = document.getElementById(state.backupsOpen ? "backups-file-query" : "configs-find");
+        if (own && own.offsetParent !== null) { e.preventDefault(); own.focus(); own.select(); }
+        return;
       }
       if (searchVisible) { e.preventDefault(); query.focus(); query.select(); }
     }

@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.util.MessageFormatParser;
 import com.bachcter.velocityconduit.util.Usefuls;
@@ -24,14 +24,14 @@ public final class MiniPlaceholdersIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) {
+   protected Text connect(Context context, PluginContainer container) {
       this.access = MiniPlaceholdersHook.connect();
       return null;
    }
 
    @Override
-   protected String how() {
-      return Messages.server("log.integration.miniplaceholders.both", "expansion", MiniPlaceholdersHook.EXPANSION);
+   protected Text how() {
+      return Text.of("log.integration.miniplaceholders.both", "expansion", MiniPlaceholdersHook.EXPANSION);
    }
 
    @Override

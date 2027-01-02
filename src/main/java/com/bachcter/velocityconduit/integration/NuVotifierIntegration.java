@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.velocitypowered.api.event.EventHandler;
@@ -30,10 +30,10 @@ public final class NuVotifierIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
+   protected Text connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       Object instance = container.getInstance().orElse(null);
       if (instance == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       Class<?> event = Class.forName("com.vexsoftware.votifier.velocity.event.VotifierEvent", false, instance.getClass().getClassLoader());

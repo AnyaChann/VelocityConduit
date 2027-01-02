@@ -28,6 +28,8 @@ import java.util.function.Predicate;
  * recording is a map update.
  *
  * <p>M40a: beside the entries, each trigger has its {@link Tally}: how often it ran and failed. Nothing is dropped from it.
+ *
+ * <p>M44d: {@link #counts} has the numbers of the last 24 hours, 7 days and 30 days, also those from before the proxy started.
  */
 public final class RunHistory {
    /** The most entries kept, for all triggers together: 5 to 10 MB when it is full. */
@@ -140,9 +142,11 @@ public final class RunHistory {
    private long since;
    /** The numbers of each trigger that has run (by its name in lower case); one that is gone keeps its own, so the sum stays right. */
    private final Map<String, Counter> counters = new HashMap<>();
+   private final RunCounts counts;
 
    public RunHistory(LongSupplier clock) {
       this.clock = Objects.requireNonNull(clock);
+      this.counts = new RunCounts(clock);
       this.since = clock.getAsLong();
    }
 
@@ -190,6 +194,10 @@ public final class RunHistory {
 
          if (outcome == Outcome.RAN || outcome == Outcome.FAILED && !again) {
             this.count(trigger, outcome, detail, now);
+         } else if (outcome == Outcome.SKIPPED) {
+            this.counts.skipped(trigger);
+         } else if (outcome == Outcome.STOPPED) {
+            this.counts.stopped(trigger);
          }
       }
    }
@@ -200,10 +208,12 @@ public final class RunHistory {
       if (outcome == Outcome.RAN) {
          counter.runs++;
          counter.last = now;
+         this.counts.ran(trigger);
          return;
       }
 
       counter.failed++;
+      this.counts.failed(trigger);
       counter.lastFailed = now;
       counter.why = detail;
       counter.unchanged = true;
@@ -211,7 +221,13 @@ public final class RunHistory {
          // it broke before it got to its actions: that was a run too
          counter.runs = counter.failed;
          counter.last = now;
+         this.counts.ran(trigger);
       }
+   }
+
+   /** How often each trigger ran lately, also before the proxy started. */
+   public RunCounts counts() {
+      return this.counts;
    }
 
    /** The numbers of every trigger that has run, the one that ran last first. */
@@ -270,6 +286,7 @@ public final class RunHistory {
       this.entries.clear();
       this.longest.clear();
       this.counters.clear();
+      this.counts.clear();
       this.size = 0;
       this.since = this.clock.getAsLong();
       return before;

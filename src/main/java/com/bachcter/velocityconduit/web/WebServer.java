@@ -106,6 +106,7 @@ public final class WebServer {
    /** M38b: presets; see the nested {@code PresetRoutes}. */
    final PresetRoutes presetRoutes = new PresetRoutes(this);
    private final OverviewRoutes overviewRoutes = new OverviewRoutes(this);
+   private final HistoryRoutes historyRoutes = new HistoryRoutes(this);
    private final ShowRoutes showRoutes = new ShowRoutes(this);
    /** Contents that are sent in parts. */
    private final Uploads uploads;
@@ -187,9 +188,6 @@ public final class WebServer {
    private volatile java.util.function.Supplier<List<com.bachcter.velocityconduit.triggers.Trigger>> loadedTriggers = List::of;
    /** M22: the page script files, /js/core.js … : a lower-case name, nothing else. */
    static final java.util.regex.Pattern SCRIPT_PATH = java.util.regex.Pattern.compile("/js/[a-z][a-z0-9-]{0,40}\\.js");
-   /** M20b: how many entries one trigger's history answer holds at most. */
-   static final int HISTORY_LIMIT = 50;
-
    /** M20b: where GET /api/history reads from. */
    public void setRunHistory(com.bachcter.velocityconduit.triggers.RunHistory history,
                              java.util.function.Supplier<List<com.bachcter.velocityconduit.triggers.Trigger>> triggers) {
@@ -241,6 +239,7 @@ public final class WebServer {
             now.again();
          } else {
             this.requireMethod(exchange, method, "GET");
+            now.needed();
          }
          this.send(exchange, 200, now.status(), null);
       } else {
@@ -284,6 +283,14 @@ public final class WebServer {
 
    List<com.bachcter.velocityconduit.triggers.Trigger> loadedTriggers() {
       return this.loadedTriggers.get();
+   }
+
+   com.bachcter.velocityconduit.triggers.RunHistory runHistory() {
+      return this.runHistory;
+   }
+
+   PlayerState playerState() {
+      return this.playerState;
    }
 
    /** What each trigger has done since {@link #runsSince}; nothing is known without a history. */
@@ -985,12 +992,6 @@ public final class WebServer {
    }
 
    /**
-    * M20b: one trigger's recent run history ({@code ?trigger=<name>}), newest first, at most {@link #HISTORY_LIMIT}.
-    * Read-only and from memory; browse permission, like the rest of the read-only views. Each entry's detail is sent as
-    * its English text plus {@code {key, params}}, so the page shows it in the reader's language. The answer also says
-    * whether the trigger is loaded and which events it listens to, so an empty history can say why.
-    */
-   /**
     * The About tab: the plugin's version and whether it is a pre-release (a version with a "-", as the release
     * workflow decides), the proxy and the Java runtime it runs on, the project page and the author. Read-only.
     */
@@ -1043,114 +1044,6 @@ public final class WebServer {
          body.put("text", said.toJson());
       }
       this.send(exchange, 200, body, null);
-   }
-
-   private void handleHistory(HttpExchange exchange, EditorActor actor) throws IOException {
-      if (!EditorPermission.canBrowse(actor)) {
-         this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
-         return;
-      }
-
-      Map<String, String> query = parseQuery(exchange.getRequestURI().getRawQuery());
-      String playerText = query.getOrDefault("player", "").trim();
-      if (!playerText.isEmpty()) {
-         this.handlePlayerHistory(exchange, playerText);
-         return;
-      }
-
-      String name = query.getOrDefault("trigger", "").trim();
-      if (name.isEmpty() || name.length() > 128) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.historyTrigger"));
-         return;
-      }
-
-      com.bachcter.velocityconduit.triggers.RunHistory history = this.runHistory;
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("trigger", name);
-      out.put("available", history != null);
-      com.bachcter.velocityconduit.triggers.Trigger loaded = null;
-      for (com.bachcter.velocityconduit.triggers.Trigger trigger : this.loadedTriggers.get()) {
-         if (trigger.name().equalsIgnoreCase(name)) {
-            loaded = trigger;
-            break;
-         }
-      }
-
-      out.put("loaded", loaded != null);
-      out.put("events", loaded == null ? List.of() : loaded.on().stream().map(type -> type.id).sorted().toList());
-      out.put("capacity", com.bachcter.velocityconduit.triggers.RunHistory.CAPACITY);
-      List<Map<String, Object>> entries = new ArrayList<>();
-      if (history != null) {
-         out.put("since", history.since());
-         java.util.function.Predicate<com.bachcter.velocityconduit.triggers.RunHistory.Entry> filter = com.bachcter.velocityconduit.triggers.RunHistory.forTrigger(name);
-         out.put("total", history.count(filter));
-         for (com.bachcter.velocityconduit.triggers.RunHistory.Entry entry : history.newest(filter, HISTORY_LIMIT)) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("first", entry.first());
-            row.put("last", entry.last());
-            row.put("count", entry.count());
-            row.put("outcome", entry.outcome().id());
-            row.put("event", entry.event());
-            // a name only, never the id: the page has no use for it
-            row.put("player", entry.player());
-            row.put("message", entry.detail() == null ? null : entry.detail().english());
-            row.put("text", entry.detail() == null ? null : entry.detail().toJson());
-            entries.add(row);
-         }
-      } else {
-         out.put("since", 0L);
-         out.put("total", 0);
-      }
-
-      out.put("entries", entries);
-      this.send(exchange, 200, out, null);
-   }
-
-   /**
-    * M30: one player's runs across every trigger (GET /api/history?player=), the twin of
-    * {@code /velocityconduit history player <name>}: a UUID, an online name, a name the state knows, or a name only the
-    * history has seen. Each row names its trigger.
-    */
-   private void handlePlayerHistory(HttpExchange exchange, String playerText) throws IOException {
-      if (playerText.length() > 64) {
-         this.error(exchange, 400, com.bachcter.velocityconduit.i18n.Text.of("diag.web.historyPlayer"));
-         return;
-      }
-
-      com.bachcter.velocityconduit.triggers.RunHistory history = this.runHistory;
-      Map<String, Object> out = new LinkedHashMap<>();
-      out.put("player", playerText);
-      out.put("available", history != null);
-      out.put("capacity", com.bachcter.velocityconduit.triggers.RunHistory.CAPACITY);
-      List<Map<String, Object>> entries = new ArrayList<>();
-      if (history != null) {
-         java.util.Optional<java.util.UUID> id = this.playerState.resolve(playerText);
-         String lower = playerText.toLowerCase(Locale.ROOT);
-         java.util.function.Predicate<com.bachcter.velocityconduit.triggers.RunHistory.Entry> filter = id.isPresent()
-            ? com.bachcter.velocityconduit.triggers.RunHistory.forPlayer(id.get())
-            : entry -> entry.player() != null && entry.player().toLowerCase(Locale.ROOT).equals(lower);
-         out.put("since", history.since());
-         out.put("total", history.count(filter));
-         for (com.bachcter.velocityconduit.triggers.RunHistory.Entry entry : history.newest(filter, HISTORY_LIMIT)) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("first", entry.first());
-            row.put("last", entry.last());
-            row.put("count", entry.count());
-            row.put("outcome", entry.outcome().id());
-            row.put("trigger", entry.trigger());
-            row.put("event", entry.event());
-            row.put("player", entry.player());
-            row.put("message", entry.detail() == null ? null : entry.detail().english());
-            row.put("text", entry.detail() == null ? null : entry.detail().toJson());
-            entries.add(row);
-         }
-      } else {
-         out.put("since", 0L);
-         out.put("total", 0);
-      }
-
-      out.put("entries", entries);
-      this.send(exchange, 200, out, null);
    }
 
    /**
@@ -1244,9 +1137,15 @@ public final class WebServer {
 
       boolean fromDraft = this.browser.currentDraft(actor)
          .map(draft -> draft.kind() == kind && draft.name().equalsIgnoreCase(name)).orElse(false);
+      com.bachcter.velocityconduit.editor.DryRunContext facts = parsed.context();
+      // M44d: what the person says of a condition nobody can work out here: { "<condition>": true }
+      if (body.get("suppose") instanceof Map<?, ?> suppose && !suppose.isEmpty()) {
+         facts = facts.supposing(suppose);
+      }
+
       EditorBrowser.View view = fromDraft
-         ? this.browser.dryRun(actor, parsed.context())
-         : this.browser.dryRunSaved(actor, kind, name, parsed.context());
+         ? this.browser.dryRun(actor, facts)
+         : this.browser.dryRunSaved(actor, kind, name, facts);
       if (!(view instanceof EditorBrowser.DryRunView rendered)) {
          this.error(exchange, 404, view instanceof EditorBrowser.Failure failure ? failure.text() : com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
          return;
@@ -1268,6 +1167,9 @@ public final class WebServer {
          }
          if (line.conditions() != null) {
             row.put("conditions", EditorBrowser.webValue(line.conditions()));
+         }
+         if (!line.asks().isEmpty()) {
+            row.put("asks", line.asks().stream().map(WebViews::ask).toList());
          }
          lines.add(row);
       }
@@ -1695,9 +1597,19 @@ public final class WebServer {
          return;
       }
 
-      if (path.equals("/api/history")) {
+      if (path.equals(HistoryRoutes.PATH)) {
          this.requireMethod(exchange, method, "GET");
-         this.handleHistory(exchange, actor);
+         this.historyRoutes.handle(exchange, actor);
+         return;
+      }
+
+      if (path.equals("/api/links")) {
+         this.requireMethod(exchange, method, "GET");
+         if (EditorPermission.canBrowse(actor)) {
+            this.send(exchange, 200, this.browser.links(actor), null);
+         } else {
+            this.error(exchange, 403, com.bachcter.velocityconduit.i18n.Text.of("diag.web.youDoHavePermissionUse"));
+         }
          return;
       }
 
@@ -1872,6 +1784,12 @@ public final class WebServer {
          return;
       }
 
+      if (path.equals("/api/draft/undo") || path.equals("/api/draft/redo")) {
+         this.requireMethod(exchange, method, "POST");
+         this.handleStep(exchange, actor, path.endsWith("undo"));
+         return;
+      }
+
       if (path.equals("/api/draft/review")) {
          this.requireMethod(exchange, method, "GET");
          this.handleReview(exchange, actor);
@@ -1891,6 +1809,21 @@ public final class WebServer {
       }
 
       this.error(exchange, 404, com.bachcter.velocityconduit.i18n.Text.of("diag.web.unknownRoute"));
+   }
+
+   /** M44d: takes the last change of the draft back, or puts it back; which draft, the page says with its kind. */
+   private void handleStep(HttpExchange exchange, EditorActor actor, boolean back) throws IOException {
+      DraftSession session = this.browser.service().sessions().find(actor.id()).orElse(null);
+      if (session == null) {
+         throw new EditorBrowser.EditorOperationException(com.bachcter.velocityconduit.i18n.Text.of(
+            back ? "diag.editorBrowser.nothingToUndo" : "diag.editorBrowser.nothingToRedo"));
+      }
+
+      EditorBrowser.Operation left = this.browser.step(actor, session.target().kind(), back);
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("draft", this.browser.currentDraft(actor).map(WebViews::draft).orElse(null));
+      out.put("validation", left == null ? null : WebViews.validation(left.validation()));
+      this.send(exchange, 200, out, null);
    }
 
    /**
@@ -2275,6 +2208,10 @@ public final class WebServer {
    // ---- M15a: read-only export ------------------------------------------------------------------------
 
    private void handleSessionView(HttpExchange exchange, WebSessions.Session session, EditorActor actor) throws IOException {
+      com.bachcter.velocityconduit.pictures.GamePictures items = this.pictures;
+      if (items != null) {
+         items.needed(); // not before somebody is here
+      }
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("actor", this.actor(actor));
       out.put("permissions", this.permissions(actor));

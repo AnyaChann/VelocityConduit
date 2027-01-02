@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.triggers.Condition;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
@@ -43,18 +43,18 @@ public final class VanishIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
+   protected Text connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       this.installed = true;
       com.bachcter.velocityconduit.util.HiddenPlayers.install(this::hidden);
       Object instance = container.getInstance().orElse(null);
       if (instance == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       ClassLoader loader = instance.getClass().getClassLoader();
       Object api = Class.forName(ROOT + "velocity.api.SayanVanishVelocityAPI", true, loader).getMethod("getInstance").invoke(null);
       if (api == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       Class<?> vanished = Class.forName(ROOT + "velocity.event.VelocityUserVanishEvent", false, loader);

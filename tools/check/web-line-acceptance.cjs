@@ -77,7 +77,7 @@ async function openPage(browser, how) {
   page.setDefaultTimeout(30000);
   page.on("pageerror", function (e) { page.wrong.push(String(e)); });
   await page.goto(base + "/dev-login" + (how.role ? "?role=" + how.role : ""));
-  await page.waitForSelector("#overview-host .ov-tiles");
+  await page.waitForSelector("#ov-players");
   await page.waitForTimeout(200);
   return page;
 }
@@ -119,13 +119,14 @@ function lookAtLine() {
   var under = !scrollY ? -Infinity : 1 + Math.max.apply(null, [0, bar].concat(Array.from(document.querySelectorAll(".net-banner, .session-banner, #detail-back")).filter(function (one) { return one.offsetHeight; }).map(function (one) { return one.getBoundingClientRect().bottom; })));
   function seen(node) { return !!node && node.isConnected && node.getClientRects().length > 0; }
   function all(what, within) { return Array.from((within || document).querySelectorAll(what)).filter(seen); }
-  var PLACES = ".topbar, .nav-rail, #list, .list-head, .columns, #detail-back, #stages, #does-yaml, .wiki-nav, .wiki-search, .dryrun-body-lines, .wiki-outline-body, #about-mark, .look-line";
+  var LANES = ".overview, .about, #backups-body, #configs-host, .config-outline, .ln-tab"; // what hangs on the line of the page (js/lanes.js)
+  var PLACES = ".topbar, .nav-rail, #list, #backups-groups, .list-head, .columns, #detail-back, #stages, #does-yaml, .wiki-nav, .wiki-search, .wiki-outline-body, #about-mark, .look-line, " + LANES;
   all(".wire").forEach(function (svg) { if (!svg.parentNode.matches(PLACES)) wrong.push("a line on a page that is one place: " + svg.parentNode.className); });
 
   // every way of every sheet, on the screen
   var lines = [];
-  all(".topbar, .nav-rail, .list-head, .columns, #detail-back, #stages, #does-yaml, .wiki-nav, .wiki-search").forEach(function (holder) {
-    var sheet = holder.wire;
+  all(".topbar, .nav-rail, .list-head, #backups-groups, .columns, #detail-back, #stages, #does-yaml, .wiki-nav, .wiki-search, " + LANES).forEach(function (holder) {
+    var sheet = holder.matches(LANES) ? holder.lanes : holder.wire;
     if (!sheet) return;
     placeWire(sheet, sheet.high);
     function place(at) { return [(at[0] + sheet.x) / scale, (at[1] + sheet.y) / scale]; }
@@ -162,7 +163,7 @@ function lookAtLine() {
   var nav = document.querySelector(".nav-rail"), marks = ringsOf("nav-rail");
   if (marks.length !== (small ? 0 : 1)) wrong.push("the menu has " + marks.length + " rings"); else if (!small) ringAt(nav.querySelector("button.active"), marks, "the open page");
   var open = all(".detail-tab.active")[0], kind = all(".backups-kind.active")[0], files = kind && kind.closest(".list-head"), row = open && open.closest(".detail-tabs-row").getBoundingClientRect();
-  var mine = !open ? [] : ringsOf("columns").concat(ringsOf("stages"), ringsOf("does-yaml")).filter(function (ring) { return Math.abs(ring.y - row.bottom) < 3; }).sort(function (one, other) { return one.x - other.x; });
+  var mine = !open ? [] : ringsOf("columns").concat(ringsOf("stages"), ringsOf("does-yaml"), ringsOf("dryrun-body"), ringsOf("history-body"), ringsOf("links-host")).filter(function (ring) { return Math.abs(ring.y - row.bottom) < 3; }).sort(function (one, other) { return one.x - other.x; });
   if (open && mine.length !== 2) wrong.push(mine.length + " rings under the tabs"); // one at the open tab, and a small one where the row begins, whatever the tab holds
   else if (open) { ringAt(open, mine.slice(1), "the open tab", true); if (Math.abs(mine[0].x - row.left - 7) > 1 || mine[0].r >= mine[1].r) wrong.push(["no small ring where the row of the tabs begins", mine, row.left]); }
   var book = all(".wiki-nav-item.active")[0], beside = ringsOf("wiki-nav");
@@ -175,7 +176,7 @@ function lookAtLine() {
       var a = line.points[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (var far = 6; far < long - 6; far += 9) {
         var X = a[0] + (b[0] - a[0]) * far / long, Y = a[1] + (b[1] - a[1]) * far / long, top = Y > bar + 4 && Y < innerHeight - 70 && document.elementFromPoint(X, Y), one = top && top.closest("button, input, textarea, select, a, summary");
-        if (!one || one.closest(".act-plus, .detail-head .switch, #detail-back")) continue;
+        if (!one || one.closest(".act-plus, .ln-run, .detail-head .switch, #detail-back")) continue;
         var box = one.getBoundingClientRect();
         if (X > box.left + 3 && X < box.right - 3 && Y > box.top + 1 && Y < box.bottom - 2) { wrong.push(line.of + " goes over " + (one.id || one.className)); return; }
       }
@@ -187,7 +188,7 @@ function lookAtLine() {
   all(".topbar, .nav-rail, .list-head, #detail, .backups-pane, .wiki-nav").forEach(function (part) {
     var words = document.createTreeWalker(part, NodeFilter.SHOW_TEXT), text;
     while ((text = words.nextNode())) {
-      if (!text.data.trim() || !seen(text.parentElement) || text.parentElement.closest("svg, option, select, .offscreen, .step, .session-identity") || getComputedStyle(text.parentElement).clip !== "auto") continue; // clipped away: only for a screen reader
+      if (!text.data.trim() || !seen(text.parentElement) || text.parentElement.closest("svg, option, select, .offscreen, .step, .ln-knot, .session-identity") || getComputedStyle(text.parentElement).clip !== "auto") continue; // clipped away: only for a screen reader
       var range = document.createRange(), over = part.matches(".topbar"); range.selectNodeContents(text);
       Array.from(range.getClientRects()).forEach(function (box) { if (over || box.bottom > under + 4) rings.forEach(function (ring) { if (box.width > 1 && ring.x + ring.wide > box.left + .5 && ring.x - ring.wide < box.right && ring.y + ring.r > box.top + 3 && ring.y - ring.r < box.bottom - 3) wrong.push("a ring over \"" + text.data.trim().slice(0, 20) + "\""); }); });
     }
@@ -385,10 +386,10 @@ async function wayThroughThePage(browser, how) {
       if (Math.abs(stop[0] - tab.left - tab.width / 2) > 1 || stop[1] < tab.bottom - 3) bad.push(["no ring under the open tab", stop, tab.left, tab.right]);
       var bar = document.querySelector(".topbar").wire, account = (bar.last) / scale;
       if (Math.abs(account - way[0][0]) > .01) bad.push("does not begin under the account");
-      var hold = [document.getElementById("stages"), document.getElementById("does-yaml")].filter(function (one) { return one && one.offsetHeight; })[0];
-      if (hold && (!hold.wire || !hold.wire.way || Math.abs((hold.wire.way[0][1] + hold.wire.y) / scale - stop[1]) > .1)) bad.push("what the tab holds is not joined to it");
+      var hold = Array.from(document.querySelectorAll("#stages, #does-yaml, .ln-tab")).filter(function (one) { return one.offsetHeight; })[0], holds = hold && (hold.lanes || hold.wire); // js/lanes.js
+      if (hold && (!holds || !(holds.way || holds.lits[0]) || Math.abs(((holds.way || holds.lits[0])[0][1] + holds.y) / scale - stop[1]) > .1)) bad.push("what the tab holds is not joined to it");
       var ends = [], node = [], row = box(document.querySelector(".detail-tabs-row")); // under the tabs it goes on past the open one to a small ring at the start of the row, no further
-      [wire].concat(hold && hold.wire || []).forEach(function (one) {
+      [wire].concat(holds || []).forEach(function (one) {
         function on(y) { return Math.abs((y + one.y) / scale - stop[1]) < .1; }
         one.lits.concat(wireWays(one.plain.getAttribute("d"))).forEach(function (way) { way.forEach(function (at) { if (on(at[1])) ends.push((at[0] + one.x) / scale); }); });
         one.stops.forEach(function (ring) { if (on(ring.y) && !ring.box && Math.abs((ring.x + one.x) / scale - stop[0]) > .1) node.push({ x: (ring.x + one.x) / scale, r: ring.size / 2 / scale }); });
@@ -421,7 +422,7 @@ async function wayThroughThePage(browser, how) {
   check(new Set(rings).size === 1, id + ": on every page and every tab the ring at the account stands in one place", rings);
   for (var steps of [["navShowDefinitions('triggers')", press(LIST_SEARCH), "openBackups({})", press(FILE_SEARCH), "showHelp()"], ["navShowDefinitions('triggers')", "openBackups({}); showHelp()"], [WIKI_SEARCH, "navShowDefinitions('commands'); showConfigs()"], ["openBackups({})", "showAbout()"], ["navShowDefinitions('commands', 'showcase')", "showOverview()"]]) {
     await go(page, steps);
-    var hangs = await page.evaluate(function () { return Object.keys(wireTaps.at).filter(function (name) { return wireTaps.at[name] && name !== "menu" && !(name === "wiki" && state.helpOpen); }).concat(document.querySelector(".columns").wire.way ? "page" : []); });
+    var hangs = await page.evaluate(function () { return Object.keys(wireTaps.at).filter(function (name) { return wireTaps.at[name] && name !== "menu" && !(name === "wiki" && state.helpOpen) && !(name === "page" && lanePage()); }).concat(document.querySelector(".columns").wire.way ? "page" : []); });
     if (hangs.length) left.push([steps[steps.length - 1], hangs]);
   }
   check(!left.length, id + ": no branch is left hanging from the top bar when its page has gone", left);
@@ -806,7 +807,7 @@ async function plusPressed(browser, how) {
 async function messages(browser, how) {
   var page = await openPage(browser, { width: how.width, height: 700 }), id = "a message at " + how.width, wrong = [], seen = [];
   var STATES = {
-    "a definition": [OPEN], Configs: [tab("configs-tab")], "the end of Configs": ["scrollTo(0, 1e6)"],
+    "a definition": [OPEN], Configs: [tab("configs-tab"), "document.getElementById('config-language-follow-client').click()"], "the end of Configs": ["scrollTo(0, 1e6)"],
     "YAML that is written": ["navShowDefinitions('commands', 'showcase')", "showDoesView(true, true)", press("#yaml-edit")], "YAML that is short": [press("#yaml-cancel"), OPEN, press("#yaml-edit")],
     "a change that is not saved": [press("#yaml-cancel"), "showDoesView(false, true); rawApi('/api/triggers/on-join/actions', { method: 'POST', body: { op: 'add', type: 'delay', fields: { delay: '3s' } } }).then(loadSession)"], "its review": ["openDraftDiffPanel()"],
     "a dialog": ["closeDraftDiffPanel()", press("#list-head button")]
@@ -885,18 +886,18 @@ var SCALES = [
 var END = ["window.scrollTo(0, 1e6)", "drawWires()"]; // it lies between two pixels there, and the line is drawn anew
 function states(how) {
   var small = how.width <= 820, edits = how.role !== "viewer", all = {
-    overview: [], "a dry run": ["navShowDefinitions('triggers', 'on-join')", "showDetailTab('try', true)", "document.getElementById('dryrun-run').click()"], open: ["navShowDefinitions('triggers', 'after-welcome')"], scrolled: ["window.scrollTo(0, 300)"], "the end of a page": END, tabs: ["window.scrollTo(0, 0)", "showDetailTab('links', true)"], yaml: ["showDetailTab('does', true)", "showDoesView(true, true)"],
+    overview: [], "a dry run": ["navShowDefinitions('triggers', 'on-join')", "showDetailTab('try', true)", "document.getElementById('dryrun-run').click()"], open: ["window.scrollTo(0, 0)", "navShowDefinitions('triggers', 'after-welcome')", "showDetailTab('does', true)"], scrolled: ["window.scrollTo(0, 300)"], "the end of a page": END, tabs: ["window.scrollTo(0, 0)", "showDetailTab('links', true)"], "recent runs": ["navShowDefinitions('triggers', 'on-join')", "showDetailTab('runs', true)"], "links and what follows": ["showDetailTab('links', true)"], yaml: ["showDetailTab('does', true)", "showDoesView(true, true)"],
     "the end of its YAML": ["navShowDefinitions('commands', 'showcase')", "showDoesView(true, true)"].concat(END), "back from there": ["window.scrollTo(0, 0)", "navShowDefinitions('triggers', 'after-welcome')", "showDoesView(true, true)"],
     typing: [press("#yaml-edit")], off: [press("#yaml-cancel"), "showDoesView(false, true)", "navShowDefinitions('triggers', 'welcome-kit')"], actions: ["navShowDefinitions('commands', 'showcase')"],
     "what runs after": ["navShowDefinitions('triggers', 'on-join')", "document.querySelector('#action-add > .act-plus').scrollIntoView({ block: 'center' })"], // the line goes on after the plus sign, and stays lit
     "a scrolled list": small ? ["navShowDefinitions('triggers')", "window.scrollTo(0, 173)"] : ["document.getElementById('list').scrollTop = 53"],
     search: ["window.scrollTo(0, 0); document.getElementById('list').scrollTop = 0", press(LIST_SEARCH), "document.querySelector('#list-head input').value = 'a'; document.querySelector('#list-head input').dispatchEvent(new Event('input', { bubbles: true }))"],
-    backups: ["openBackups({})", press(".backups-kind:not(.active)")], "a search of files": [press(FILE_SEARCH)], wiki: ["showHelp()"], "a search in the Wiki": [WIKI_SEARCH],
+    backups: ["openBackups({})", press(".backups-kind:not(.active)")], "a saved version": ["openBackups({ kind: 'triggers', targetName: 'default.yaml', targetPath: 'triggers/default.yaml' })", press(".is-pinned .backup-version")], "a search of files": [press(FILE_SEARCH)], wiki: ["showHelp()"], "a search in the Wiki": [WIKI_SEARCH],
     "what it finds": ["document.getElementById('wiki-query').value = 'relay'; document.getElementById('wiki-query').dispatchEvent(new Event('input', { bubbles: true }))", "document.querySelector('#wiki-article a') || new Promise(function (done) { setTimeout(done, 900); })"],
-    "a page far down in its list": ["document.activeElement.blur(); openWikiPage('chains')"]
+    "a page far down in its list": ["document.activeElement.blur(); openWikiPage('chains')"], about: ["showAbout()"], configs: ["showConfigs()"], "a change in them": ["document.getElementById('config-language-follow-client') && document.getElementById('config-language-follow-client').click()", "scrollTo(0, 420)"]
   };
   if (!edits) { delete all.typing; delete all["what runs after"]; all.off.shift(); }
-  if (how.role === "viewer") delete all.backups, delete all["a search of files"];
+  if (how.role === "viewer") delete all.backups, delete all["a saved version"], delete all["a search of files"];
   return all;
 }
 function pushedUp() { // the end of a page lies between two pixels. The columns that stay beside it are not pushed up by a part of one there: what is measured in them would be another pixel than the one it is painted on
@@ -1082,7 +1083,7 @@ async function signIn(browser, how, hold) {
   page.setDefaultTimeout(30000);
   page.on("pageerror", function (e) { page.wrong.push(String(e)); });
   if (how.before) {
-    await page.goto(base + "/dev-login" + (how.role ? "?role=" + how.role : "")); await page.waitForSelector("#overview-host .ov-tiles");
+    await page.goto(base + "/dev-login" + (how.role ? "?role=" + how.role : "")); await page.waitForSelector("#ov-players");
     await page.evaluate(how.before); await page.waitForLoadState("networkidle"); await page.waitForTimeout(200);
     if (how.down) { await page.evaluate("scrollTo(0, " + how.down + ")"); await page.waitForTimeout(500); how.kept = await page.evaluate("scrollY"); }
   }
@@ -1220,13 +1221,13 @@ async function growWhen(browser) { // when it is played, what ends it, and that 
   got = await page.evaluate(calmPage); got.lasted = await page.evaluate("grown.lasted");
   check(got.pages === 1 && got.lasted < 6000 && !got.growing && !got.grow && !got.drawn && !got.hidden.length, "signed in: the page has grown, and is at rest by itself", got);
   var asked = page.asked.slice().sort(), calm = await signIn(browser, { width: 1280, calm: true });
-  await calm.waitForSelector("#overview-host .ov-tiles"); await calm.waitForLoadState("networkidle");
+  await calm.waitForSelector("#ov-players"); await calm.waitForLoadState("networkidle");
   got = await calm.evaluate(calmPage);
   check(!got.seen.join("") && !got.growing && !got.hidden.length, "signed in, without motion: the page is there at once", got);
   await page.waitForTimeout(300);
   check(JSON.stringify(asked) === JSON.stringify(calm.asked.slice().sort()), "signed in: it asks the plugin for the same as without it", [asked, calm.asked]);
   await calm.context().close();
-  await page.reload(); await page.waitForSelector("#overview-host .ov-tiles"); await page.waitForTimeout(150);
+  await page.reload(); await page.waitForSelector("#ov-players"); await page.waitForTimeout(150);
   got = await page.evaluate(calmPage);
   check(!got.pages && !got.seen.join("") && !got.hidden.length, "signed in: a page that is loaded again is there at once", got);
   check(!page.wrong.length, "signed in: no script errors", page.wrong);
@@ -1319,7 +1320,7 @@ async function growElse(browser) { // the other ways in, answers that take long,
   var first = await page.evaluate(function () { return getComputedStyle(document.querySelector("#overview-host")).opacity; });
   await until(page, "performance.now() - grown.began > 3400");
   var then = await page.evaluate(function () { var one = document.querySelector("#overview-host [role=status]"); return { opacity: getComputedStyle(one.closest("section")).opacity * getComputedStyle(one).opacity, words: one.textContent }; });
-  await page.waitForSelector("#overview-host .ov-tiles"); var came = await page.evaluate("performance.now() - grown.began");
+  await page.waitForSelector("#ov-players"); var came = await page.evaluate("performance.now() - grown.began");
   await until(page, "grown.lasted > 0"); got = await page.evaluate(calmPage); got.after = await page.evaluate("grown.lasted") - came;
   glimpse(first === "0" && then.opacity > .9 && then.words && got.after < 4000 && !got.hidden.length && !got.grow, "signed in, a slow answer: it says that it is loading, and grows when it is there", [first, then, got]);
   await page.context().close();
@@ -1506,7 +1507,7 @@ async function looksAs(how) {
     async function grows(look) { // how long, or -1 when it did not
       await set(look);
       var one = await signIn(browser, { width: 1280 });
-      await one.waitForSelector("#overview-host .ov-tiles"); await until(one, "!growing", 9000); await one.waitForTimeout(150);
+      await one.waitForSelector("#ov-players"); await until(one, "!growing", 9000); await one.waitForTimeout(150);
       var all = await one.evaluate("grown.pages && grown.lasted ? grown.lasted : -1"), left = await one.evaluate(calmPage);
       if (left.grow || left.drawn || left.hidden.length || one.wrong.length) all = [all, left, one.wrong];
       await one.context().close();

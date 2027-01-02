@@ -36,26 +36,31 @@
 
 /* M36c: the bar says what is waiting in words, with a small amber dot, instead of a "Pending draft" badge and a revision */
 .draft-dot { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--warn-fg); box-shadow: 0 0 0 3px rgba(var(--warn-rgb), .18); }
-.draft-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.draft-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-2); font-weight: 600; color: var(--text); white-space: nowrap; }
 .draft-info .draft-file { color: var(--muted); }
-.draft-note { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.draft-note { font-size: var(--fs-2); color: var(--muted); white-space: nowrap; }
 .link.draft-note.warn { min-height: var(--control-h-sm); padding: 0 8px; border-color: transparent; background: transparent; color: var(--warn-fg); font-weight: 550; }
 .link.draft-note.warn:hover { background: rgba(var(--warn-rgb), .12); text-decoration: underline; }
 .draft-save:disabled { cursor: not-allowed; }
-.draft-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.draft-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); }
 .draft-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.draft-actions > .icon-action { border-color: transparent; }
+.draft-actions > .icon-action + .icon-action { margin-left: -4px; }
+.draft-step:disabled { opacity: .35; cursor: default; }
 
 /* Phones: the draft bar stays one row — the file name gives way, the revision note is dropped. */
 @media (max-width: 640px) {
   .draft-panel { flex-wrap: nowrap; gap: 10px; padding: 8px 12px; }
   .draft-info { flex: 1 1 0; gap: 8px; }
-  .draft-info > .draft-file, .draft-note:not(.warn) { display: none; }
-  .draft-panel:has(.draft-note.warn) .draft-title { display: none; }
+  .draft-info > .draft-file, .draft-note:not(.warn), .draft-step:disabled { display: none; }
+  .draft-actions { gap: 4px; }
+  .draft-actions > .icon-action, .draft-actions > .draft-review-toggle { border-color: transparent; }
+  .draft-panel:is(:has(.draft-note.warn), :has(.via-console)) .draft-title { display: none; }
   .link.draft-note.warn { padding: 0 4px; }
   .draft-actions { flex: none; }
 }
 @media (max-width: 400px) {
-  .draft-title { font-size: 12.5px; }
+  .draft-title { font-size: var(--fs-2); }
 }
 
 /* Save is the bar's primary action; Review changes is the secondary one and shows as pressed while its panel is open. */
@@ -92,7 +97,7 @@
 }
 .draft-diff-panel.open { transform: translateX(0); visibility: visible; transition-delay: 0s; }
 .draft-diff-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-.draft-diff-panel-head h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.draft-diff-panel-head h2 { margin: 0; font-size: var(--fs-3); font-weight: 650; }
 
 /* The review (head, validation, diff) renders into this panel: #review-host lives in its body.
    The page-level .review spacing and its own scroll box are dropped here; the panel body is the one scroller. What can be
@@ -105,7 +110,7 @@
 /* what waits for the console and is no draft (a file to delete) has its button on the bottom edge */
 .draft-diff-panel .review:not(.hidden) { display: flex; flex-direction: column; flex: 1 0 auto; }
 .draft-diff-panel .review > * { flex: none; }
-.draft-diff-panel .review h2 { font-size: 16px; }
+.draft-diff-panel .review h2 { font-size: var(--fs-4); }
 .draft-diff-panel .review .detail-head { align-items: baseline; margin-bottom: 4px; }
 .draft-diff-panel .review .diff { overflow-x: auto; }
 .draft-diff-panel .review > .apply-actions {
@@ -132,7 +137,7 @@
   .draft-diff-panel { transition: none; }
 }
 .apply-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.review-problem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--text); font-size: 13px; }
+.review-problem { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--text); font-size: var(--fs-2); }
 .review-problem:first-child { padding-top: 2px; border-top: 0; }
 .review-problem:last-child { padding-bottom: 0; }
 .review-problem-text { flex: 1 1 260px; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
@@ -144,13 +149,13 @@
 
 /* A field of a dialog: its name above it, as wide as the dialog. */
 .dialog-field { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
-.dialog-field label { align-self: flex-start; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.dialog-field label { align-self: flex-start; font-size: var(--fs-2); font-weight: 600; color: var(--muted); }
 .dialog-field input { width: 100%; }
 .dialog-field .select-control { max-width: none; }
 .dialog-field p { margin: 0; }
 .review, .help { margin: 16px 0; animation: vc-fade .24s ease both; }
-.review { padding: 20px 24px; max-height: calc(100vh - 168px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 12px); }
-.help { padding: 20px; scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 12px); }
+.review { padding: 20px 24px; max-height: calc(100vh - 168px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scroll-margin-top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px) + 12px); }
+.help { padding: 20px; scroll-margin-top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px) + 12px); }
 @supports (height: 100dvh) {
   .review { max-height: calc(100dvh - 168px); }
 }
@@ -177,14 +182,14 @@
 
 /* The Review's diff is the Backups snapshot diff (see .backup-dialog-body pre.diff): unwrapped rows that keep their
    tint when scrolled sideways, under a heading with the +added/−removed line count. */
-.review pre.diff { margin: 0; max-height: 320px; padding: 8px 0; overflow: auto; white-space: pre; overflow-wrap: normal; font-size: 12px; line-height: 1.55; }
+.review pre.diff { margin: 0; max-height: 320px; padding: 8px 0; overflow: auto; white-space: pre; overflow-wrap: normal; font-size: var(--fs-1); line-height: 1.55; }
 .review pre.diff .diff-line { min-width: max-content; }
 .draft-diff-panel .review pre.diff { max-height: none; } /* the panel body already scrolls: no box-in-a-box vertically */
 .no-changes-notice { margin: 14px 0 0; padding: 9px 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--muted); }
 .apply-code { margin-top: 14px; padding: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .apply-code p.mono { word-break: break-all; }
 .review > .apply-actions + p { margin-top: 14px; }
-.help-panel h2 { margin: 0 0 8px; font-size: 18px; }
+.help-panel h2 { margin: 0 0 8px; font-size: var(--fs-5); }
 .help-panel h3 { margin: 20px 0 8px; }
 .help-steps, .help-notes { margin: 0; padding-left: 20px; }
 .help-steps li, .help-notes li { padding: 3px 0; }
@@ -202,7 +207,7 @@
   .help-workflows, .help-issues > div { grid-template-columns: minmax(0, 1fr); }
 }
 .help-card { min-width: 0; padding: 14px 0; transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease; }
-.help-card h4 { margin: 0 0 6px; font-size: 14px; }
+.help-card h4 { margin: 0 0 6px; font-size: var(--fs-3); }
 .help-card p { margin: 0 0 8px; }
 .help-workflow-steps { margin: 0; padding-left: 20px; }
 .help-workflow-steps li { padding: 3px 0; }
@@ -218,10 +223,10 @@
 }
 /* a short form as a list of actions: the lines that go and come, without a frame, up to the dialog's edges */
 .confirm-dialog.full-form-dialog { width: min(100%, 640px); }
-.full-form { max-height: min(46vh, 420px); margin: 14px -24px 0; padding: 6px 0; overflow: auto; font-size: 12.5px; line-height: 1.6; background: var(--bg); }
+.full-form { max-height: min(46vh, 420px); margin: 14px -24px 0; padding: 6px 0; overflow: auto; font-size: var(--fs-2); line-height: 1.6; background: var(--bg); }
 .full-form .diff-line { min-width: max-content; padding: 0 24px; }
 .confirm-dialog .full-form-different { margin-top: 14px; color: var(--text); font-weight: 600; }
-.confirm-dialog h2 { margin: 0 0 8px; font-size: 17px; font-weight: 650; }
+.confirm-dialog h2 { margin: 0 0 8px; font-size: var(--fs-4); font-weight: 650; }
 .confirm-dialog p { margin: 0; line-height: 1.55; color: var(--muted); }
 .confirm-points { margin: 0; padding-left: 18px; line-height: 1.55; color: var(--muted); }
 .confirm-points li + li { margin-top: 6px; }
@@ -250,7 +255,7 @@
 .toast.warn { border-left-color: var(--warn); }
 .toast.success { border-left-color: var(--ok); }
 .toast-message { flex: 1; min-width: 0; }
-.toast-locate { flex: 0 0 auto; padding: 2px 8px; background: transparent; color: var(--accent-fg); border: 1px solid var(--line-strong); border-radius: 4px; font-size: 12px; cursor: pointer; }
+.toast-locate { flex: 0 0 auto; padding: 2px 8px; background: transparent; color: var(--accent-fg); border: 1px solid var(--line-strong); border-radius: 4px; font-size: var(--fs-1); cursor: pointer; }
 .toast-locate:hover { background: var(--panel-3); }
 
 /* M15b: import dialog. The body scrolls, up to the dialog's own edges so that a focus ring has room; the buttons stay. */
@@ -269,7 +274,7 @@
 .import-item-head strong { min-width: 0; overflow-wrap: anywhere; }
 .import-item-line { justify-content: space-between; min-height: var(--control-h-sm); }
 .import-choice { flex: 0 0 132px; margin-left: auto; }
-.import-choice .select-trigger { min-height: var(--control-h-sm); font-size: 13px; }
+.import-choice .select-trigger { min-height: var(--control-h-sm); font-size: var(--fs-2); }
 .import-item .dialog-field { margin-top: 2px; }
 .import-item .review-problem { padding: 6px 0 0; }
 .import-drop {
@@ -292,7 +297,7 @@
   gap: 8px;
   min-height: var(--control-h);
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-weight: 600;
   color: var(--text);
   background: var(--panel);
@@ -305,16 +310,16 @@
 #import-file:disabled + .import-drop-button { opacity: .55; cursor: default; }
 .import-rename input { font-family: var(--mono); }
 .import-summary { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
-.import-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 20px; color: var(--muted); }
+.import-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-2); line-height: 20px; color: var(--muted); }
 .import-files li { display: flex; align-items: flex-start; gap: 8px; }
 .import-file-icon { display: inline-flex; flex: none; align-items: center; height: 20px; color: var(--accent-fg); }
 .import-file-icon svg { width: var(--icon-sm); height: var(--icon-sm); }
 .import-file-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; }
-.import-file-path { min-width: 0; color: var(--text); font-size: 12.5px; overflow-wrap: anywhere; }
+.import-file-path { min-width: 0; color: var(--text); font-size: var(--fs-2); overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .import-choice { flex-basis: 100%; }
 }
-.import-diff { margin: 0; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); font-family: var(--mono); font-size: 12px; max-height: 220px; overflow: auto; white-space: pre; }
+.import-diff { margin: 0; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); font-family: var(--mono); font-size: var(--fs-1); max-height: 220px; overflow: auto; white-space: pre; }
 .import-status-new { color: var(--ok-fg); }
 .import-status-conflict { color: var(--warn-fg); }
 .import-status-identical { color: var(--muted); }
@@ -330,8 +335,8 @@
 .export-file-icon { display: inline-flex; flex: none; color: var(--accent-fg); }
 .export-file-icon svg { width: 20px; height: 20px; }
 .export-file-text { display: grid; flex: 1 1 180px; gap: 2px; min-width: 0; }
-.export-line { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
-.export-warn { margin: 0; padding: 6px 8px; border-left: 3px solid var(--warn); background: rgba(var(--warn-rgb), .10); font-size: 13px; }
+.export-line { font-family: var(--mono); font-size: var(--fs-2); overflow-wrap: anywhere; }
+.export-warn { margin: 0; padding: 6px 8px; border-left: 3px solid var(--warn); background: rgba(var(--warn-rgb), .10); font-size: var(--fs-2); }
 .export-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow: auto; }
 .export-members li { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .export-members label { min-width: 0; overflow-wrap: anywhere; }
@@ -353,13 +358,13 @@
 .reconnect { display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 0 auto; text-align: left; }
 .reconnect-command { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .reconnect-command code { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: var(--control-h); padding: 7px 10px 5px; overflow-wrap: anywhere; }
-.reconnect label { font-size: 12.5px; color: var(--muted); }
+.reconnect label { font-size: var(--fs-2); color: var(--muted); }
 .reconnect-paste { display: flex; gap: 8px; }
 .reconnect-paste input { flex: 1 1 auto; min-width: 0; font-family: var(--mono); }
 .reconnect-paste button, .reconnect-command button { height: var(--control-h); padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel-3); color: var(--text); cursor: pointer; }
 .reconnect-paste button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .reconnect-paste button:disabled { opacity: .5; cursor: not-allowed; }
-.reconnect-error { margin: 0; color: var(--danger-text); font-size: 13px; min-height: 1em; }
+.reconnect-error { margin: 0; color: var(--danger-text); font-size: var(--fs-2); min-height: 1em; }
 .reconnect-tip { margin: 0; }
 @media (max-width: 820px) {
   .review { max-height: none; overflow: visible; padding: 16px; }
@@ -369,8 +374,8 @@
 
 /* A command to run in the proxy console (a restore, an import): all of it, then its copy buttons, then the wait for it. */
 .console-command { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-.console-command pre { flex: 1 1 100%; min-width: 0; margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.5; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.console-wait { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
+.console-command pre { flex: 1 1 100%; min-width: 0; margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-2); line-height: 1.5; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.console-wait { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 8px; color: var(--muted); font-size: var(--fs-2); }
 .console-wait.is-over .console-wait-dot { display: none; }
 .console-wait-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: vc-blink 1.4s ease-in-out infinite; }
 

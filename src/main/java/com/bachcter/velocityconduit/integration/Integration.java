@@ -1,5 +1,7 @@
 package com.bachcter.velocityconduit.integration;
 
+import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.velocitypowered.api.proxy.ProxyServer;
 import java.util.function.BiConsumer;
 import org.slf4j.Logger;
@@ -19,13 +21,22 @@ public interface Integration {
    enum Kind { PROXY, PLUGIN, ADDON }
 
    /** What discovery found. {@code state} is never DISABLED or FAILED here; the manager assigns those. */
-   record Discovery(IntegrationState state, String version, String reason) {
+   record Discovery(IntegrationState state, String version, Text words) {
       public Discovery {
          if (state == IntegrationState.DISABLED || state == IntegrationState.FAILED) {
             throw new IllegalArgumentException("discovery cannot report " + state);
          }
          version = version == null ? "" : version;
-         reason = reason == null ? "" : reason;
+         words = words == null ? Text.raw("") : words;
+      }
+
+      public Discovery(IntegrationState state, String version, String reason) {
+         this(state, version, Text.raw(reason));
+      }
+
+      /** Why, in the proxy's language; {@link #words} has it for each reader in their own. */
+      public String reason() {
+         return Messages.server(this.words);
       }
 
       public static Discovery active(String version) {
@@ -36,8 +47,16 @@ public interface Integration {
          return new Discovery(IntegrationState.ABSENT, "", reason);
       }
 
+      public static Discovery absent(Text words) {
+         return new Discovery(IntegrationState.ABSENT, "", words);
+      }
+
       public static Discovery incompatible(String version, String reason) {
          return new Discovery(IntegrationState.INCOMPATIBLE, version, reason);
+      }
+
+      public static Discovery incompatible(String version, Text words) {
+         return new Discovery(IntegrationState.INCOMPATIBLE, version, words);
       }
    }
 

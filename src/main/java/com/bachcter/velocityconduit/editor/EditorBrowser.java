@@ -122,7 +122,7 @@ public final class EditorBrowser {
    }
 
    /** The admin's own live draft, for the Drafts section. */
-   public record DraftView(DraftTarget.Kind kind, String name, String file, int revision, String state, boolean enabled, boolean enabledChanged, boolean restored) implements View {
+   public record DraftView(DraftTarget.Kind kind, String name, String file, int revision, String state, boolean enabled, boolean enabledChanged, boolean restored, boolean changed, boolean undo, boolean redo) implements View {
    }
 
    /**
@@ -782,7 +782,7 @@ public final class EditorBrowser {
          this.requireLists(kind, DraftRoutes.section(document, kind, session.target().name()), typed);
          session.retype(text, document, this.service.sessions().now());
       } catch (EditorOperationException e) {
-         this.service.sessions().releaseIfUnchanged(actor.id()); // a draft that was opened only for this
+         this.service.sessions().releaseIfDone(actor.id()); // a draft that was opened only for this
          throw e;
       }
 
@@ -906,8 +906,9 @@ public final class EditorBrowser {
 
    public Optional<DraftView> currentDraft(EditorActor actor) {
       this.requireBrowse(actor);
-      // A draft that changes nothing is not pending: it is released here, so no banner, review or apply is offered.
-      this.service.sessions().releaseIfUnchanged(actor.id());
+      // A draft that changes nothing is not pending: it is released here, so no banner, review or apply is offered. What was
+      // taken back can still be put back (M44d).
+      this.service.sessions().releaseIfDone(actor.id());
       return this.service.sessions().find(actor.id()).map(session -> {
          DraftTarget target = session.target();
          DefinitionEntry live = this.catalog.get().find(target.kind(), target.name())
@@ -930,7 +931,8 @@ public final class EditorBrowser {
             }
          }
 
-         return new DraftView(target.kind(), target.name(), target.sourceName(), session.revision(), session.state().name(), enabled, enabledChanged, session.restored());
+         return new DraftView(target.kind(), target.name(), target.sourceName(), session.revision(), session.state().name(), enabled, enabledChanged, session.restored(),
+            session.changed(), session.canUndo(), session.canRedo());
       });
    }
 
@@ -2562,6 +2564,14 @@ public final class EditorBrowser {
 
    private List<com.bachcter.velocityconduit.configs.ConfigManager.Source> triggerSources() {
       return this.service.context().triggerSources();
+   }
+
+   /** M44d: which triggers start which others, with what the reader has changed and not saved yet. */
+   public Map<String, Object> links(EditorActor actor) {
+      this.requireBrowse(actor);
+      DraftSession session = this.service.sessions().find(actor.id()).orElse(null);
+      return TriggerLinks.of(this.commandSources(), this.triggerSources(), (kind, name) ->
+         session != null && session.target().kind() == kind && name.equalsIgnoreCase(session.target().name()) ? this.draftSection(actor, kind, name) : Optional.empty());
    }
 
    /** M38d: what is loaded, looked through for what cannot work as written; M40a: and the runs that failed. */

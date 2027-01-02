@@ -88,6 +88,8 @@ public class M13F2Check {
       section("web client: the page sends its Draft revision and reacts to the 409 codes", M13F2Check::webClientContract);
       section("web: opening another target of the same kind over unsaved edits is a structured 409 (M36: the other kind opens beside it)", M13F2Check::webDraftSwitch);
 
+      section("web: undo and redo (M44d)", M13F2Check::webSteps);
+
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
    }
@@ -326,6 +328,27 @@ public class M13F2Check {
       }
    }
 
+   private static void webSteps() throws Exception {
+      try (Harness h = harness()) {
+         h.login();
+         check(h.postJson("/api/draft/undo", "{}", "commands").statusCode() >= 400, "nothing to take back before the first change");
+         h.postJson("/api/commands/alpha/form", form("one", 0));
+         String two = h.postJson("/api/commands/alpha/form", form("two", 1)).body();
+         check(two.contains("\"changed\":true") && two.contains("\"undo\":true") && two.contains("\"redo\":false"), "the draft says what can be taken back", two);
+         String back = h.postJson("/api/draft/undo", "{}", "commands").body();
+         check(back.contains("\"undo\":true") && back.contains("\"redo\":true") && h.session().document().dump().contains("one"), "undo takes back the last change", back);
+         back = h.postJson("/api/draft/undo", "{}", "commands").body();
+         check(back.contains("\"changed\":false") && back.contains("\"undo\":false") && back.contains("\"redo\":true"), "the draft stays when all is taken back, for redo", back);
+         check(!h.browser.service().sessions().hasAny(h.editor.id()), "but it is no unsaved change: Configs can be edited");
+         check(h.postJson("/api/triggers/welcome/trigger", "{\"op\":\"scope\",\"scope\":\"proxy\"}").statusCode() != 409, "and it stands in nobody's way");
+         String again = h.postJson("/api/draft/redo", "{}", "commands").body();
+         check(again.contains("\"changed\":true") && h.session(DraftTarget.Kind.COMMAND).document().dump().contains("one"), "redo puts it back", again);
+         int revision = h.session(DraftTarget.Kind.COMMAND).revision();
+         check(h.postJson("/api/commands/alpha/form", form("three", revision)).body().contains("\"redo\":false"), "a new change ends what could be put back");
+         check(h.postJson("/api/draft/redo", "{}", "commands").statusCode() >= 400, "so redo has nothing to do");
+      }
+   }
+
    private static void webDraftSwitch() throws Exception {
       try (Harness h = harness()) {
          h.login();
@@ -472,6 +495,10 @@ public class M13F2Check {
          t.printStackTrace(System.out);
          failed++;
       }
+   }
+
+   private static void check(boolean ok, String name, Object detail) {
+      check(ok, ok ? name : name + " -> " + detail);
    }
 
    private static void check(boolean ok, String name) {

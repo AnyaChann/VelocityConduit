@@ -43,6 +43,7 @@ public class ConfigManager {
    }
 
    private static final String CONFIG_FILE = "config.yaml";
+   public static final String KEEP_RUNS = "state.keep-runs";
    private static final String COMMANDS_DIRECTORY = "commands";
    private static final String DEFAULT_COMMANDS_FILE = "default.yaml";
    private static final String TRIGGERS_DIRECTORY = "triggers";
@@ -61,6 +62,7 @@ public class ConfigManager {
    private int triggerFileCount;
    private List<Problems.Entry> unread = List.of();
    private Duration pruneAfter;
+   private volatile Duration keepRuns = com.bachcter.velocityconduit.triggers.RunCounts.LONGEST;
    private ChainSettings chainSettings = ChainSettings.DEFAULTS;
    private int backupRetention = ManagedFileWriter.DEFAULT_KEEP_BACKUPS;
    private volatile boolean draftJournal;
@@ -288,6 +290,7 @@ public class ConfigManager {
             com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.settingsUselegacycoloursDeprecatedIgnoredEach"));
       }
       Duration newPruneAfter = newConfig == null ? null : parsePruneAfter(newConfig.get("state.prune-after"), problems);
+      Duration newKeepRuns = newConfig == null ? com.bachcter.velocityconduit.triggers.RunCounts.LONGEST : parseKeepRuns(newConfig.get(KEEP_RUNS), problems);
       ChainSettings newChain = newConfig == null ? ChainSettings.DEFAULTS : parseChain(newConfig, problems);
       int newBackupRetention = newConfig == null ? ManagedFileWriter.DEFAULT_KEEP_BACKUPS : parseBackupRetention(newConfig, problems);
       com.bachcter.velocityconduit.integration.IntegrationSettings newIntegrations = newConfig == null
@@ -318,6 +321,7 @@ public class ConfigManager {
 
       this.config = newConfig;
       this.pruneAfter = newPruneAfter;
+      this.keepRuns = newKeepRuns;
       this.chainSettings = newChain;
       this.backupRetention = newBackupRetention;
       this.draftJournal = newConfig != null && parseDraftJournal(newConfig);
@@ -490,6 +494,11 @@ public class ConfigManager {
       return this.pruneAfter;
    }
 
+   /** M44d: how long it is known how often the triggers ran; null when that ends with the proxy. */
+   public Duration getKeepRuns() {
+      return this.keepRuns;
+   }
+
    /** The integrations: section (modes, call-timeout, failure-threshold); defaults when absent. */
    public com.bachcter.velocityconduit.integration.IntegrationSettings getIntegrationSettings() {
       return this.integrationSettings;
@@ -590,6 +599,30 @@ public class ConfigManager {
 
       return duration;
    }
+
+   /** M44d: reads {@link #KEEP_RUNS}: 1d to 30d (the default), or off. Anything else is the default, with a warning: only numbers to look at depend on it. */
+   public static Duration parseKeepRuns(Object raw, Problems problems) {
+      if (raw == null) {
+         return com.bachcter.velocityconduit.triggers.RunCounts.LONGEST;
+      }
+
+      if (isOff(raw)) {
+         return null;
+      }
+
+      Duration duration = DurationParser.parse(String.valueOf(raw).trim());
+      if (duration == null || duration.compareTo(Duration.ofDays(1)) < 0 || duration.compareTo(com.bachcter.velocityconduit.triggers.RunCounts.LONGEST) > 0) {
+         problems.warn(CONFIG_FILE, com.bachcter.velocityconduit.i18n.Text.of("diag.configManager.keepRuns", "raw", raw));
+         return com.bachcter.velocityconduit.triggers.RunCounts.LONGEST;
+      }
+
+      return duration;
+   }
+
+   private static boolean isOff(Object raw) {
+      return raw instanceof Boolean flag ? !flag : java.util.Set.of("", "off", "false", "none", "never").contains(String.valueOf(raw).trim().toLowerCase(java.util.Locale.ROOT));
+   }
+
    /**
     * Reads 'editor.drafts.journal'. Only an explicit {@code true} turns it on; anything else (absent, a typo, a number)
     * leaves it off, because the safe state of a feature that writes draft text to disk is "not writing".

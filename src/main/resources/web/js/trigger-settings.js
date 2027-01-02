@@ -625,16 +625,14 @@ function createTriggerConditionEditor(trigger, key) {
   }
   // One more condition, with the word that joins it to those above
   function levelActions(list, path) {
-    var add = limitAdd(el("button", {
-      type: "button", id: partId(path, "add"), class: "link add-link", text: t("ui.createTriggerConditionEditor.condition"),
-      onclick: function () {
+    var add = limitAdd(wayAdd(t("ui.createTriggerConditionEditor.condition"), function () {
         var row = add.parentNode;
         find(add, function (node) { row.parentNode.insertBefore(node, row); }, null, function (id, negated) {
           list.push(rowNode({ id: id, negated: negated, value: defaultTriggerConditionNode(id, schema)[id] }));
           commit(nextOf(path + (list.length - 1) + "-", id));
         }, row); // where there is a gate its place stays
-      }
-    }), 1);
+      }), 1);
+    add.id = partId(path, "add");
     return [add];
   }
   // In a very long list a condition brings the checks it could be only when its list is opened: together they would be
@@ -1134,7 +1132,7 @@ function renderTriggerSettings(t, name) {
   var lockedWhy = Object.create(null); // why an event cannot be chosen beside the others
   var picker = null; // the open search
   var chips = el("ul", { id: "trigger-event-chips", class: "event-chips", "aria-label": i18nT("ui.events.chosen") });
-  var toggle = el("button", { type: "button", id: "trigger-events-toggle", class: "event-toggle" });
+  var toggle = el("button", { type: "button", id: "trigger-events-toggle", class: "link way-add event-toggle" });
   var anyNote = el("p", { id: "trigger-events-any", class: "muted small event-any-note" });
   var momentNote = el("p", { id: "trigger-events-moment", class: "validation warn event-moment-note", role: "note" });
   var valuesRow = el("p", { id: "trigger-event-values", class: "event-values small" });
@@ -1396,6 +1394,7 @@ function renderTriggerSettings(t, name) {
     renderChosen(selectedEvents);
     if (picker) picker.redraw(choices().items);
     toggle.textContent = selectedEvents.length ? i18nT("ui.events.add") : i18nT("ui.events.choose");
+    withIcon(toggle, "plus");
     toggle.setAttribute("aria-expanded", pickerOpen && !replaceTarget ? "true" : "false");
     // nothing can be added beside an event that stands alone; its chip swaps it
     toggle.classList.toggle("hidden", pickerInline || selectedEvents.some(eventStandsAlone));

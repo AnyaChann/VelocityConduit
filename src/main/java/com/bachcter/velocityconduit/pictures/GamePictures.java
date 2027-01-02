@@ -26,8 +26,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * The game's own pictures of its items for Weditor ({@code editor.look.game-pictures}, off by default). The plugin contains none of them
- * and passes none on: where this is switched on, the proxy itself fetches the game from Mojang once, paints every item as a slot shows it
+ * The game's own pictures of its items for Weditor ({@code editor.look.game-pictures}). The plugin contains none of them and passes none on:
+ * when somebody enters Weditor for the first time, the proxy itself fetches the game from Mojang once, paints every item as a slot shows it
  * on one sheet in its own folder, and deletes the game again. Without the sheet, and for an item that is not on it, Weditor shows its own
  * drawings, so nothing waits for this and nothing depends on it.
  */
@@ -81,7 +81,7 @@ public final class GamePictures {
       this.file = new GameFile(line);
    }
 
-   /** After each start and reload: whether the pictures are wanted. Off takes away what was fetched. */
+   /** After each start and reload: whether the pictures are wanted. Nothing is fetched yet ({@link #needed}); off takes away what was. */
    public synchronized void want(boolean on) {
       this.wanted = on;
       if (!on) {
@@ -96,7 +96,12 @@ public final class GamePictures {
          this.looked = true;
          this.sheet = this.read();
       }
-      if (this.work == null && (this.sheet == null || !this.sheet.made().equals(this.making()))) {
+      this.failure = null;
+   }
+
+   /** Somebody is in Weditor: fetches them where they are wanted and missing or of an older game. After a failure only {@link #again} does. */
+   public synchronized void needed() {
+      if (this.wanted && this.work == null && this.failure == null && (this.sheet == null || !this.sheet.made().equals(this.making()))) {
          this.start();
       }
    }
@@ -117,10 +122,10 @@ public final class GamePictures {
       }
    }
 
-   /** What the page is told: {@code state} off, loading, ready or failed. */
+   /** What the page is told: {@code state} off, waiting (nobody has needed them yet), loading, ready or failed. */
    public synchronized Map<String, Object> status() {
       Map<String, Object> out = new LinkedHashMap<>();
-      out.put("state", !this.wanted ? "off" : this.sheet != null ? "ready" : this.work != null ? "loading" : "failed");
+      out.put("state", !this.wanted ? "off" : this.sheet != null ? "ready" : this.work != null ? "loading" : this.failure != null ? "failed" : "waiting");
       if (this.sheet != null) {
          out.put("game", this.sheet.game());
          out.put("id", this.sheet.id());

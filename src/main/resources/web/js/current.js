@@ -148,6 +148,14 @@ function lineRun(to) {
     return took.concat({ sheet: does, way: first, at: from });
   };
 
+  // Backups: under the two kinds of files, and on down to the file that is open
+  it.files = function (at) {
+    var head = wireOf(".backups-columns .list-head"), list = wireOf("#backups-groups"), way = it.part(head, at);
+    if (!way || !list || !list.svg.parentNode) return;
+    placeWire(list, list.high);
+    it.part(list, at + wireTo(way, wireBox(head.svg.parentNode).bottom - head.y - wirePx.cut, 1) + wirePx.cut);
+  };
+
   // The Wiki: down the edge of its list, and from that branch the one under its search; on a narrow page there is only this one
   it.wiki = function (at) {
     var list = wireOf("#help-host .wiki-nav"), find = wireOf("#help-host .wiki-search"), way = it.part(list, at), hangs = null;
@@ -178,9 +186,11 @@ function lineRun(to) {
 
     // the branches at the left, each when it gets to where that hangs, and the page from the account on
     function hung(name) { var tap = wireTaps.at[name]; return tap && tap.lit ? reach(tap.at - top.x) : null; }
-    [["menu", ".nav-rail"], ["kinds", ".backups-columns .list-head"]].forEach(function (one) { var at = hung(one[0]); if (at !== null) it.part(wireOf(one[1]), at); });
+    if (hung("menu") !== null) it.part(wireOf(".nav-rail"), hung("menu"));
+    if (hung("kinds") !== null) it.files(hung("kinds"));
     if (hung("list") !== null) it.list(hung("list"));
     if (hung("wiki") !== null) it.wiki(hung("wiki"));
+    if (hung("page") !== null) it.part((lanePage() || {}).lanes, hung("page"));
     it.page(wireLong(east) + (wireRing(10) - wirePx.thick) / 2, reach);
   };
 

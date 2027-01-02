@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.PlaceholderRegistry;
 import com.bachcter.velocityconduit.triggers.ConditionRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
@@ -32,7 +32,7 @@ public final class LuckPermsIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) {
+   protected Text connect(Context context, PluginContainer container) {
       if (this.access != null) {
          return null;
       }
@@ -41,7 +41,7 @@ public final class LuckPermsIntegration extends PluginApiIntegration {
          this.access = LuckPermsHook.connect();
          return null;
       } catch (IllegalStateException e) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
    }
 

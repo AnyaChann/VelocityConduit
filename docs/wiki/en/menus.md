@@ -25,7 +25,7 @@ A menu can also be made in the game, on the chest itself: see [A menu on the che
 - **Quick to fill.** Take an item from **Often used** and pull it over several slots. **Border** and **Fill the rest** lay glass panes, and **Spread evenly** gives the items equal distances. The arrow keys go from slot to slot, **Delete** empties one, and **Ctrl+Z** takes a step back.
 - **Every item of every version.** The search knows the items of each game from 1.8 on, and says since when there is one. Set **Oldest game of your players**, and only items that this game has are offered. For an item that is newer, **Another item for older games** gives the others something fitting.
 - **The version that counts is the player's own.** Your servers may run different ones: everybody sees the items their own game has. It is the same with ViaVersion on the proxy.
-- **The pictures are drawn for VelocityConduit.** They follow the shapes and colours of the game, so an item is easy to recognise; in the game a player sees those of the game or of their resource pack. To see the game's own pictures here too, switch on **The game's own pictures** in [Configs](configs).
+- **The items look as in the game.** The proxy fetches the pictures from Mojang when somebody first signs in to Weditor. Until they are there, for an item that is not among them, and where **The game's own pictures** is off in [Configs](configs), you see drawings made for VelocityConduit that follow the shapes and colours of the game. Players see the pictures of the game or of their resource pack.
 
 ## A menu
 

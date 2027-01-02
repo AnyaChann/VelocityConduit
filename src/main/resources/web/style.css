@@ -8,10 +8,12 @@
 @import "css/topbar.css";
 @import "css/navigation.css";
 @import "css/configs.css";
+@import "css/lanes.css";
 @import "css/overview.css";
 @import "css/detail.css";
 @import "css/dialogs.css";
 @import "css/list.css";
+@import "css/jump.css";
 @import "css/actions.css";
 @import "css/ways.css";
 @import "css/triggers.css";

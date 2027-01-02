@@ -62,6 +62,7 @@ function looseTree(host, list, how) {
       if (!open || tree !== mine) { then(); return; }
       var form = captureActionFormForRedraw(), changed = form && (form.index === null || formState.more.changed() || Array.prototype.some.call(host.querySelectorAll(ACTION_FIELDS), function (input) { return input.getAttribute("data-unsaved-input") === "true"; }));
       if (!changed) { mine.saving.then(then); return; }
+      if (form.index !== null) { if (keepAction(true)) mine.saving.then(function () { if (!formState.select || formState.sent) then(); }); return; }
       mine.local.asker = { kept: then, failed: function () { /* it says so itself */ } };
       formState.submit.click();
       if (!mine.local.busy) mine.local.asker = null;

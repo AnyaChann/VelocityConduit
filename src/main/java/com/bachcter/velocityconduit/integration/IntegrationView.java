@@ -33,7 +33,7 @@ public final class IntegrationView {
 
       for (ConditionRegistry.Scope scope : ConditionRegistry.Scope.values()) {
          for (ConditionRegistry.Leaf leaf : set.conditions().leaves(scope)) {
-            if (leaf.requires().equals(id)) {
+            if (leaf.requires().equals(id) && !names.contains(leaf.id())) { // one that commands and triggers both have
                names.add(leaf.id());
             }
          }
@@ -89,7 +89,8 @@ public final class IntegrationView {
       row.put("kind", report.kind().name().toLowerCase(Locale.ROOT));
       row.put("state", report.state().name().toLowerCase(Locale.ROOT));
       row.put("version", report.version());
-      row.put("reason", report.reason());
+      row.put("reason", report.words().english());
+      row.put("text", report.words().toJson());
       row.put("errors", report.errors());
       row.put("provides", provides(set, report.id()));
       row.put("dependents", dependents.size());

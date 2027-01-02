@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.integration;
 
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.velocitypowered.api.plugin.PluginContainer;
 import java.util.List;
 import java.util.Optional;
@@ -60,7 +61,7 @@ public abstract class PluginApiIntegration implements Integration {
     */
    @Override
    public final Discovery discover(Context context) {
-      Discovery found = Discovery.absent(Messages.server("log.integration.plugin.notInstalled"));
+      Discovery found = Discovery.absent(Text.of("log.integration.plugin.notInstalled"));
       for (String pluginId : this.pluginIds) {
          Optional<PluginContainer> container = context.proxy().getPluginManager().getPlugin(pluginId);
          if (container.isEmpty()) {
@@ -69,14 +70,14 @@ public abstract class PluginApiIntegration implements Integration {
 
          String version = container.get().getDescription().getVersion().orElse("");
          try {
-            String problem = this.connect(context, container.get());
+            Text problem = this.connect(context, container.get());
             if (problem == null) {
                return new Discovery(IntegrationState.ACTIVE, version, this.how());
             }
 
             found = Discovery.incompatible(version, problem);
          } catch (LinkageError | ReflectiveOperationException | RuntimeException e) {
-            found = Discovery.incompatible(version, Messages.server("log.integration.plugin.apiMissing", "error", String.valueOf(e)));
+            found = Discovery.incompatible(version, Text.of("log.integration.plugin.apiMissing", "error", String.valueOf(e)));
          }
       }
 
@@ -93,7 +94,7 @@ public abstract class PluginApiIntegration implements Integration {
          }
       }
 
-      return Discovery.absent(Messages.server("log.integration.plugin.notInstalled"));
+      return Discovery.absent(Text.of("log.integration.plugin.notInstalled"));
    }
 
    /**
@@ -102,11 +103,11 @@ public abstract class PluginApiIntegration implements Integration {
     * @throws LinkageError when the API is missing or not the one compiled against; any exception thrown here is
     *                      turned into INCOMPATIBLE by {@link #discover}
     */
-   protected abstract String connect(Context context, PluginContainer container) throws ReflectiveOperationException;
+   protected abstract Text connect(Context context, PluginContainer container) throws ReflectiveOperationException;
 
    /** Shown with an active integration (start-up line, {@code integrations info}): how it is followed, or empty. */
-   protected String how() {
-      return "";
+   protected Text how() {
+      return null;
    }
 
    /** One condition it declares, with the words the editors show for it and for its negation. */

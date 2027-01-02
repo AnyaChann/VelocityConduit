@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.velocitypowered.api.event.EventHandler;
@@ -69,10 +69,10 @@ public final class LoginPluginIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
+   protected Text connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       Object instance = container.getInstance().orElse(null);
       if (instance == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       ClassLoader loader = instance.getClass().getClassLoader();
@@ -91,7 +91,7 @@ public final class LoginPluginIntegration extends PluginApiIntegration {
          }
 
          if (!Player.class.isAssignableFrom(at)) {
-            return Messages.server("log.integration.login.noPlayer", "event", type.getSimpleName());
+            return Text.of("log.integration.login.noPlayer", "event", type.getSimpleName());
          }
 
          found.add(new Bound(type, event.method(), List.copyOf(chain)));

@@ -4,7 +4,7 @@ Weditor can move YAML between servers: export what you have, import what someone
 
 ## Export
 
-**Export** in the **⋮** menu of a definition downloads it as YAML with its own comments, or copies it. For a trigger, **Export with chain…** also takes the triggers it starts (or the ones that start it); untick any you do not want. **Export** in the **⋯** menu of a file gives the file exactly as stored. **Export** over the list takes everything as one bundle: a `.zip` with a small `vc-export.yml` manifest and a checksum for each file.
+**Export** in the **⋮** menu of a definition downloads it as YAML with its own comments, or copies it. For a trigger, **Export with chain…** also takes the triggers it starts (or the ones that start it); untick any you do not want. **Export** in the **⋮** menu of a file gives the file exactly as stored. **Export** over the list takes everything as one bundle: a `.zip` with a small `vc-export.yml` manifest and a checksum for each file.
 
 Export reads what is **stored**. Changes in your open draft are not included, and the dialog says so. A definition with console or backend actions is flagged: exporting it is allowed, but importing it somewhere else will need the privileged permission.
 
@@ -110,7 +110,7 @@ Each question has a `type`, and can have a `label` (the question itself), a `hel
 
 ### Share and import a preset
 
-**Download**, in the **⋯** menu of one of your presets, gives you its file. To take one in, drop it into **Import** or put it in the `presets` folder. The import sees that it is a preset and asks: **Keep as a preset**, or **Use it now** without keeping it. When a preset with that name is there already, it is not overwritten unless you choose to replace your own.
+**Download**, in the **⋮** menu of one of your presets, gives you its file. To take one in, drop it into **Import** or put it in the `presets` folder. The import sees that it is a preset and asks: **Keep as a preset**, or **Use it now** without keeping it. When a preset with that name is there already, it is not overwritten unless you choose to replace your own.
 
 In chat or the console, put the file in `plugins/velocityconduit/imports/` and run `/velocityconduit editor presets keep <file>`. A kept preset is written anew, so comments in the file are lost; a file you put in the folder yourself stays as you wrote it.
 

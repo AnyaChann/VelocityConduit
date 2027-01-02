@@ -111,7 +111,7 @@ async function run(id, port) {
     await page.waitForTimeout(500);
     await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).catch(function () { return null; }); });
     await page.reload();
-    await page.waitForSelector("#detail-tabs, #overview-host .ov-tiles");
+    await page.waitForSelector("#detail-tabs, #ov-players");
   }
   // which parts can be seen, and which are listed under More options
   function parts() {
@@ -144,7 +144,7 @@ async function run(id, port) {
 
   try {
     await page.goto(base + "/dev-login");
-    await page.waitForSelector("#overview-host .ov-tiles");
+    await page.waitForSelector("#ov-players");
 
     // ---- a trigger ----
     await open("triggers", "on-join");
@@ -560,7 +560,7 @@ async function run(id, port) {
     // ---- somebody who may only look ----
     var viewer = await context.newPage();
     await viewer.goto(base + "/dev-login?role=viewer");
-    await viewer.waitForSelector("#overview-host .ov-tiles");
+    await viewer.waitForSelector("#ov-players");
     await viewer.evaluate(function () { navShowDefinitions("triggers", "on-join"); loadList(); });
     await viewer.waitForSelector("#detail-tabs");
     say(!await viewer.locator("#stage-more").count(), "somebody who may only look is offered nothing to add");

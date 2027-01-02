@@ -1,14 +1,19 @@
-/* The Configs page. */
-.configs { --configs-w: 1080px; padding: 20px; animation: vc-fade .24s ease both; }
-
-/* M36e: the head, the notices, the settings and the bar's buttons share one column, so every line ends where the fields do */
-.configs-head, .configs > .config-banner, .configs-grid, .configs-review, .configs-footnote, .configs-loading { max-width: var(--configs-w); }
-
-/* M36e: 6px under the pane's 20px, and the size of a definition's title: the title stays in place from tab to tab */
-.configs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 0 18px; }
-.configs-head h2 { margin: 0; font-size: 22px; font-weight: 650; line-height: 1.25; }
-.configs-head p { max-width: 62ch; margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+/* The Configs page: the parts on the line at the left, and beside them their settings, one to a row (js/configs.js). */
+.configs { padding: 0 32px 0 20px; animation: vc-fade .24s ease both; }
+.configs-loading { padding: 20px 0; }
 .configs-loading .config-skeleton { height: 132px; margin-bottom: 14px; border-radius: var(--radius-lg); }
+.config-page { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 0 36px; align-items: start; }
+.config-outline { position: sticky; top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px)); padding-top: 20px; }
+.config-tools { display: flex; align-items: center; gap: 4px; margin: 0 0 12px 28px; }
+.config-tools > .ln-find { flex: 1 1 0; width: auto; min-width: 0; }
+.config-part > .ln-head { min-height: 36px; }
+.config-part-name { flex: 1 1 0; min-width: 0; min-height: 32px; margin-left: -4px; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-3); line-height: 20px; text-align: left; cursor: pointer; }
+.config-part-name:hover { background: var(--panel-2); color: var(--text); }
+.config-part-name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.config-part.is-now .config-part-name { color: var(--text); font-weight: 600; }
+.config-part.is-out { opacity: .45; }
+.config-part-count { color: var(--warn-fg); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.config-settings { min-width: 0; max-width: 1280px; padding: 22px 0 32px; }
 
 /* Notices: what explains a locked or unhealthy page, plus server errors */
 .config-banner {
@@ -19,7 +24,7 @@
   border-radius: var(--radius-sm);
   background: var(--panel);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   line-height: 1.55;
 }
 .config-banner strong { color: var(--text); font-weight: 600; }
@@ -28,69 +33,53 @@
 .config-banner.error { border-left-color: var(--danger); background: var(--danger-soft); color: var(--danger-text); white-space: pre-line; }
 .config-banner.error strong { color: var(--danger-text); }
 
-/* Groups and fields */
-.configs-grid { display: grid; gap: 0; transition: opacity .16s ease; }
+/* The parts and their settings */
+.configs-grid { transition: opacity .16s ease; }
 .configs-grid.is-reviewing { opacity: .4; user-select: none; }
-.config-group { min-width: 0; padding: 0; border-top: 1px solid var(--line); }
-.config-group:first-child { border-top: 0; }
-.config-group-head { padding: 16px 0 12px; }
-.config-group h3 { margin: 0 0 3px; font-size: 14px; font-weight: 650; }
-.config-group-head p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.config-field {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
-  align-items: start;
-  gap: 8px 28px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-}
-.config-field::before {
-  content: "";
-  position: absolute;
-  left: -18px;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--accent);
-  transform: scaleY(0);
-  transition: transform .16s ease;
-}
-.config-field.modified::before { transform: scaleY(1); }
-.config-field.invalid::before { transform: scaleY(1); background: var(--danger); }
-.config-field-copy { min-width: 0; display: grid; justify-items: start; gap: 4px; }
-.config-field-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.config-field-title label { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.badge.config-edited { color: var(--accent-fg); border-color: rgba(var(--accent-rgb), .4); background: var(--accent-soft); }
-.config-help { margin: 0; max-width: 60ch; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.config-field-copy code { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.config-locked { margin: 2px 0 0; max-width: 60ch; color: var(--warn-fg); font-size: 12px; line-height: 1.45; }
+.config-group { min-width: 0; scroll-margin-top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px) + 20px); }
+.config-group + .config-group { margin-top: 32px; }
+.config-group > .ln-head { min-height: 24px; }
+.config-group > .ln-head > .ln-knot { display: none; } /* they are beside it */
+.config-group h3 { margin: 0; font-size: var(--fs-4); font-weight: 650; line-height: 24px; }
+.config-group > .ln-side { max-width: 90ch; }
+.config-field { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 4px 32px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.config-field:last-child { border-bottom: 0; }
+.config-field-copy { min-width: 0; }
+.config-field-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.config-field-title label { font-size: var(--fs-3); font-weight: 550; line-height: 20px; overflow-wrap: anywhere; }
+.config-edited { position: relative; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--pin); }
+.config-key { color: var(--muted); font-size: var(--fs-1); overflow-wrap: anywhere; opacity: 0; transition: opacity .14s; }
+:is(.config-field, .config-readonly-list > dt):is(:hover, :focus-within) .config-key { opacity: 1; }
+@media (hover: none) { .config-key { opacity: 1; } }
+.config-help { margin: 2px 0 0; max-width: 80ch; color: var(--muted); font-size: var(--fs-2); line-height: 1.5; }
+.config-switch { height: var(--control-h-sm); padding: 0; }
+.config-locked { margin: 2px 0 0; max-width: 60ch; color: var(--warn-fg); font-size: var(--fs-1); line-height: 1.45; }
 .config-field-control { min-width: 0; display: grid; gap: 6px; }
 .config-input-row { display: flex; align-items: center; gap: 6px; }
 .config-input-row .field-input { flex: 1 1 auto; width: 100%; min-width: 0; }
-.config-input-row .config-undo { flex: none; padding-inline: 10px; font-size: 12px; }
-.config-none { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.config-input-row .config-undo { flex: none; min-height: var(--control-h-sm); padding-inline: 10px; border-color: transparent; color: var(--accent-fg); font-size: var(--fs-2); }
+.config-none { flex: none; color: var(--muted); font-size: var(--fs-1); white-space: nowrap; }
 .config-field.invalid .field-input { border-color: var(--danger); }
 .config-field.invalid .field-input:focus { box-shadow: 0 0 0 3px rgba(var(--danger-rgb), .28); }
-.config-field-error { margin: 0; color: var(--danger-text); font-size: 12px; line-height: 1.4; }
-.config-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: 11.5px; }
+.config-field-error { margin: 0; color: var(--danger-text); font-size: var(--fs-1); line-height: 1.4; }
+.config-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; color: var(--muted); font-size: var(--fs-1); }
 .config-inline-btn {
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent-fg);
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .config-inline-btn:hover { color: var(--accent-hover); }
 .config-effective { color: var(--faint); }
+.config-meta:not(:has(> :not(.hidden))) { display: none; }
 
 /* How Weditor looks: a piece of the line over its colours */
 .look-line { position: relative; display: grid; justify-items: center; height: 46px; padding-bottom: 6px; }
-.look-clock { display: inline-flex; align-items: center; padding: 0 16px; color: var(--look-ink, var(--muted)); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.look-clock { display: inline-flex; align-items: center; padding: 0 16px; color: var(--look-ink, var(--muted)); font-size: var(--fs-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .look-swatches { flex: none; display: flex; gap: 4px; }
 input.look-swatch:not([type="checkbox"]) { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
 input.look-swatch:disabled { cursor: default; }
@@ -100,29 +89,26 @@ input.look-swatch:disabled { cursor: default; }
 .config-input-row .look-play { flex: none; }
 
 /* The game's own pictures: how far the proxy is with them */
-.pictures-state { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; padding-bottom: 6px; color: var(--muted); font-size: 12px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.pictures-state { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; padding-bottom: 6px; color: var(--muted); font-size: var(--fs-1); line-height: 1.45; font-variant-numeric: tabular-nums; }
 .pictures-state .config-inline-btn { display: inline-flex; align-items: center; gap: 5px; }
 .pictures-state .config-inline-btn.hidden { display: none; }
 .pictures-state .config-inline-btn svg { width: 13px; height: 13px; }
 .pictures-bar { position: absolute; inset: auto 0 0; height: 2px; background: var(--line); }
 .pictures-bar > span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
 
-/* Read-only connection settings, collapsed by default */
-.config-readonly summary { padding: 14px 0; }
-.config-readonly summary h3 { margin: 0; }
-.config-readonly summary .badge { margin-left: auto; }
-.config-readonly-body { padding: 0 0 14px; border-top: 1px solid var(--line); }
-.config-readonly-body > p { margin: 12px 0 8px; max-width: 64ch; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.config-readonly-body > p.small { margin: 10px 0 0; }
-.config-readonly-list { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); margin: 0; }
-.config-readonly-list dt, .config-readonly-list dd { padding: 8px 0; border-top: 1px solid var(--line); }
-.config-readonly-list dt { display: grid; gap: 2px; font-size: 13px; }
-.config-integrations .integration-cell { flex-direction: column; align-items: flex-start; gap: 2px; }
-.config-integrations .config-readonly-list dt { align-content: start; }
-.config-integrations .integration-state { display: inline-flex; align-items: center; gap: 4px; }
-.config-readonly-list dt code { justify-self: start; color: var(--muted); font-size: 11px; }
-.config-readonly-list dd { display: flex; align-items: center; margin: 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
-.configs-footnote { margin: 14px 0 0; line-height: 1.55; }
+/* What is only shown */
+.config-readonly-list { display: grid; grid-template-columns: minmax(0, 1fr) 332px; margin: 6px 0 0; }
+.config-readonly-list > :is(dt, dd) { min-width: 0; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-2); line-height: 20px; overflow-wrap: anywhere; }
+.config-readonly-list > dt { display: flex; align-items: baseline; flex-wrap: wrap; align-content: start; gap: 0 10px; padding-right: 32px; }
+.config-readonly-list > dd { color: var(--muted); }
+.config-readonly-list > dd.mono { font-size: var(--fs-2); }
+.integration-cell { display: grid; gap: 2px; }
+.integration-state { display: flex; align-items: baseline; gap: 10px; color: var(--muted); }
+.integration-state.is-ok > :first-child { color: var(--ok-fg); }
+.integration-state.is-fail > :first-child { color: var(--danger-text); }
+.integration-state > .mono { font-size: var(--fs-1); }
+.config-foot { margin-top: 10px; }
+.config-nothing { margin-top: 10px; }
 
 /* Review panel: before / after per setting */
 .configs-review {
@@ -132,17 +118,17 @@ input.look-swatch:disabled { cursor: default; }
   border-radius: var(--radius-lg);
   background: var(--panel);
   box-shadow: 0 0 0 3px var(--accent-soft);
-  scroll-margin-top: calc(var(--banner-h, 0px) + 12px);
+  scroll-margin-top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px) + 12px);
 }
-.configs-review h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
+.configs-review h3 { margin: 0 0 6px; font-size: var(--fs-4); font-weight: 650; }
 .configs-review h3:focus { outline: none; }
-.configs-review > p { max-width: 64ch; margin: 0; font-size: 12.5px; line-height: 1.55; }
+.configs-review > p { max-width: 64ch; margin: 0; font-size: var(--fs-2); line-height: 1.55; }
 .config-change-list { list-style: none; margin: 12px 0 0; padding: 0; }
 .config-change-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .config-change-key { display: grid; gap: 2px; min-width: 0; }
-.config-change-key strong { font-size: 13px; font-weight: 600; }
-.config-change-key code { justify-self: start; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.config-change-diff { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; font-family: var(--mono); font-size: 12px; }
+.config-change-key strong { font-size: var(--fs-2); font-weight: 600; }
+.config-change-key code { justify-self: start; color: var(--muted); font-size: var(--fs-1); overflow-wrap: anywhere; }
+.config-change-diff { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; font-family: var(--mono); font-size: var(--fs-1); }
 .config-change-diff del, .config-change-diff ins { padding: 2px 7px; border-radius: 4px; overflow-wrap: anywhere; }
 .config-change-diff del { background: rgba(var(--danger-rgb), .13); color: var(--diff-del-text); text-decoration: line-through; }
 .config-change-diff ins { background: rgba(var(--ok-rgb), .13); color: var(--diff-add-text); text-decoration: none; }
@@ -158,10 +144,11 @@ input.look-swatch:disabled { cursor: default; }
   z-index: 44;
   display: grid;
   gap: 8px;
-  margin: 24px calc(-20px - var(--free-lane, 0px)) -20px -20px;
+  margin: 0 calc(-32px - var(--free-lane, 0px)) 0 -20px;
   background: var(--panel);
   border-top: 1px solid var(--line-strong);
 }
+.configs-dock.is-idle { display: none; }
 .configs-dock .config-banner { margin: 0; border-radius: 0; border-width: 1px 0; box-shadow: 0 8px 24px rgba(var(--shadow-rgb), .35); }
 .configs-bar {
   display: flex;
@@ -169,32 +156,38 @@ input.look-swatch:disabled { cursor: default; }
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 14px;
-  max-width: calc(var(--configs-w, 1080px) + 40px);
-  padding: 10px 20px;
+  padding: 10px 32px 10px 20px;
   position: relative;
 }
-.configs-bar-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; position: relative; }
+.configs-bar-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-2); position: relative; }
 .configs-bar-status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
 .configs-bar-status.dirty { color: var(--text); }
 .configs-bar-status.error { color: var(--danger-text); }
 @media (max-width: 820px) {
-  .configs { padding: 14px; }
-  .configs-dock { margin: 24px -14px -14px; }
+  .configs { position: relative; padding: 0 16px 0 12px; }
+  .config-page { display: block; }
+  .config-outline { position: static; padding-top: 14px; }
+  .config-outline > .ln-lane { display: none; } /* the parts themselves are on the line */
+  .config-key { opacity: 1; }
+  .config-tools { margin: 0 0 0 36px; }
+  .config-settings { padding-top: 14px; }
+  .config-settings > :not(.configs-grid) { margin-left: 36px; }
+  .config-group { padding-left: 36px; }
+  .config-group > .ln-head { margin-left: -36px; gap: 19px; }
+  .config-group > .ln-head > .ln-knot { display: grid; margin-left: 7px; }
+  .config-field, .config-readonly-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .config-readonly-list { gap: 0; }
+  .config-readonly-list > dt { padding-bottom: 0; border-bottom: 0; }
+  .config-readonly-list > dd { padding-top: 2px; }
+  .configs-dock { margin: 0 -16px 0 -12px; }
 }
 @media (max-width: 640px) {
-  .configs-head { flex-direction: column; }
-  .config-field::before { left: -14px; }
-  .config-field { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .config-readonly-list { grid-template-columns: minmax(0, 1fr); }
-  .config-readonly-list dt { padding-bottom: 0; }
-  .config-readonly-list dd { padding-top: 2px; border-top: 0; }
   .config-change-list li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .configs-bar { padding: 8px 14px; flex-wrap: nowrap; }
   .configs-bar-status { min-width: 0; }
   .configs-bar .configs-actions { flex: none; flex-wrap: nowrap; }
 }
-.config-readonly > summary { width: auto; gap: 10px; }
-.long-page .configs-dock { margin-top: calc(24px + var(--end-room)); }
+.long-page .configs-dock { margin-top: var(--end-room); }
 /* a very small screen: the words above, the two buttons share the line below */
 @media (max-width: 360px) {
   .configs-bar { flex-wrap: wrap; gap: 6px 8px; }

@@ -95,6 +95,11 @@ public final class DryRunConditions {
     * rejects is NOT_SIMULATED, a fact the context lacks is UNKNOWN, otherwise PASS or FAIL. No leaf logic lives here.
     */
    private static FlowPreview.Result evaluateLeaf(String type, Object value, DryRunContext context, ConditionRegistry registry) {
+      Boolean supposed = context.supposed().get(key(type, value));
+      if (supposed != null) {
+         return supposed ? FlowPreview.Result.PASS : FlowPreview.Result.FAIL;
+      }
+
       ConditionRegistry.Leaf player = registry.find(ConditionRegistry.Scope.PLAYER, type);
       ConditionRegistry.Leaf proxy = registry.find(ConditionRegistry.Scope.PROXY, type);
       Problems ignored = new Problems();
@@ -128,6 +133,46 @@ public final class DryRunConditions {
    }
 
    /**
+    * M44d: a single condition a dry run asks about.
+    *
+    * @param key       what names it in {@link DryRunContext#supposed}
+    * @param condition the condition as it is written, in a list of its own
+    * @param holds     the answer that was supposed, null as long as there is none
+    */
+   public record Ask(String key, Object condition, Boolean holds) {
+   }
+
+   /** M44d: names a single condition by what it says: two that say the same have the same answer. */
+   public static String key(String type, Object value) {
+      return type + ": " + value;
+   }
+
+   /** M44d: the conditions in the tree whose answer is not known or was supposed, each one once, in their order. */
+   public static List<Ask> asks(Object raw, DryRunContext context) {
+      List<ConditionTree> nodes = raw == null ? null : ConditionTree.fromList(raw);
+      java.util.Map<String, Ask> found = new java.util.LinkedHashMap<>();
+      if (nodes != null) {
+         nodes.forEach(node -> collectAsks(node, context, found));
+      }
+      return List.copyOf(found.values());
+   }
+
+   private static void collectAsks(ConditionTree node, DryRunContext context, java.util.Map<String, Ask> found) {
+      if (node instanceof ConditionTree.Group group) {
+         group.children().forEach(child -> collectAsks(child, context, found));
+         return;
+      }
+
+      ConditionTree.Leaf leaf = (ConditionTree.Leaf)node;
+      String key = key(leaf.type(), leaf.value());
+      Boolean holds = context.supposed().get(key);
+      FlowPreview.Result result = evaluateNode(leaf, context);
+      if (holds != null || result == FlowPreview.Result.UNKNOWN || result == FlowPreview.Result.NOT_SIMULATED) {
+         found.putIfAbsent(key, new Ask(key, ConditionTree.toList(List.of(leaf)), holds));
+      }
+   }
+
+   /**
     * M31: the facts the tree reads that the context does not supply, in the order of {@link ConditionRegistry.Fact}:
     * why a result is UNKNOWN, so the dry run can say what to fill in (or that it cannot be assumed at all).
     */
@@ -156,7 +201,7 @@ public final class DryRunConditions {
       if (found == null || found.player() == null) {
          found = registry.find(ConditionRegistry.Scope.PROXY, leaf.type());
       }
-      if (found != null && !context.knows(found.fact())) {
+      if (found != null && !context.knows(found.fact()) && !context.supposed().containsKey(key(leaf.type(), leaf.value()))) {
          missing.add(found.fact());
       }
    }

@@ -322,9 +322,9 @@ function drawPanel(panel) {
   panel.show = function (key) { // a value that is not set comes out, ready to be filled in
     if (!form.fields.some(function (spec) { return spec.key === key; }) && !controls[key]) return;
     if (!(key in controls)) { panel.shown[key] = true; slideBox(function () { return panel.node.querySelector(".field-inputs"); }, function () { drawPanel(panel); }); }
-    var place = key === args ? panel.node.querySelector(".use-args input, .use-args ~ .way-add, .use-plain") : key === "conditions" ? panel.node.querySelector(".trigger-condition-editor .select-trigger, .trigger-condition-editor input, .trigger-condition-actions .add-link") : panel.controls[key];
+    var place = key === args ? panel.node.querySelector(".use-args input, .use-args ~ .way-add, .use-plain") : key === "conditions" ? panel.node.querySelector(".trigger-condition-editor .select-trigger, .trigger-condition-editor input, .trigger-condition-actions > .way-add") : panel.controls[key];
     if (key === args && !panel.node.querySelector(".use-arg, .use-plain")) panel.node.querySelector(".use-args ~ .way-add").click();
-    else if (key === "conditions" && place && place.classList.contains("add-link")) place.click();
+    else if (key === "conditions" && place && place.classList.contains("way-add")) place.click();
     else if (place) (document.getElementById(place.id + "-control") || place).focus({ preventScroll: true }); // a drop-down has a button of its own
   };
   lodgePanel();

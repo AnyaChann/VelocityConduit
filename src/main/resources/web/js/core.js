@@ -1496,7 +1496,7 @@ function noteDraftConflict(error) {
     // the edit; keeping the stale revision would only fail again, adopting it without a reload would overwrite it.
     state.draft = body.draft && typeof body.draft === "object" ? body.draft : null;
     error.draftConflict = true;
-    error.message = t("ui.conflict.revision", { expected: body.expectedRevision, revision: body.revision });
+    error.message = t("ui.conflict.revision");
     setTimeout(function () { renderDraftPanel(); refreshDetail(); loadList(); }, 0);
   } else if (body.code === "DRAFT_SWITCH_REQUIRED") {
     var held = body.current || {};

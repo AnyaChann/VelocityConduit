@@ -213,6 +213,8 @@ public final class M33bCheck {
       check(absent.report("luckperms").orElseThrow().state() == IntegrationState.ABSENT
          && absent.report("luckperms").orElseThrow().reason().equals(Messages.server("log.integration.plugin.notInstalled")), "LuckPerms missing: ABSENT, saying so");
       RegistrySet without = registries(absent);
+      check(com.bachcter.velocityconduit.integration.IntegrationView.describe(absent.report("luckperms").orElseThrow(), without, List.of()).get("text").equals(Map.of("key", "log.integration.plugin.notInstalled", "params", Map.of())),
+         "the web gets the key of it, so that each reader sees it in their own language");
       check(without.events().find("luckperms_group_added") != null && without.conditions().find(ConditionRegistry.Scope.PLAYER, "luckperms_group") != null
          && without.placeholders().isKnown("luckperms_prefix"), "its vocabulary is declared anyway, so definitions that use it stay valid");
       check(without.placeholders().find("luckperms_group").value(alex).isEmpty() && !met(without, "luckperms_group", "vip", alexId),

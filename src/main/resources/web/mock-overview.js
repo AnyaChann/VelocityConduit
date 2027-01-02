@@ -46,10 +46,12 @@ module.exports = function (mock) {
       actions: [{ type: "message", fields: { message: "&a" + name }, foreign: [] }] }, clock || {});
   }
 
-  (mock.fresh ? [] : mock.busy ? BUSY : USED).forEach(function (row) {
+  (mock.fresh ? [] : mock.busy ? BUSY : USED).concat(mock.many ? mock.many.used : []).forEach(function (row) {
     var last = Math.max(started, Date.now() - row[3] * 1000);
-    runs[row[0]] = { name: row[0], runs: row[1], failed: row[2], last: last, lastFailed: row[2] ? last : 0, unchanged: true };
+    runs[row[0]] = { name: row[0], runs: row[1], failed: row[2], last: last, lastFailed: row[2] ? last : 0, unchanged: true, earlier: [row[1], row[2]] };
   });
+  // the days before: every day about as much as the last one
+  function lately(one, days) { var more = one.earlier || [0, 0]; return { name: one.name, runs: one.runs + more[0] * (days - 1), failed: one.failed + more[1] * (days - 1), last: one.last }; }
 
   function loaded(kind) { return Object.keys(mock.store[kind]).filter(function (name) { return mock.store[kind][name].enabled !== false; }); }
   function count(kind) { var on = loaded(kind).length; return { on: on, off: Object.keys(mock.store[kind]).length - on }; }
@@ -95,18 +97,22 @@ module.exports = function (mock) {
     };
   }
 
-  function numbers(now, from) {
+  function numbers(now, from, span) {
+    var days = { "7d": 7, "30d": 30 }[span] || 1;
     var known = servers(), all = Object.keys(runs).map(function (name) { return runs[name]; }).sort(function (a, b) { return b.last - a.last; });
     var shown = all.filter(function (one) { return mock.store.triggers[one.name] && mock.store.triggers[one.name].enabled !== false; });
     return {
       now: now, players: known.reduce(function (sum, one) { return sum + one.players; }, 0), servers: known, commands: count("commands"), triggers: count("triggers"),
       runs: {
-        since: since, total: all.reduce(function (sum, one) { return sum + one.runs; }, 0), failed: all.reduce(function (sum, one) { return sum + one.failed; }, 0),
-        triggers: shown.filter(function (one) { return one.last >= from; }).map(function (one) { return { name: one.name, runs: one.runs, failed: one.failed, last: one.last }; }),
+        span: days === 1 ? "24h" : span, since: days === 1 ? since : Math.min(since, now - Math.min(days, 12) * 24 * 60 * MINUTE),
+        total: all.reduce(function (sum, one) { return sum + lately(one, days).runs; }, 0), failed: all.reduce(function (sum, one) { return sum + lately(one, days).failed; }, 0),
+        triggers: shown.filter(function (one) { return one.last >= from; }).map(function (one) { return lately(one, days); }),
         needsLook: shown.filter(needsLook).map(function (one) { return one.name; })
       },
+      used: work.filter(function (row) { return row[0] === "commands"; }).map(function (row) { return { name: row[1], runs: row[2] * days, last: row[7] || started, open: mock.store.commands[row[1]] ? row[1] : null }; }).concat(mock.many && mock.many.commands || [])
+        .filter(function (one) { return Math.floor(one.last / 1000) >= Math.floor(from / 1000); }),
       load: load(now),
-      state: [loads, since, known.length].join("-")
+      state: [loads, since, known.length, days].join("-")
     };
   }
 
@@ -124,7 +130,7 @@ module.exports = function (mock) {
     if (mock.fresh) return failed;
     var command = Object.keys(mock.store.commands)[0], triggers = Object.keys(mock.store.triggers);
     var unknown = ["diag.checkUp.unknownServerNear", { server: "loby", near: "lobby" }, "names the server 'loby', which this proxy does not have; did you mean 'lobby'?"];
-    return failed.concat([
+    return failed.concat(mock.many ? mock.many.findings(row) : []).concat([
       row.apply(null, ["fault", "commands", command, 0].concat(unknown)),
       row("fault", "triggers", triggers[1], 0, "diag.triggerManager.needsIntegration.absent", { event: "libertybans_punished", integration: "LibertyBans", id: "libertybans" },
         "listens to 'libertybans_punished', but LibertyBans is not installed, so it never runs"),
@@ -133,16 +139,16 @@ module.exports = function (mock) {
     ]);
   }
 
-  function page(now) {
-    return Object.assign(numbers(now, 0), { started: started, version: mock.version(), proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, fresh: mock.isFresh(), next: upcoming(now), findings: findings() });
+  function page(now, span) {
+    return Object.assign(numbers(now, 0, span), { started: started, version: mock.version(), proxy: { name: "Velocity", version: "3.4.0-SNAPSHOT (git-mock)" }, fresh: mock.isFresh(), next: upcoming(now), findings: findings() });
   }
 
   return {
     handle: function (res, path, query) {
-      var now = Date.now();
-      if (path === "/api/overview") return mock.send(res, 200, page(now));
-      var from = Number(query.get("since")) || 0, live = numbers(now, from), before = Object.create(null);
-      if (live.state !== query.get("state")) return mock.send(res, 200, page(now));
+      var now = Date.now(), span = query.get("span");
+      if (path === "/api/overview") return mock.send(res, 200, page(now, span));
+      var from = Number(query.get("since")) || 0, live = numbers(now, from, span), before = Object.create(null);
+      if (live.state !== query.get("state")) return mock.send(res, 200, page(now, span));
       upcoming(from).forEach(function (one) { before[one.name] = one.at; });
       live.next = upcoming(now).filter(function (one) { return one.at !== before[one.name] || ticked[one.name]; });
       return mock.send(res, 200, live);
@@ -159,7 +165,7 @@ module.exports = function (mock) {
       else if (what === "work") {
         var row = work.filter(function (row) { return row[1] === name; })[0];
         if (!row) work.push(row = [mock.store.commands[name] ? "commands" : "triggers", name, 0, 0, 0, 0, 0]);
-        row[2]++; row[3] += 5000; row[4] = Math.max(row[4], 5000);
+        row[2]++; row[7] = now; row[3] += 5000; row[4] = Math.max(row[4], 5000);
       } else if (what === "slow") behind = Number(name);
       else if (what === "server") extraServers.push(name);
       else if (what === "load") { loads++; Object.keys(runs).forEach(function (name) { runs[name].unchanged = false; }); }

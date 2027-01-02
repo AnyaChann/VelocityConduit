@@ -4,12 +4,16 @@
 
 // M10d: the pending-changes banner. It is shown whenever the server reports an open detached draft, so the operator can
 // always review and apply it. The browser never writes a file; Review and Confirm invoke the server-side shared apply pipeline.
+// The bar is drawn again after every change; a button of it that was just pressed keeps the focus
+function holdDraftFocus(panel) { if (document.activeElement && document.activeElement.id && panel.contains(document.activeElement)) panel._held = document.activeElement.id; }
 function renderDraftPanel() {
   var panel = document.getElementById("draft-panel");
   if (!panel) return;
+  holdDraftFocus(panel);
   panel.textContent = "";
   syncYaml();
   syncConfigsDraftLock();
+  markDrafted();
   if (!state.draft) {
     panel.classList.add("hidden");
     syncBannerOffset();
@@ -60,9 +64,11 @@ function currentDraftStatus() {
 // reason beside it, while the draft has errors. Review changes opens and closes the panel with the diff; this bar stays below
 // it and is the one place with buttons for the draft.
 function drawDraftBar(panel) {
+  holdDraftFocus(panel);
   panel.textContent = "";
   var status = currentDraftStatus();
-  var title = status && status.changes > 0 ? tn("ui.draftBar.changes", status.changes) : t("ui.draftBar.unsaved");
+  var none = state.draft.changed === false; // all of it was taken back, and can be put back
+  var title = none ? t("ui.draftBar.none") : status && status.changes > 0 ? tn("ui.draftBar.changes", status.changes) : t("ui.draftBar.unsaved");
   panel.appendChild(el("div", { class: "draft-info" }, [
     el("span", { class: "draft-dot", "aria-hidden": "true" }),
     el("span", { class: "draft-title", text: title }),
@@ -79,8 +85,8 @@ function drawDraftBar(panel) {
     "aria-controls": "draft-diff-panel",
     onclick: toggleDraftDiffPanel
   }, [explorerActionIcon("review"), el("span", { class: "draft-review-label", text: t("ui.renderDraftPanel.reviewChanges") })]);
-  var blocked = !!(status && status.errors > 0);
-  var viaConsole = !blocked && !!(status && status.console);
+  var blocked = !none && !!(status && status.errors > 0);
+  var viaConsole = !none && !blocked && !!(status && status.console);
   var note = null;
   if (blocked) {
     note = el("button", { type: "button", class: "link draft-note warn", "aria-controls": "draft-diff-panel", text: tn("ui.draftBar.errors", status.errors), onclick: openDraftDiffPanel });
@@ -96,7 +102,19 @@ function drawDraftBar(panel) {
     disabled: blocked,
     onclick: function () { quickSave(); }
   }, [explorerActionIcon(viaConsole ? "command" : "check"), el("span", { text: viaConsole ? t("ui.draftBar.getCode") : t("ui.quickSave.save") })]);
-  panel.appendChild(el("div", { class: "draft-actions" }, [note, discardButton, reviewToggle, saveButton]));
+  var steps = state.canEdit && (state.draft.undo || state.draft.redo) ? [["undo", true], ["redo", false]].map(function (one) {
+    var button = compactIconButton(one[0], t("ui.animation." + one[0]), function () { stepDraft(one[1]); });
+    button.classList.add("draft-step");
+    button.id = "draft-" + one[0];
+    button.disabled = !state.draft[one[0]];
+    return button;
+  }) : [];
+  panel.classList.toggle("is-none", none);
+  panel.appendChild(el("div", { class: "draft-actions" }, [note].concat(steps, discardButton, none ? null : [reviewToggle, saveButton]).filter(Boolean)));
+  var held = panel._held && document.getElementById(panel._held);
+  panel._held = null;
+  if (held && held.disabled) held = document.getElementById(held.id === "draft-undo" ? "draft-redo" : "draft-undo");
+  if (held && !held.disabled) held.focus({ preventScroll: true });
 }
 
 // M19c: a persistent, collapsible right-hand panel showing the pending draft's diff beside the still-interactive
@@ -160,6 +178,7 @@ function discard() {
 }
 
 function discardDraft() {
+  cancelDraftWrite("action");
   api("/api/draft/discard", { method: "POST", body: {} }).then(function () {
     state.consoleWaits[draftKindKey(state.kind)] = null;
     if (state.draft && state.draft.name) clearRecoveryScope(definitionScope(state.draft.kind || "", state.draft.name));
@@ -731,19 +750,50 @@ function validationWarnings(validation) {
 // review instead (the errors are listed there); console or backend actions still go through the one-time code.
 // Warnings do not stop a save, the message names them.
 var quickSaveBusy = false;
-function quickSave() {
-  if (!state.draft || quickSaveBusy) return Promise.resolve("failed");
-  quickSaveBusy = true;
+// What is being typed goes into the draft, with all that is on its way there. Whoever asked goes on where they were.
+function draftSettled() {
   var active = document.activeElement;
   // A field commits on change, which a blur fires; then the debounced writes go out, then everything queued lands.
   var typed = active && active.closest && active.closest("#detail") && typeof active.blur === "function";
   if (typed) active.blur();
   flushDraftWrites();
-  if (typed && active.isConnected) active.focus({ preventScroll: true }); // someone who saves goes on where they were
+  if (typed && active.isConnected) active.focus({ preventScroll: true });
   return new Promise(function (resolve) { setTimeout(resolve, 0); })
-    .then(function () { return guardedQueue; })
-    .then(function () { return askConsoleCode(draftKindKey(state.kind), true); })
+    .then(function () { return tree.saving; })
+    .then(function () { return guardedQueue; });
+}
+
+// M44d: takes the last change of the draft back, or puts it back. The page is read again and stands where it stood.
+var draftStepping = false;
+function stepDraft(back) {
+  if (draftStepping || !state.canEdit || !state.draft) return Promise.resolve(false);
+  draftStepping = true;
+  return draftSettled().then(function () {
+    if (!state.draft || (back ? state.draft.undo : state.draft.redo) !== true) return false;
+    return api("/api/draft/" + (back ? "undo" : "redo"), { method: "POST", body: {} }).then(function (resp) {
+      var at = tree.at, place = at && at.index !== null && at.branch === undefined ? { place: at.place, index: at.index } : null;
+      cancelDraftWrite("action");
+      formState.select = null; // what stands in the form is not the action any more
+      state.stepBackTo = place;
+      state.draft = resp.draft;
+      state.enabledOverrides = Object.create(null);
+      if (state.draft && state.draft.enabledChanged === true) state.enabledOverrides[definitionKey(state.draft.kind, state.draft.name)] = state.draft.enabled;
+      renderDraftPanel();
+      hideReview();
+      loadList();
+      refreshDetail();
+      return true;
+    });
+  }).catch(function (error) { fail(error); return false; }).then(function (done) { draftStepping = false; return done; });
+}
+
+function quickSave() {
+  if (quickSaveBusy) return Promise.resolve("failed");
+  quickSaveBusy = true;
+  return draftSettled()
+    .then(function () { return state.draft && state.draft.changed !== false ? askConsoleCode(draftKindKey(state.kind), true) : "nothing"; })
     .then(function (status) {
+      if (status === "nothing") { toast(t("ui.quickSave.nothing"), "info"); return "failed"; }
       if (status === "waiting") {
         toast(t("ui.quickSave.waitingConsole"), "info");
         // its command comes back when the panel was closed in the meantime

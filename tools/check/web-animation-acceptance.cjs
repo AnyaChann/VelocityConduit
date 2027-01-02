@@ -160,7 +160,7 @@ async function run(id, port) {
 
   try {
     await page.goto(base + "/dev-login");
-    await page.waitForSelector("#overview-host .ov-tiles");
+    await page.waitForSelector("#ov-players");
     var bad = [], one;
 
     // ---- a new one ----
@@ -212,7 +212,7 @@ async function run(id, port) {
     say(listed.length === one.length && /Our own words/.test(listed.slice(before).join()) && !/%|<|unfold|typewriter/.test(listed[before]) && await focus() === "block-open", "the list says in words what it looks like, and the focus is on it", [listed, await focus()]);
     await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }); });
     await page.reload();
-    await page.waitForSelector("#detail h2, #overview-host .ov-tiles");
+    await page.waitForSelector("#detail h2, #ov-players");
 
     // ---- two that play together ----
     await open("triggers", "event-tonight");
@@ -263,7 +263,7 @@ async function run(id, port) {
     // ---- a text that stood still ----
     await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }); });
     await page.reload();
-    await page.waitForSelector("#detail h2, #overview-host .ov-tiles");
+    await page.waitForSelector("#detail h2, #ov-players");
     await open("triggers", "hello-again");
     await press("#action-block-2 .block-open");
     await page.waitForSelector("#action-move:not([hidden])");
@@ -564,7 +564,7 @@ async function run(id, port) {
     // ---- somebody who may only look ----
     var viewer = await context.newPage();
     await viewer.goto(base + "/dev-login?role=viewer");
-    await viewer.waitForSelector("#overview-host .ov-tiles");
+    await viewer.waitForSelector("#ov-players");
     await viewer.evaluate(function () { navShowDefinitions("triggers", "event-tonight"); loadList(); });
     await viewer.waitForSelector("#detail .detail-head");
     await viewer.waitForTimeout(300);

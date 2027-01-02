@@ -2,6 +2,7 @@ package com.bachcter.velocityconduit.integration;
 
 import com.velocitypowered.api.plugin.PluginContainer;
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.registry.RegistrySet;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
@@ -88,14 +89,14 @@ public final class VeloAuthIntegration implements Integration {
       this.probedAuthServers = null;
       Optional<PluginContainer> container = context.proxy().getPluginManager().getPlugin(VeloAuthBridge.PLUGIN_ID);
       if (container.isEmpty()) {
-         String reason = Messages.server("log.veloauth.notInstalled");
+         Text reason = Text.of("log.veloauth.notInstalled");
          return Discovery.absent(reason);
       }
 
       String version = container.get().getDescription().getVersion().orElse("");
       Object instance = container.get().getInstance().orElse(null);
       if (instance == null) {
-         String reason = Messages.server("log.veloauth.noInstance");
+         Text reason = Text.of("log.veloauth.noInstance");
          return Discovery.absent(reason);
       }
 
@@ -114,7 +115,7 @@ public final class VeloAuthIntegration implements Integration {
             }, (message, error) -> {
             });
             this.probed = type;
-            return new Discovery(IntegrationState.ACTIVE, version, Messages.server("log.veloauth.byEvent"));
+            return new Discovery(IntegrationState.ACTIVE, version, Text.of("log.veloauth.byEvent"));
          } catch (IllegalArgumentException e) {
             if (announce) {
                context.logger().warn(Messages.server("log.veloauth.connectFailed"), e);
@@ -126,10 +127,10 @@ public final class VeloAuthIntegration implements Integration {
       Optional<VeloAuthObserver.AuthServers> authServers = VeloAuthObserver.lookup(instance);
       if (authServers.isPresent()) {
          this.probedAuthServers = authServers.get();
-         return new Discovery(IntegrationState.ACTIVE, version, Messages.server("log.veloauth.byAuthServer"));
+         return new Discovery(IntegrationState.ACTIVE, version, Text.of("log.veloauth.byAuthServer"));
       }
 
-      return Discovery.incompatible(version, eventProblem != null ? eventProblem : Messages.server("log.veloauth.noEvent"));
+      return Discovery.incompatible(version, eventProblem != null ? Text.raw(eventProblem) : Text.of("log.veloauth.noEvent"));
    }
 
    @Override

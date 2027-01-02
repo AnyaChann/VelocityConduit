@@ -34,7 +34,7 @@ function navText(value) { return typeof value === "string" && value.length > 0 &
 function navRoute() {
   if (state.helpOpen) return { section: "wiki", page: sanitizeWikiPageId(wiki.page) || WIKI_DEFAULT_PAGE };
   if (state.backupsOpen) {
-    var group = state.backupsGroup;
+    var group = state.backupsFirst ? null : state.backupsGroup;
     return { section: "backups", kind: state.backupsKind === "triggers" ? "triggers" : "commands",
       file: group ? navText(group.targetName) : null, path: group ? navText(group.targetPath) : null };
   }
@@ -260,6 +260,8 @@ function navRestoreScroll(y, done) {
     var there = max >= target, close = max + 1 >= target; // on a scaled display the end of a page lies between two pixels, and its height is rounded
     var moved = near !== null && Math.abs(window.scrollY - near) > 1; // by the user, or the page got shorter
     if (max !== last) { last = max; since = now; }
+    // What starts a trigger comes a moment later (links.js), and stands above all else of it: nothing would be where it was
+    if (near === null && state.linksLoading && !state.linkCache && state.kind === "triggers" && now - started < 1000) { raf(step); return; }
     if (!moved && (there || near === null && (close || now - started > 2000))) {
       window.scrollTo(0, Math.min(target, max + 1));
       near = window.scrollY;

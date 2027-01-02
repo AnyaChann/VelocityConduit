@@ -454,6 +454,8 @@ public final class M13I18nWikiCheck {
       en.keySet().stream().filter(key -> key.startsWith("ui.optionWhy.")).forEach(used::add);
       // M43c: ... and the search for an action by "ui.pick.find." + the type and "ui.pick.group." + the group, and for whom by "ui.whom."; the same check knows them
       en.keySet().stream().filter(key -> key.startsWith("ui.pick.find.") || key.startsWith("ui.pick.group.") || key.startsWith("ui.whom.")).forEach(used::add);
+      // M44d: ... and how far back is looked by "ui.span." and "ui.span.in." + the time (plenty.js)
+      List.of("24h", "7d", "30d").forEach(id -> used.addAll(List.of("ui.span." + id, "ui.span.in." + id)));
       // ... an event or a condition by further words: "ui.pick.findEvent." and "ui.pick.findCondition." + its id, for those that are there
       com.bachcter.velocityconduit.triggers.TriggerEventRegistry.builtIn().ids().forEach(id -> used.add("ui.pick.findEvent." + id));
       com.bachcter.velocityconduit.triggers.ConditionParser.NAMES.forEach(id -> used.add("ui.pick.findCondition." + id));

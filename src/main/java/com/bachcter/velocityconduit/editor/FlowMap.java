@@ -363,7 +363,7 @@ public final class FlowMap {
       return new Stage(kind, List.copyOf(items.subList(0, MAX_ITEMS)), items.size() - MAX_ITEMS);
    }
 
-   private static List<String> listOf(Object raw) {
+   static List<String> listOf(Object raw) {
       List<String> out = new ArrayList<>();
       if (raw instanceof List<?> list) {
          for (Object item : list) {

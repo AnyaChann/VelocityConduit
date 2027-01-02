@@ -85,7 +85,7 @@ function optionalCommandParts(form) {
     var box = control && control.closest(".field-control");
     if (!box || spec.several) return; // which one first: it comes and goes with the list it is about (watchSeveral)
     parts.push({ id: spec.key, name: fieldLabel(spec), why: partWhy(spec.key, spec.help), nodes: [box, box.previousElementSibling], used: holdsValue(spec.value) || !!control.value,
-      open: function () { var add = spec.kind === "CONDITION_TREE" && !holdsValue(spec.tree) && box.querySelector(".trigger-condition-actions .add-link"); if (add) add.click(); } });
+      open: function () { var add = spec.kind === "CONDITION_TREE" && !holdsValue(spec.tree) && box.querySelector(".trigger-condition-actions > .way-add"); if (add) add.click(); } });
   });
   var here = treeHere() && tree.parts;
   if (!here || here.ways) parts.push({ id: "usages", name: t("ui.way.others"), why: partWhy("usages", ""), nodes: [], waiting: !here, used: !!here && partHasUsages(""), open: function () { addUsage(""); } });

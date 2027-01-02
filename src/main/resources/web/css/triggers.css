@@ -5,11 +5,11 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 30px;
+  min-height: var(--control-h-xs);
   padding: 0 10px;
   border-radius: var(--radius-sm);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-2);
   cursor: pointer;
   transition: background-color .12s ease;
 }
@@ -17,7 +17,7 @@
 .event-choice:has(input:checked) { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .event-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .event-choice > input { position: absolute; opacity: 0; } /* the one with a ground is chosen */
-.event-choice .mono { font-size: 12px; overflow-wrap: anywhere; }
+.event-choice .mono { font-size: var(--fs-1); overflow-wrap: anywhere; }
 #trigger-selected-events { overflow-wrap: anywhere; }
 #trigger-selected-events:empty { display: none; }
 
@@ -35,13 +35,13 @@
   grid-column: 1 / -1;
   margin: 0;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 650;
 }
 /* its name at the left, as in every other form (.field-inputs) */
 .trigger-setting-field { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr); gap: 4px 16px; align-items: center; min-width: 0; max-width: 760px; }
 .trigger-setting-field > * { grid-column: 2; }
-.trigger-setting-field > label:not(.trigger-setting-check) { grid-column: 1; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; font-weight: 500; }
+.trigger-setting-field > label:not(.trigger-setting-check) { grid-column: 1; overflow-wrap: anywhere; color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .trigger-setting-field:has(> .trigger-condition-editor) { display: block; max-width: none; }
 .trigger-setting-field input.trigger-setting-input,
 .trigger-setting-field .select-control,
@@ -75,7 +75,7 @@
   width: auto;
   user-select: none;
   color: var(--text);
-  font-size: 13.5px;
+  font-size: var(--fs-3);
   font-weight: 600;
 }
 .trigger-settings-advanced[open] > summary { margin-bottom: 8px; }
@@ -100,7 +100,7 @@
 .gate-level:has(> .logic-gate) { position: relative; }
 .gate-level:has(> .logic-gate) > .gate-in > .trigger-condition-actions { padding-top: 6px; }
 .gate-level:has(> .logic-gate) > .gate-in > .trigger-condition-actions.hidden { display: flex !important; visibility: hidden; }
-.logic-gate { position: absolute; z-index: 1; display: grid; color: var(--text); font-size: 10.5px; font-weight: 650; letter-spacing: .02em; line-height: 1; text-transform: uppercase; }
+.logic-gate { position: absolute; z-index: 1; display: grid; color: var(--text); font-size: var(--fs-1); font-weight: 650; letter-spacing: .02em; line-height: 1; text-transform: uppercase; }
 div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; margin: 0; padding: 0 0 3px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 .logic-gate:not([data-kind="all"]) > .action-menu-face { padding: 2px 0 0; }
 .action-menu-face { cursor: pointer; }
@@ -118,7 +118,7 @@ div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items
 .line-stop { flex: none; width: 20px; height: 36px; margin-right: -6px; }
 .gate-level > .not-sign { position: absolute; width: 22px; height: 20px; margin: 0; }
 .gate-level.is-turned > .gate-in { padding-bottom: 32px !important; }
-.trigger-condition-actions > .gate-turn { min-height: 28px; margin-left: auto; border-color: transparent; color: var(--muted); }
+.trigger-condition-actions > .gate-turn { min-height: var(--control-h-xs); margin-left: auto; border-color: transparent; color: var(--muted); }
 .trigger-condition-actions > .gate-turn:is(:hover, :focus-visible) { color: var(--text); }
 .gate-out > .trigger-condition-summary { padding: 8px 0; }
 .gate-wire, .gate-shape, .gate-ring, .gate-try, .gate-lamp, .gate-not { stroke: var(--gate-line); }
@@ -155,34 +155,35 @@ div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items
 .trigger-condition-value-wrap.is-number { flex-wrap: nowrap; align-items: center; }
 .trigger-condition-value-wrap.is-number > .select-control { flex: 0 1 136px; }
 .trigger-condition-value-wrap.is-number > input { flex: 0 1 96px; }
-.trigger-condition-to { flex: none; font-size: 13px; }
-.trigger-condition-actions .add-link { justify-self: start; margin-left: -8px; }
+.trigger-condition-to { flex: none; font-size: var(--fs-2); }
+.trigger-condition-actions .way-add { justify-self: start; margin-left: -8px; }
 .trigger-condition-remove { flex: 0 0 auto; }
 .trigger-condition-editor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 .trigger-when { padding-bottom: 6px; }
 .trigger-after { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
-.trigger-after h4 { margin: 0 0 4px; font-size: 13px; }
+.trigger-after h4 { margin: 0 0 4px; font-size: var(--fs-2); }
 /* what starts it: each with its name at the left. An open search takes the whole width */
 .trigger-settings-group.trigger-when { grid-template-columns: minmax(96px, 150px) minmax(0, 1fr); gap: 6px 16px; align-items: center; }
-.trigger-when > h4, .trigger-when > .event-family-title { grid-column: 1; margin: 0; color: var(--muted); font-size: 13px; font-weight: 500; }
+.trigger-when > h4, .trigger-when > .event-family-title { grid-column: 1; margin: 0; color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
+.trigger-when > h4 { align-self: start; line-height: var(--control-h-sm); } /* beside the first row of what stands there, however many there are */
 .trigger-when > :is(p:not(.event-family-title), .scope-choice), .event-chosen > .event-chosen-row { grid-column: 2; margin: 0; }
 .trigger-when > .event-chosen { display: contents; }
 .trigger-when > .trigger-settings-group, .event-chosen > .pick { grid-column: 1 / -1; }
 .trigger-when > .trigger-settings-group > h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .trigger-settings-group h4[title] { cursor: help; }
 #trigger-settings > .block-editor > .trigger-when { border-top: 0; padding-top: 0; margin-top: 0; }
-.event-card-id { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.event-card-id { font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); }
 .trigger-condition-node-head > .trigger-condition-value-wrap { flex: 1 1 180px; }
 /* what can be done with one: always there, quiet until it is pointed at */
 .trigger-condition-tools { display: flex; flex: none; align-items: center; gap: 2px; min-height: 36px; margin: 0 -6px 0 auto; }
-.trigger-condition-tools > .link, .trigger-condition-tools > .link.danger, .trigger-condition-actions > .link.trigger-condition-remove { min-height: 28px; border-color: transparent; color: var(--muted); }
+.trigger-condition-tools > .link, .trigger-condition-tools > .link.danger, .trigger-condition-actions > .link.trigger-condition-remove { min-height: var(--control-h-xs); border-color: transparent; color: var(--muted); }
 .trigger-condition-tools > .link:is(:hover, :focus-visible, [aria-expanded="true"]), .trigger-condition-actions > .link.trigger-condition-remove:is(:hover, :focus-visible) { color: var(--text); }
-.trigger-condition-other { padding: 0 8px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.trigger-condition-other { padding: 0 8px; font-size: var(--fs-2); font-weight: 500; white-space: nowrap; }
 /* the search for a condition: under the row that is changed, or where the new one goes */
 .trigger-condition-node > .pick { grid-column: 1 / -1; flex: 1 1 100%; }
 
 /* Conditions read as a sentence (post-M13F). */
-.trigger-condition-summary { line-height: 1.45; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: 13px; }
+.trigger-condition-summary { line-height: 1.45; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: var(--fs-2); }
 .trigger-condition-node-head > .select-control { flex: 0 1 230px; width: auto; min-width: 150px; max-width: 290px; }
 .trigger-condition-node-head > .select-control:has(+ .trigger-condition-tools) { flex-grow: 1; max-width: 420px; }
 
@@ -192,14 +193,14 @@ div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items
 .trigger-condition-test-row > button { flex: none; }
 .trigger-condition-test-row > :is(label, .select-control) { min-width: 0; }
 .trigger-condition-test-row > .select-control { flex: 0 1 auto; width: 150px; }
-.trigger-condition-test-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.trigger-condition-test-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-2); }
 .trigger-condition-test-result { display: flex; align-items: center; gap: 6px; margin: 0; }
 .trigger-condition-test-result > svg { flex: none; }
 .trigger-settings-advanced:not([open]) > summary { color: var(--muted); font-weight: 500; }
 
 @container stage-body (max-width: 560px) {
   .trigger-setting-field, .trigger-settings-group.trigger-when { grid-template-columns: minmax(0, 1fr); }
-  .trigger-when > h4, .trigger-when > .event-family-title { margin-top: 6px; }
+  .trigger-when > h4, .trigger-when > .event-family-title { margin-top: 6px; line-height: inherit; }
   .trigger-when > :is(p:not(.event-family-title), .scope-choice), .event-chosen > .event-chosen-row { grid-column: 1; }
   .trigger-setting-field > *, .trigger-setting-field > label:not(.trigger-setting-check) { grid-column: 1; }
 }
@@ -209,46 +210,34 @@ div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items
 /* M36e: what each [name:type] of a command takes, under the command itself */
 .event-chosen-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 8px; gap: 6px 8px; }
 .event-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; flex: 0 1 auto; }
-.event-chip { display: inline-flex; align-items: center; max-width: 100%; border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13px; padding: 0 6px 0 0; gap: 4px; }
+.event-chip { display: inline-flex; align-items: center; max-width: 100%; border-radius: var(--radius-sm); background: var(--accent-soft); font-size: var(--fs-2); padding: 0 6px 0 0; gap: 4px; }
 .event-chip strong { font-weight: 600; overflow-wrap: anywhere; }
 .event-card-icon { display: inline-grid; flex: 0 0 20px; place-items: center; width: 20px; height: 20px; color: var(--accent-fg); }
 .event-chip-remove { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .event-chip-remove svg { display: block; width: var(--icon-sm); height: var(--icon-sm); }
 .event-chip-remove:hover, .event-chip-remove:focus-visible { background: var(--panel-3); color: var(--text); }
-.event-chip-empty { font-size: 13px; padding: 4px 0; }
-.event-toggle {
-  flex: 0 0 auto;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  font-size: 13px;
-  color: var(--accent-fg);
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
+.event-chip-empty { font-size: var(--fs-2); padding: 4px 0; }
 
-.event-values code { font-family: var(--mono); font-size: 11px; padding: 0 4px; border-radius: 4px; background: var(--panel-3); color: var(--text); }
+.event-values code { font-family: var(--mono); font-size: var(--fs-1); padding: 0 4px; border-radius: 4px; background: var(--panel-3); color: var(--text); }
 
 .event-values { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; }
 .event-value { padding: 0; border: 0; background: transparent; cursor: pointer; }
 .event-value:hover code, .event-value:focus-visible code { background: var(--accent-soft); color: var(--accent-fg); }
 
 /* M17g follow-up: many chosen events stay compact; the toggle reads as a light button; scoped settings say so */
-.event-chips-many .event-chip { font-size: 12.5px; padding: 0 4px 0 0; }
+.event-chips-many .event-chip { font-size: var(--fs-2); padding: 0 4px 0 0; }
 .event-chips-many .event-chip .event-card-id { display: none; }
 
 /* The chip is the control: it opens the search under the chosen events. */
 .event-chosen > .pick { margin: 0 0 6px; }
-.event-chip-pick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: inherit; text-align: left; cursor: pointer; }
+.event-chip-pick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: var(--control-h-xs); padding: 0 4px 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-size: inherit; text-align: left; cursor: pointer; }
 .event-chip-pick:hover strong { color: var(--accent-fg); }
 
 /* code letters stand higher in their box than words do: one pixel down puts the id on the line of the name beside it */
 .event-chip-pick > .event-card-id { padding: 2px 5px 0; }
 .event-chip-caret { flex: 0 0 auto; width: 6px; height: 6px; margin: -3px 4px 0 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .14s ease; }
 .event-chip.is-picking .event-chip-caret { margin-top: 3px; transform: rotate(-135deg); }
-.event-chips-many .event-chip-pick { padding: 3px 2px 3px 8px; }
+.event-chips-many .event-chip-pick { padding: 0 2px 0 8px; }
 .event-toggle[aria-expanded="true"] { background: var(--accent-soft); }
 
 /* optional groups that are still folded read as one short list, not as separate ruled sections */
@@ -267,7 +256,6 @@ div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items
 .trigger-condition-test.is-asking { visibility: hidden; }
 .trigger-condition-test.is-alone > .trigger-condition-test-row { display: none; }
 .trigger-condition-group { min-width: 0; }
-.trigger-condition-actions .link.add-link { border-color: transparent; }
 
 /* where there is little room: what is asked over its value */
 .is-narrow .trigger-condition-node-head { flex-wrap: wrap; gap: 4px 6px; }
@@ -275,7 +263,7 @@ div.logic-gate:not(.action-menu), .action-menu-face { display: flex; align-items
 .is-narrow .trigger-condition-node-head > .line-stop { margin-right: 2px; }
 .is-narrow .trigger-condition-node-head > .line-stop + .select-control { flex-basis: calc(100% - 30px); }
 .is-narrow .trigger-condition-test-row { flex-wrap: wrap; }
-.is-narrow .trigger-condition-actions > .trigger-condition-remove { gap: 0; min-height: 36px; font-size: 0; }
+.is-narrow .trigger-condition-actions > .trigger-condition-remove { gap: 0; min-height: var(--control-h); font-size: 0; }
 .is-narrow .trigger-condition-value-wrap:not(.is-number) { display: contents; }
 .is-narrow .trigger-condition-value-wrap:not(.is-number) > input { order: 3; flex: 1 1 60px; }
 .is-narrow .trigger-condition-value-wrap > .trigger-condition-suggest { order: 5; flex: 1 1 100%; width: auto; }

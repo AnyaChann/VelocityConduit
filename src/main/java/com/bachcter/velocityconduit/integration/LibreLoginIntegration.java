@@ -1,6 +1,6 @@
 package com.bachcter.velocityconduit.integration;
 
-import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import com.bachcter.velocityconduit.triggers.TriggerEventRegistry;
 import com.bachcter.velocityconduit.triggers.TriggerType;
 import com.velocitypowered.api.plugin.PluginContainer;
@@ -32,17 +32,17 @@ public final class LibreLoginIntegration extends PluginApiIntegration {
    }
 
    @Override
-   protected String connect(Context context, PluginContainer container) throws ReflectiveOperationException {
+   protected Text connect(Context context, PluginContainer container) throws ReflectiveOperationException {
       Object bootstrap = container.getInstance().orElse(null);
       if (bootstrap == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       ClassLoader loader = bootstrap.getClass().getClassLoader();
       Object plugin = Class.forName(API + "provider.LibreLoginProvider", false, loader).getMethod("getLibreLogin").invoke(bootstrap);
       Object provider = plugin == null ? null : Class.forName(API + "LibreLoginPlugin", false, loader).getMethod("getEventProvider").invoke(plugin);
       if (provider == null) {
-         return Messages.server("log.integration.plugin.apiNotReady");
+         return Text.of("log.integration.plugin.apiNotReady");
       }
 
       Class<?> providerType = Class.forName(API + "event.EventProvider", false, loader);

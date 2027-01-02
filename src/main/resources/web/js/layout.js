@@ -181,7 +181,6 @@ function syncBannerOffset() {
   publishSize("--draft-bar-h", barHeight(document.getElementById("draft-panel")) + "px");
   syncDockLift();
   // The draft bar is a fixed overlay at the bottom, so it no longer offsets sticky/scroll-margin at the top.
-  publishSize("--draft-h", "0px");
   document.body.classList.toggle("has-draft", !!(panel && !panel.classList.contains("hidden")));
   if (moved) drawWires(); // all of the page stands on another place, perhaps between two pixels
 }

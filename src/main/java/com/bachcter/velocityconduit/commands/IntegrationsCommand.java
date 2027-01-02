@@ -70,7 +70,7 @@ public final class IntegrationsCommand {
          }
 
          if (!report.reason().isEmpty() && !report.active()) {
-            line = line.append(Component.text(" - " + report.reason(), NamedTextColor.GRAY));
+            line = line.append(Component.text(" - " + Messages.render(source, report.words()), NamedTextColor.GRAY));
          }
 
          source.sendMessage(line);
@@ -102,7 +102,7 @@ public final class IntegrationsCommand {
       }
 
       if (!report.reason().isEmpty()) {
-         send(source, " " + Messages.tr(source, "chat.integrations.reason") + ": " + report.reason(), NamedTextColor.GRAY);
+         send(source, " " + Messages.tr(source, "chat.integrations.reason") + ": " + Messages.render(source, report.words()), NamedTextColor.GRAY);
       }
 
       send(source, " " + Messages.tr(source, "chat.integrations.errors", "count", report.errors()), NamedTextColor.GRAY);

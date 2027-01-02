@@ -13,7 +13,7 @@
 }
 .block-icon.is-drawn::before { content: none; }
 .block-icon.is-drawn > svg { display: block; width: var(--icon); height: var(--icon); }
-:is(.act-tree, .timeline) .preview.is-words { color: var(--muted); font-size: 13px; }
+:is(.act-tree, .timeline) .preview.is-words { color: var(--muted); font-size: var(--fs-2); }
 
 /* for whom and only if: there when they are set, right after what it says, and quiet */
 .detail .act-tree .block > .card-head > .block-open { flex: 0 1 auto; }
@@ -30,7 +30,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 28px;
   white-space: nowrap;
 }
@@ -39,7 +39,7 @@
 button.act-chip { cursor: pointer; }
 button.act-chip:hover { background: var(--accent-soft); color: var(--text); }
 button.act-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.act-chip.is-key > span { font-family: var(--mono); font-size: 11.5px; }
+.act-chip.is-key > span { font-family: var(--mono); font-size: var(--fs-1); }
 
 /* ---- the branches of an action. The line goes on through their heads (js/tree-wire.js); under a head stands what it does, in rows with
    an icon: a number has only what is on the line itself. So each level begins where the words of the one before do. */
@@ -59,7 +59,7 @@ button.act-chip:focus-visible { outline: 2px solid var(--accent); outline-offset
   align-content: center;
   gap: 0 7px;
   min-width: 0;
-  min-height: 32px;
+  min-height: var(--control-h-sm);
   margin-left: calc(13px - var(--half));
   padding: 0 8px;
   border: 0;
@@ -78,9 +78,9 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .way-percent { min-width: 34px; font-variant-numeric: tabular-nums; }
 .way-share { align-self: center; width: 56px; height: 4px; border-radius: 2px; background: var(--line); }
 .way-share > span { display: block; min-width: 4px; height: 100%; border-radius: 2px; background: var(--accent); }
-.block-where { flex: none; max-width: 40%; overflow: hidden; color: var(--accent-fg); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.way-word { color: var(--muted); font-size: 13px; }
-.way-fold { display: grid; order: 9; flex: none; place-items: center; width: 28px; height: 28px; margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+.block-where { flex: none; max-width: 40%; overflow: hidden; color: var(--accent-fg); font-size: var(--fs-2); text-overflow: ellipsis; white-space: nowrap; }
+.way-word { color: var(--muted); font-size: var(--fs-2); }
+.way-fold { display: grid; order: 9; flex: none; place-items: center; width: var(--control-h-xs); height: var(--control-h-xs); margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
 .way-fold svg { width: var(--icon); height: var(--icon); transform: rotate(90deg); transition: transform .15s ease; }
 .way.is-folded .way-fold svg { transform: none; }
 .way-fold:hover { background: var(--panel-3); color: var(--text); }
@@ -90,7 +90,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .way-head > .way-fold:last-of-type:not(:has(~ .block-controls)) { margin-left: auto; }
 .way-mini { display: none; }
 .way.is-folded > .way-body:not(.is-leaving) { display: none; }
-.way.is-folded > .way-head > .way-mini { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--faint); font-size: 12.5px; }
+.way.is-folded > .way-head > .way-mini { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--faint); font-size: var(--fs-2); }
 .way-mini-icon { display: grid; }
 .way-mini-icon > svg { width: 14px; height: 14px; }
 
@@ -116,7 +116,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 
 /* where one more branch goes: a plus on the line, smaller than that for an action */
 .ways-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
-.link.way-add { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px; border-color: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+.link.way-add { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-h-sm); padding: 0 8px; border-color: transparent; color: var(--accent-fg); font-size: var(--fs-2); font-weight: 600; }
 .link.way-add:hover { color: var(--text); }
 .link.way-add .btn-icon svg { width: var(--icon-sm); height: var(--icon-sm); }
 .ways-foot > .link.way-add:first-child { gap: 8px; padding-left: 0; }
@@ -148,7 +148,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .way-set { margin: 2px 0 10px calc(var(--half) + 21px); }
 .way-set > .form-actions { margin-top: 10px; }
 .way-weight { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.way-weight > label { color: var(--muted); font-size: 13px; font-weight: 500; }
+.way-weight > label { color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .way-weight > input { width: 90px; }
 /* the conditions of a branch or an action: the head of it says them in words, so here they are only what can be changed, without frames */
 .is-inner > :is(.trigger-condition-summary, .gate-out) { display: none; }
@@ -158,8 +158,8 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 /* ---- where the next one goes: the plus on the line, and beside it the search or the form */
 .act-add { margin-top: 10px; }
 .way-body > .act-add { margin-top: 0; }
-.act-plus { display: inline-flex; align-items: center; gap: 11px; min-height: 38px; padding: 0 10px 0 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--accent-fg); font-size: 13px; font-weight: 600; cursor: pointer; }
-.way-body > .act-add > .act-plus { gap: 10px; min-height: 34px; color: var(--muted); font-weight: 500; }
+.act-plus { display: inline-flex; align-items: center; gap: 11px; min-height: var(--control-h); padding: 0 10px 0 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--accent-fg); font-size: var(--fs-2); font-weight: 600; cursor: pointer; }
+.way-body > .act-add > .act-plus { gap: 10px; min-height: var(--control-h-sm); }
 .way-body > .act-add > .act-plus > .btn-icon { width: 22px; height: 22px; }
 /* its words come with the pointer: the same ones stand under the list itself. Where a branch does nothing yet they are there */
 @media (hover: hover) {
@@ -192,10 +192,10 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 /* the search */
 .pick { min-width: 0; padding-bottom: 6px; container: pick / inline-size; }
 .block.editing > .pick { padding-left: 36px; }
-.pick-head { position: relative; display: flex; align-items: center; gap: 10px; height: 38px; }
+.pick-head { position: relative; display: flex; align-items: center; gap: 10px; height: var(--control-h); }
 .pick-glass { display: none; color: var(--muted); }
-.pick .pick-input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 auto; height: 38px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; }
-.pick-close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+.pick .pick-input:not([type="checkbox"]):not([type="radio"]) { flex: 1 1 auto; height: var(--control-h); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: var(--fs-3); }
+.pick-close { display: grid; flex: none; place-items: center; width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
 .pick-close:hover { color: var(--text); }
 .pick.is-fixed .pick-close { visibility: hidden; }
 /* the line under it, where it does not stand on the one of the page */
@@ -208,7 +208,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 @keyframes pick-cross { from { opacity: 0; transform: rotate(-90deg) scale(.4); } }
 .pick-close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pick-groups { display: flex; flex-wrap: wrap; gap: 2px; margin: 12px 0 6px -10px; }
-.pick-group { min-height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
+.pick-group { min-height: var(--control-h-xs); padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: var(--fs-2); cursor: pointer; }
 .pick-group:hover { color: var(--text); }
 .pick-group.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .pick-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -226,23 +226,23 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 @container pick (max-width: 520px) { .pick-items { grid-template-columns: minmax(0, 1fr); } }
 .pick-words { display: grid; flex: 1 1 auto; min-width: 0; line-height: 1.35; }
 .pick-name { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
-.pick-say { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.pick-say { overflow: hidden; color: var(--muted); font-size: var(--fs-2); text-overflow: ellipsis; white-space: nowrap; }
 @container pick (max-width: 360px) { .pick-name { white-space: normal; } } /* a long name is read whole on a small phone */
-.pick-none { margin: 8px 0; color: var(--muted); font-size: 13px; }
+.pick-none { margin: 8px 0; color: var(--muted); font-size: var(--fs-2); }
 .pick-none:empty { display: none; }
 
 /* the form */
 .act-form { min-width: 0; padding: 0 0 12px; }
 .block.editing > .act-form { padding-left: 36px; }
-.act-head { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: 14px; }
+.act-head { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: var(--fs-3); }
 .act-head > .block-icon { color: var(--muted); }
-.act-about { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
-.act-about .link { padding: 0; border: 0; font-size: 12.5px; }
+.act-about { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 12px; color: var(--muted); font-size: var(--fs-2); }
+.act-about .link { padding: 0; border: 0; font-size: var(--fs-2); }
 .act-about > .act-again { color: var(--accent-fg); }
 .act-form > .form-actions { flex-wrap: wrap; margin-top: 14px; }
 .act-form > .form-actions > button { max-width: 100%; }
 @container stage-body (max-width: 340px) {
-  .act-form > .form-actions > button { height: auto; min-height: 36px; white-space: normal; }
+  .act-form > .form-actions > button { height: auto; min-height: var(--control-h); white-space: normal; }
 }
 .act-form > .validation:empty { display: none; }
 .act-more { margin-top: 10px; }
@@ -262,26 +262,26 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 }
 .act-plain > :is(.select-control, input, .fillable) { flex: 1 1 0; min-width: 0; }
 .act-plain > .field-hint { flex: 1 1 100%; margin: 0; }
-.field-inputs > .act-if-label { display: flex; align-items: center; gap: 9px; grid-column: 1 / -1; min-height: 36px; padding: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.field-inputs > .act-if-label { display: flex; align-items: center; gap: 9px; grid-column: 1 / -1; min-height: 36px; padding: 0; color: var(--text); font-size: var(--fs-2); font-weight: 600; }
 .act-if-label > .way-dot { flex: none; width: var(--ring); height: var(--ring); }
-.act-server { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.act-server { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; color: var(--muted); font-size: var(--fs-2); line-height: 1.4; }
 .act-server:empty { display: none; }
 .act-server::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .act-server.is-ready::before { background: var(--ok); }
 .act-server.is-absent::before { background: var(--warn); }
 .act-more-links { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 6px 0 0 158px; }
-.link.act-more-link { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; border-color: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+.link.act-more-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-h-xs); padding: 0 8px; border-color: transparent; color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .link.act-more-link:hover { background: var(--panel-2); color: var(--text); }
 .link.act-more-link > svg { width: 14px; height: 14px; }
-.link.act-off { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border-color: transparent; color: var(--muted); }
+.link.act-off { display: grid; flex: none; place-items: center; width: var(--control-h-sm); height: var(--control-h-sm); padding: 0; border-color: transparent; color: var(--muted); }
 .link.act-off:hover { color: var(--text); }
 /* ---- the ways to type a command */
-.typed { font-size: 13px; }
+.typed { font-size: var(--fs-2); }
 .typed b { font-weight: 600; }
 .typed-arg { color: var(--accent-fg); white-space: pre; }
 .use-args { display: grid; gap: 8px; max-width: 760px; }
 /* its name, what it is, and whether it may be left out; under them which ones it can be, and what it is when it was */
-.use-arg { display: grid; grid-template-columns: 130px minmax(0, 1fr) 132px 32px; align-items: center; gap: 6px 8px; }
+.use-arg { display: grid; grid-template-columns: 130px minmax(0, 1fr) 132px var(--control-h-sm); align-items: center; gap: 6px 8px; }
 .use-arg > .use-name { grid-area: 1 / 1; }
 .use-arg > .use-type { grid-area: 1 / 2; }
 .use-arg > .use-free { grid-area: 1 / 3; }
@@ -294,12 +294,12 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .own-words { margin-top: 8px; }
 .own-words[hidden] { display: none; }
 .use-plain { width: 100%; max-width: 760px; }
-.use-free { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.use-free { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-2); white-space: nowrap; }
 .use-set > .way-add { margin: 4px 0 8px -8px; }
 
 /* trying a line */
 .try-ways { display: grid; margin: 10px 0 0; padding: 0; list-style: none; }
-.try-way { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; padding: 6px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.try-way { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 32px; padding: 6px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-2); }
 .try-way:last-child { border-bottom: 1px solid var(--line); }
 .try-dot { align-self: center; flex: none; width: 10px; height: 10px; border: 2px solid var(--line-strong); border-radius: 50%; }
 .try-way:not(.is-taken) .typed-arg { color: inherit; }
@@ -339,7 +339,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
   .way-head > .block-menu { display: block; margin-left: auto; }
   .way-set { margin-left: calc(var(--half) + 21px); }
   .use-args { gap: 14px; }
-  .use-arg { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 32px; }
+  .use-arg { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--control-h-sm); }
   .use-arg > .act-off { grid-area: 1 / 3; }
   .use-arg > .use-more { grid-area: 2 / 1 / 3 / 3; }
   .use-arg > .use-free { grid-area: 3 / 1; white-space: normal; }
@@ -351,7 +351,7 @@ button.way-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus
 .flow-chip-icon.is-drawn::before { content: none; }
 .flow-chip-icon.is-drawn > svg { display: block; width: 100%; height: 100%; }
 .sim-way { margin: 6px 0 0; }
-.sim-way-words { margin: 0 0 2px; color: var(--muted); font-size: 13px; }
+.sim-way-words { margin: 0 0 2px; color: var(--muted); font-size: var(--fs-2); }
 .sim-way-words > .way-key + strong { margin-left: .4em; }
 .sim-way .preview-sim-steps { margin-bottom: 0; }
 

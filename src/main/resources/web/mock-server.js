@@ -264,11 +264,22 @@ function traceHead(lines, depth, name, entry) {
   lines.push(traceLine(depth, "INFO", "preview.flow.scope", { scope: { key: proxy ? "preview.scope.proxy" : "preview.scope.player", params: {} } }, "scope: " + (proxy ? "proxy (no player)" : "player")));
   if (entry.cooldown) lines.push(traceLine(depth, "INFO", "preview.dry.limits", { list: "cooldown " + entry.cooldown }, "limits: cooldown " + entry.cooldown + " (not evaluated: the dry run reads no state)"));
 }
+function asked(one, raw, facts) {
+  var asks = branches.asks(raw, facts || {}, one.state);
+  if (asks.length) one.asks = asks;
+  return one;
+}
 function traceBody(lines, depth, name, entry, started, path, facts) {
   var raw = entry.conditions || entry.proxy_conditions || [];
   var conditions = traceLine(depth, "PASS", "preview.dry.conditions", { shape: raw.length ? JSON.stringify(raw) : "(always)", result: "PASS" }, "conditions: PASS");
   conditions.conditions = raw;
+  // what only the person can answer: a variable, a chance
+  var open = raw.some(function (one) { return one.var || one.chance; }) ? branches.ask(raw.filter(function (one) { return one.var || one.chance; }), facts || {}) : "PASS";
+  conditions.state = open;
+  asked(conditions, raw.filter(function (one) { return one.var || one.chance; }), facts);
   lines.push(conditions);
+  if (open === "UNKNOWN") lines.push(traceLine(depth, "NOT_SIMULATED", "preview.dry.unassumableFacts", { list: "the player's variables" }, "cannot be assumed"));
+  if (open !== "PASS") { lines.push(traceLine(depth, open, "preview.dry.actionsConditions" + (open === "FAIL" ? "Fail" : "Unknown"), { result: open }, "actions: not predicted")); return open; }
   if (!started) { lines.push(traceLine(depth, "UNDETERMINED", "preview.dry.actionsUndetermined", {}, "actions: not predicted (whether this trigger even fires is undetermined)")); return; }
   lines.push(traceLine(depth, "INFO", "preview.dry.actions", {}, "actions (would execute):"));
   traceSteps(lines, depth + 1, name, entry, path, facts);
@@ -287,11 +298,11 @@ function traceSteps(lines, depth, name, entry, path, facts) {
     lines.push(row);
     if (step.action) {
       var only = (step.action.conditions || {})["if"], held = only ? branches.ask(only, facts) : "PASS";
-      if (held === "FAIL") { row.state = "FAIL"; lines.push(Object.assign(traceLine(depth + 1, "FAIL", "preview.dry.leftOut", { shape: JSON.stringify(only) }, "left out"), { conditions: only })); return; }
+      if (held === "FAIL") { row.state = "FAIL"; lines.push(asked(Object.assign(traceLine(depth + 1, "FAIL", "preview.dry.leftOut", { shape: JSON.stringify(only) }, "left out"), { conditions: only }), only, facts)); return; }
       if (step.action.fields.to && type !== "animation") lines.push(traceLine(depth + 1, "INFO", "preview.dry.to", { who: step.action.fields.to }, "for: " + step.action.fields.to));
-      if (held !== "PASS") lines.push(Object.assign(traceLine(depth + 1, held, "preview.dry.maybe", { shape: JSON.stringify(only) }, "only when its conditions hold"), { conditions: only }));
+      if (held !== "PASS" || only && branches.asks(only, facts, "PASS").length) lines.push(asked(Object.assign(traceLine(depth + 1, held, held === "PASS" ? "preview.dry.supposed" : "preview.dry.maybe", { shape: JSON.stringify(only) }, "only when its conditions hold"), { conditions: only }), only, facts));
       branches.traced(step.action, facts).forEach(function (one) {
-        lines.push(Object.assign(traceLine(depth + 1, one.state, one.key, one.params, one.key), one.conditions ? { conditions: one.conditions } : {}));
+        lines.push(asked(Object.assign(traceLine(depth + 1, one.state, one.key, one.params, one.key), one.conditions ? { conditions: one.conditions } : {}), one.conditions, facts));
         if (one.actions && one.state !== "FAIL") traceSteps(lines, depth + 2, name, { actions: one.actions }, path, facts);
       });
     }
@@ -408,7 +419,24 @@ function validate(entry) {
   var errors = feedback.filter(function (f) { return f.level === "ERROR"; }).length;
   return { ok: errors === 0, warnings: feedback.length - errors, feedback: errors || feedback.length ? feedback : [] };
 }
+// M44d: what the definition of a draft was before each of its changes, and what was taken back
+var pasts = { commands: [], triggers: [] }, futures = { commands: [], triggers: [] }, beforeIt = null;
+function stepBack(back) {
+  var from = (back ? pasts : futures)[draftKind], to = (back ? futures : pasts)[draftKind];
+  if (!draft || !from.length) return false;
+  to.push(JSON.stringify(store[draft.kind][draft.name]));
+  store[draft.kind][draft.name] = JSON.parse(from.pop());
+  draft.revision++;
+  draft.clean = !pasts[draftKind].length;
+  if (draft.clean) draft.op = null;
+  if (draft.clean && !futures[draftKind].length) draft = null;
+  return true;
+}
 function touch(kind, name, previousEnabled) {
+  if (beforeIt && beforeIt.kind === kind && beforeIt.name === name) {
+    if (!draft || draft.name !== name) { pasts[kind] = []; }
+    pasts[kind].push(beforeIt.json); futures[kind] = []; beforeIt = null;
+  }
   var e = store[kind][name];
   var sameTarget = draft && draft.kind === kind && draft.name === name;
   var baseEnabled = sameTarget ? draft.baseEnabled : (typeof previousEnabled === "boolean" ? previousEnabled : e.enabled);
@@ -443,7 +471,7 @@ function pub(d) {
     file: d.file, revision: d.revision, state: d.state, kind: d.kind === "commands" ? "command" : "trigger", name: d.name,
     enabled: e ? e.enabled : d.baseEnabled === true,
     enabledChanged: !!e && e.enabled !== d.baseEnabled,
-    restored: d.restored === true
+    restored: d.restored === true, changed: !d.clean, undo: pasts[d.kind].length > 0, redo: futures[d.kind].length > 0
   };
 }
 
@@ -904,50 +932,15 @@ function matchesIfNoneMatch(header, etag) {
   });
 }
 
-// M30: a stand-in for WebServer.handlePlayerHistory: one player's runs across every trigger, each row naming its trigger.
-function mockPlayerHistory(res, player) {
-  var now = Date.now();
-  var lower = String(player).toLowerCase();
-  var all = [
-    { first: now - 20000, last: now - 20000, count: 1, outcome: "ran", trigger: "on-join", event: "join", player: "Alex", message: null, text: null },
-    { first: now - 70000, last: now - 70000, count: 1, outcome: "ran", trigger: "on-first-join", event: "first_join", player: "Alex", message: null, text: null },
-    { first: now - 90000, last: now - 90000, count: 1, outcome: "failed", trigger: "on-join", event: "join", player: "Alex", message: "action connect failed: the server 'lobby' is offline",
-      text: { key: "runtime.history.failed.action", params: { action: "connect", reason: { key: "raw", params: { text: "the server 'lobby' is offline" } } } } },
-    { first: now - 45000, last: now - 45000, count: 3, outcome: "skipped", trigger: "on-join", event: "join", player: "Bea", message: "condition not met: server: [survival]",
-      text: { key: "runtime.history.skipped.conditions", params: { condition: "server: [survival]" } } }
-  ];
-  var entries = all.filter(function (row) { return String(row.player).toLowerCase() === lower; });
-  return send(res, 200, { player: player, available: true, capacity: 5000, since: MOCK_STARTED, total: entries.length, entries: entries });
-}
-
-// M20b: a stand-in for WebServer.handleHistory. on-join has one entry of every outcome; a disabled trigger is not loaded;
-// every other loaded trigger has nothing yet. Texts come as English plus { key, params }, as the plugin sends them.
 var MOCK_STARTED = Date.now() - 3 * 3600 * 1000;
+var many = process.env.VC_MOCK_MANY === "1" ? require(path.join(__dirname, "mock-many.js"))(store) : null;
 var overview = require(path.join(__dirname, "mock-overview.js"))({
+  many: many,
   store: store, players: LIVE_PLAYERS, servers: LIVE_SERVERS, started: MOCK_STARTED, fresh: FRESH, isFresh: isFresh, busy: process.env.VC_MOCK_BUSY === "1", send: send, version: pluginVersion
 });
 var show = require(path.join(__dirname, "mock-show.js"))({ players: LIVE_PLAYERS, send: send, line: line, catalogue: CATALOGUE, proxyWide: proxyWide, pieces: function (action) { return branches.view(action, itemView).pieces; } });
-function mockHistory(res, name, player) {
-  if (player) return mockPlayerHistory(res, player);
-  if (!name) return send(res, 400, { message: "name one trigger: ?trigger= followed by its name (at most 128 characters)" });
-  var entry = store.triggers[name];
-  var loaded = !!entry && entry.enabled !== false;
-  var now = Date.now();
-  function row(ago, count, outcome, player, event, key, params, english) {
-    return { first: now - ago - (count - 1) * 60000, last: now - ago, count: count, outcome: outcome, event: event, player: player,
-      message: english, text: key ? { key: key, params: params } : null };
-  }
-  var entries = name !== "on-join" ? [] : [
-    row(20000, 1, "ran", "Alex", "join", null, null, null),
-    row(45000, 3, "skipped", "Bea", "join", "runtime.history.skipped.conditions", { condition: "server: [survival]" }, "condition not met: server: [survival]"),
-    row(90000, 1, "failed", "Alex", "join", "runtime.history.failed.action", { action: "connect", reason: { key: "raw", params: { text: "the server 'lobby' is offline" } } }, "action connect failed: the server 'lobby' is offline"),
-    row(120000, 2, "skipped", "Cy", "join", "runtime.history.skipped.cooldown", { cooldown: "10m" }, "on cooldown (10m between runs)"),
-    row(300000, 1, "stopped", "Alex", "chain", "runtime.history.stopped.limit", { limit: { key: "log.trigger.limitRuns", params: { count: "100" } }, caller: "on-join" }, "chain.max-runs (100) reached (called by 'on-join'); the rest of this branch did not run"),
-    row(600000, 1, "ran", "Bea", "join", null, null, null)
-  ];
-  return send(res, 200, { trigger: name, available: true, loaded: loaded, events: loaded ? (entry.on || []).slice().sort() : [], capacity: 5000,
-    since: MOCK_STARTED, total: entries.length, entries: entries });
-}
+var backups = require(path.join(__dirname, "mock-backups.js"))({ many: !!many, send: send });
+var history = require(path.join(__dirname, "mock-history.js"))({ store: store, started: MOCK_STARTED, send: send });
 
 function api(req, res, url, session, body) {
   var parts = url.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent); // drop "api"
@@ -955,6 +948,10 @@ function api(req, res, url, session, body) {
   var head = parts[0];
 
   if (head === "draft") {
+    if ((parts[1] === "undo" || parts[1] === "redo") && method === "POST") {
+      if (!stepBack(parts[1] === "undo")) return send(res, 400, { message: "there is nothing to " + parts[1] });
+      return send(res, 200, { draft: pub(draft), validation: draft ? validate(store[draft.kind][draft.name]) : null });
+    }
     if (parts[1] === "discard" && method === "POST") {
       var before = draft && !draft.op && bases[draft.kind];
       if (before && before.name === draft.name) store[draft.kind][draft.name] = JSON.parse(before.json);
@@ -1136,7 +1133,8 @@ function api(req, res, url, session, body) {
       else lines.push(traceLine(0, "NOT_SIMULATED", "preview.dry.eventChain", {}, "event: 'chain' is not an event-start -> NOT_SIMULATED"));
       var waits = { command: "commands", command_done: "commands", chat: "words", plugin_message: "channel", cookie: "cookie" }[assumed], what = waits && [].concat(e[waits] || []).join(", ");
       if (match === "PASS" && what) lines.push(traceLine(0, "INFO", "preview.dry.only." + assumed, { list: what }, "only for: " + what));
-      if (match !== "FAIL") traceBody(lines, 0, name, e, match === "PASS", [name], body);
+      var decided = match !== "FAIL" && traceBody(lines, 0, name, e, match === "PASS", [name], body);
+      if (decided) match = decided;
     }
     return send(res, 200, { name: name, fromDraft: !!(draft && draft.kind === kind && draft.name === name), match: match, lines: lines,
       notes: match === "UNDETERMINED" ? [{ message: "no event was supplied, so the root event match is UNDETERMINED and no action is predicted", text: { key: "preview.dry.noteEventMissing", params: {} } }] : [] });
@@ -1196,7 +1194,7 @@ function api(req, res, url, session, body) {
       if (typeof body.revision !== "number" || Math.floor(body.revision) !== body.revision) return send(res, 400, { message: "'revision' must be a whole number" });
       var currentRevision = targetDraft ? targetDraft.revision : 0;
       if (body.revision !== currentRevision) {
-        return send(res, 409, { message: "the draft changed (you saw revision " + body.revision + ", it is now revision " + currentRevision + "); refresh before editing again",
+        return send(res, 409, { message: "this was changed somewhere else at the same time, in Weditor or in the chat. Open it again to see the newest version, then make your change once more",
           code: "REVISION_CONFLICT", expectedRevision: body.revision, revision: currentRevision, draft: pub(draft) });
       }
     }
@@ -1394,6 +1392,25 @@ function api(req, res, url, session, body) {
 }
 
 // config.yaml, editor.look: what WebServer writes on the body of the page. /__mock/look?grow=0&sliding=false&warning=%23f0f sets it.
+// What is changed in Configs is kept until the server stops, and put into no file
+var configsSaved = {}, configsDraft = null;
+function mockConfigs(session) {
+  // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
+  var cfg = { "state.prune-after": "off", "state.keep-runs": "30d", "chain.max-depth": 100, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true,
+    "editor.look.colors.normal": look.colors.normal, "editor.look.colors.warning": look.colors.warning, "editor.look.colors.critical": look.colors.critical,
+    "editor.look.grow-time": look.grow / 1000 + "s", "editor.look.animations": look.animations, "editor.look.sliding": look.sliding, "editor.look.game-pictures": look.pictures };
+  Object.assign(cfg, configsSaved);
+  var standard = Object.assign({}, cfg, { "editor.look.colors.normal": "auto", "editor.look.colors.warning": "auto", "editor.look.colors.critical": "auto", "editor.look.grow-time": "2.5s", "editor.look.animations": true, "editor.look.sliding": true, "editor.look.game-pictures": true });
+  var all = {}; Object.keys(cfg).forEach(function (k) { all[k] = true; });
+  return { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor" && !draft, canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: !!draft, hasErrors: false, diagnostics: [],
+    look: look, fields: cfg, defaults: standard, effective: cfg, explicit: all, editable: all, draft: configsDraft, web: {},
+    integrations: [
+      { id: "proxy", name: "Velocity", kind: "proxy", state: "active", version: "3.4.0", reason: "", errors: 0, provides: ["%proxy_server_count%", "%proxy_server_online:…%"], dependents: 0, dependentNames: [] },
+      { id: MOCK_ADDON.id, name: MOCK_ADDON.name, kind: "addon", state: MOCK_ADDON.state, version: "1.2.0", reason: "", errors: 0,
+        provides: ["on: quests_plus_quest_done", "quests_plus_has_quest", "%quests_plus_level%"], dependents: 0, dependentNames: [] },
+      { id: "veloauth", name: "VeloAuth", kind: "plugin", state: "absent", version: "", reason: "Not installed; veloauth_auth_success triggers will not run", text: { key: "log.veloauth.notInstalled", params: {} }, errors: 0, provides: ["on: veloauth_auth_success", "auth_method"], dependents: 1, dependentNames: ["welcome-login"] }
+    ] };
+}
 var look = { colors: { normal: "auto", warning: "auto", critical: "auto" }, grow: 2500, animations: true, sliding: true, pictures: !!process.env.VC_MOCK_PICTURES };
 var mockPictures = require("./mock-pictures.js")(process.env.VC_MOCK_PICTURES, FIXTURES); // the game's own pictures: a stand-in, or a folder that the plugin made
 
@@ -1557,6 +1574,7 @@ http.createServer(function (req, res) {
         : (req.headers["x-vc-kind"] === "triggers" ? "triggers" : "commands");
       draft = drafts[draftKind];
       var aimed = /^\/api\/(commands|triggers)\/([^/]+)/.exec(p), aimedAt = aimed && decodeURIComponent(aimed[2]);
+      beforeIt = aimed && req.method !== "GET" && Object.prototype.hasOwnProperty.call(store[draftKind], aimedAt) ? { kind: draftKind, name: aimedAt, json: JSON.stringify(store[draftKind][aimedAt]) } : null;
       if (aimed && req.method !== "GET" && !draft && Object.prototype.hasOwnProperty.call(store[draftKind], aimedAt)) bases[draftKind] = { name: aimedAt, json: JSON.stringify(store[draftKind][aimedAt]) };
       if (p === "/api/session") {
         return send(res, 200, { actor: { console: false, id: "069f3c1a-0000-0000-0000-000000000000" }, csrfToken: session.csrf,
@@ -1574,30 +1592,7 @@ http.createServer(function (req, res) {
       if ((p === "/api/export" || p === "/api/export/plan") && req.method === "GET") return mockExport(res, url, p === "/api/export/plan");
       if (p.indexOf("/api/import/") === 0 && session) return mockImport(req, res, url, p, body, raw, session);
       if (p === "/api/presets" || p.indexOf("/api/presets/") === 0) return presets.handle(req, res, url, p, body, session);
-      if (p === "/api/backups" && req.method === "GET") {
-        // Stand-in for WebServer.handleBackupGroups so the Backups tab can be previewed: two files, one with history.
-        var bkind = url.searchParams.get("kind") === "triggers" ? "triggers" : "commands";
-        var bnow = Date.now();
-        return send(res, 200, { kind: bkind, page: 1, pageSize: 20, pages: 1, total: 2, groups: [
-          { kind: bkind, targetName: "default.yaml", targetPath: bkind + "/default.yaml", targetExists: true, count: 3, newest: bnow - 3600000 },
-          { kind: bkind, targetName: "old.yml", targetPath: bkind + "/old.yml", targetExists: false, count: 1, newest: bnow - 86400000 }
-        ] });
-      }
-      // M24: one file's version history, so the Backups timeline can be drawn and checked (default.yaml: three
-      // versions, the second pinned; old.yml: one version whose file is gone and that cannot be restored)
-      var historyMatch = req.method === "GET" && /^\/api\/backups\/(commands|triggers)\/([^/]+)$/.exec(p);
-      if (historyMatch) {
-        var hkind = historyMatch[1], hname = decodeURIComponent(historyMatch[2]), hnow = Date.now();
-        var hexists = hname === "default.yaml";
-        var hbackups = hexists ? [
-          { id: "a1b2c3d4e5f60718", timestamp: hnow - 3600000, sizeBytes: 2150, restorable: true, protectedSnapshot: false, targetExists: true },
-          { id: "b2c3d4e5f6071829", timestamp: hnow - 86400000 - 3600000, sizeBytes: 2101, restorable: true, protectedSnapshot: true, targetExists: true },
-          { id: "c3d4e5f60718293a", timestamp: hnow - 2 * 86400000, sizeBytes: 1984, restorable: true, protectedSnapshot: false, targetExists: true }
-        ] : [
-          { id: "d4e5f60718293a4b", timestamp: hnow - 86400000, sizeBytes: 512, restorable: false, protectedSnapshot: false, targetExists: false, unavailableReason: "The file no longer exists." }
-        ];
-        return send(res, 200, { kind: hkind, targetName: hname, targetPath: hkind + "/" + hname, page: 1, pageSize: 20, pages: 1, total: hbackups.length, backups: hbackups });
-      }
+      if (p === "/api/backups" || p.indexOf("/api/backups/") === 0) return backups(req, res, url, body, !!session && session.role === "editor");
       if ((p === "/api/overview" || p === "/api/overview/live") && req.method === "GET") return overview.handle(res, p, url.searchParams);
       if (p === "/api/about" && req.method === "GET") {
         var version = pluginVersion();
@@ -1619,22 +1614,18 @@ http.createServer(function (req, res) {
           parameterised: false, example: "message: \"Level %quests_plus_level%\"" }));
         return send(res, 200, reference);
       }
-      if (p === "/api/configs" && req.method === "GET") {
-        // A small stand-in for WebServer.handleConfigs: enough for the Configs tab to draw and be edited in a browser test.
-        var cfg = { "state.prune-after": "off", "chain.max-depth": 100, "chain.max-runs": 100, "chain.retries": 2, "chain.retry-delay": "1s", "editor.backups.max-per-file": 10, "language.default": "en", "language.follow-client": true,
-          "editor.look.colors.normal": look.colors.normal, "editor.look.colors.warning": look.colors.warning, "editor.look.colors.critical": look.colors.critical,
-          "editor.look.grow-time": look.grow / 1000 + "s", "editor.look.animations": look.animations, "editor.look.sliding": look.sliding, "editor.look.game-pictures": look.pictures };
-        var standard = Object.assign({}, cfg, { "editor.look.colors.normal": "auto", "editor.look.colors.warning": "auto", "editor.look.colors.critical": "auto", "editor.look.grow-time": "2.5s", "editor.look.animations": true, "editor.look.sliding": true, "editor.look.game-pictures": false });
-        var all = {}; Object.keys(cfg).forEach(function (k) { all[k] = true; });
-        return send(res, 200, { fingerprint: "mock-config", languages: [{ code: "en", name: "English" }, { code: "vi", name: "Tiếng Việt" }], canEdit: !!session && session.role === "editor" && !draft, canEditPermission: !!session && session.role === "editor", hasDefinitionDraft: !!draft, hasErrors: false, diagnostics: [],
-          look: look, fields: cfg, defaults: standard, effective: cfg, explicit: all, editable: all, draft: null, web: {},
-          integrations: [
-            { id: "proxy", name: "Velocity", kind: "proxy", state: "active", version: "3.4.0", reason: "", errors: 0, provides: ["%proxy_server_count%", "%proxy_server_online:…%"], dependents: 0, dependentNames: [] },
-            { id: MOCK_ADDON.id, name: MOCK_ADDON.name, kind: "addon", state: MOCK_ADDON.state, version: "1.2.0", reason: "Switched off in config.yaml", errors: 0,
-              provides: ["on: quests_plus_quest_done", "quests_plus_has_quest", "%quests_plus_level%"], dependents: 0, dependentNames: [] },
-            { id: "veloauth", name: "VeloAuth", kind: "plugin", state: "absent", version: "", reason: "Not installed; veloauth_auth_success triggers will not run", errors: 0, provides: ["on: veloauth_auth_success", "auth_method"], dependents: 1, dependentNames: ["welcome-login"] }
-          ] });
+      if (p.indexOf("/api/configs/") === 0 && req.method === "POST") {
+        if (!session || session.role !== "editor") return send(res, 403, { message: "Mock: a viewer cannot change Configs" });
+        if (p === "/api/configs/draft") {
+          configsDraft = { revision: (configsDraft ? configsDraft.revision : 0) + 1, fingerprint: body.fingerprint, changes: Object.keys(body.changes || {}).map(function (key) { return { key: key, before: mockConfigs(session).fields[key], after: body.changes[key] }; }) };
+          return send(res, 200, configsDraft);
+        }
+        if (p === "/api/configs/discard") { configsDraft = null; return send(res, 200, {}); }
+        if (!configsDraft) return send(res, 409, { message: "Mock: there is no draft" });
+        if (p === "/api/configs/review") return send(res, 200, Object.assign({ reviewToken: "mock-review" }, configsDraft));
+        if (p === "/api/configs/apply") { configsDraft.changes.forEach(function (one) { configsSaved[one.key] = one.after; }); configsDraft = null; return send(res, 200, { saved: true, diagnostics: [], diagnosticTexts: [], reloadApplied: true, snapshot: mockConfigs(session) }); }
       }
+      if (p === "/api/configs" && req.method === "GET") return send(res, 200, mockConfigs(session));
       if (p === "/api/session/logout") { delete sessions[sid]; return send(res, 200, {}); }
       if (p === "/api/game/pictures") return send(res, 200, mockPictures.status(look.pictures, req.method === "POST"));
       if (p === "/api/game/pictures.png") { res.writeHead(200, { "Content-Type": "image/png" }); return res.end(mockPictures.png()); }
@@ -1643,7 +1634,8 @@ http.createServer(function (req, res) {
       if (p === "/api/show" && req.method === "GET") return session.role === "editor" ? show.who(res) : send(res, 403, { message: "Read-only session." });
       if (p === "/api/show/stop" && req.method === "POST") return show.stop(res, body);
       if (p === "/api/show/try" && req.method === "POST") return session.role === "editor" ? show.tryOut(res, body) : send(res, 403, { message: "Read-only session." });
-      if (p === "/api/history" && req.method === "GET") return mockHistory(res, url.searchParams.get("trigger"), url.searchParams.get("player"));
+      if (p === "/api/history" && req.method === "GET") return history.history(res, url.searchParams);
+      if (p === "/api/links" && req.method === "GET") return history.links(res, store);
       // whether a server can run commands for the proxy: the lobby can, the others have not got the plugin
       if (p === "/api/live/server") return send(res, 200, url.searchParams.get("name") === "lobby" ? { state: "RAN", message: "it answers" } : { state: "NO_SERVER", message: "it does not answer" });
       if (p === "/api/live") return send(res, 200, { available: true, servers: LIVE_SERVERS, players: Object.keys(LIVE_PLAYERS).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }), onlinePlayers: Object.keys(LIVE_PLAYERS).length });

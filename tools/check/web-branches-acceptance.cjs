@@ -187,7 +187,7 @@ async function run(id, port) {
     await page.waitForSelector("#action-field-message");
     say(await page.inputValue("#action-field-message") === "<aqua>hello hub", "and opens there again");
     await look("an action in a branch", true);
-    await page.locator(third + " .act-form > .form-actions button").nth(1).click();
+    await page.locator(third + " .act-form .action-submit").click(); // "Done": it is kept already
     await page.waitForSelector("#action-field-message", { state: "detached" });
 
     // ---- its tools
@@ -265,7 +265,7 @@ async function run(id, port) {
     await page.waitForFunction(function () { return document.querySelector(".act-server.is-absent"); });
     say(true, "whether the server that is named can run commands is told while it is typed");
     await look("a server", true);
-    await page.locator(shop + " .act-form > .form-actions button").nth(1).click();
+    await page.locator(shop + " .act-form .action-submit").click();
     if (await page.locator(".confirm-dialog").count()) await confirmed();
 
     // ---- a repeat that ends itself
@@ -294,13 +294,13 @@ async function run(id, port) {
     await page.waitForSelector("#dryrun-run");
     await page.locator("#dryrun-run").click();
     await page.waitForSelector(".dryrun-card .dryrun-branches");
-    var tried = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll(".dryrun-body-lines > .dryrun-steps > li:nth-child(2) > .dryrun-called > .dryrun-branches > li > .dryrun-branch"), function (n) { return n.querySelector(".dryrun-mark").className.replace("dryrun-mark is-", "") + " " + n.innerText.replace(/\s+/g, " "); }); });
+    var tried = await page.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll(".dryrun-card > .dryrun-steps > li:nth-child(2) > .dryrun-called > .dryrun-branches > li > .dryrun-branch"), function (n) { return /is-(\w+)/.exec(n.querySelector(".dryrun-mark").className)[1] + " " + n.innerText.replace(/\s+/g, " "); }); });
     say(tried.length === 1 && /^pass .*network\.gold/.test(tried[0]), "with every permission it goes the first way and says no more of the others", tried);
     await choose("dryrun-permissions-mode", "none").catch(function () {});
     await page.evaluate(function () { var s = document.querySelector("#dryrun-body select"); s.value = "none"; s.dispatchEvent(new Event("change", { bubbles: true })); });
     await page.locator("#dryrun-run").click();
     await page.waitForSelector(".dryrun-branch.is-off");
-    tried = await page.evaluate(function () { return { marks: Array.prototype.map.call(document.querySelectorAll(".dryrun-branch > .dryrun-mark"), function (n) { return n.className.replace("dryrun-mark is-", ""); }), rows: document.querySelectorAll(".dryrun-branch.is-off + .dryrun-called").length }; });
+    tried = await page.evaluate(function () { return { marks: Array.prototype.map.call(document.querySelectorAll(".dryrun-branch > .dryrun-mark"), function (n) { return /is-(\w+)/.exec(n.className)[1]; }), rows: document.querySelectorAll(".dryrun-branch.is-off + .dryrun-called").length }; });
     say(tried.marks.slice(0, 4).join() === "fail,unsure,unsure,plain" && !tried.rows, "without it that way is closed, and those nobody can tell stay open", tried);
     await look("trying it", true);
 

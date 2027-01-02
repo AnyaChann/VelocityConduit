@@ -91,6 +91,10 @@ public final class M40OverviewCheck {
       section("summer time, against the real clock of the triggers", M40OverviewCheck::summerTime);
       section("the page", M40OverviewCheck::page);
       section("the numbers alone", M40OverviewCheck::numbers);
+      section("M44d: a day, a week, a month", M40OverviewCheck::spans);
+      section("M44d: commands that were used", M40OverviewCheck::used);
+      section("M44d: recent runs", M40OverviewCheck::recent);
+      section("M44d: all links at once", M40OverviewCheck::links);
       section("what kept the plugin busy", M40OverviewCheck::load);
       section("who may ask", M40OverviewCheck::permission);
       section("a page left open", M40OverviewCheck::leftOpen);
@@ -358,7 +362,9 @@ public final class M40OverviewCheck {
          }
 
          JsonObject later = web.live(one);
-         check(later.getAsJsonArray("next").size() == 1 && later.getAsJsonArray("next").get(0).getAsJsonObject().get("at").getAsLong() == START + HOUR + DAY, "a schedule that ran has a new time, the interval needs none " + later.get("next"));
+         check(later.has("findings") && !later.get("state").equals(one.get("state")), "M44d: with the next hour some runs are too old, so everything is sent again");
+         JsonArray next = web.get("/api/overview/live?state=" + later.get("state").getAsString() + "&since=" + (START + HOUR - 1000L)).getAsJsonArray("next");
+         check(next.size() == 1 && next.get(0).getAsJsonObject().get("at").getAsLong() == START + HOUR + DAY, "a schedule that ran has a new time, the interval needs none " + next);
 
          web.loads.incrementAndGet();
          JsonObject loaded = web.live(later);
@@ -381,6 +387,88 @@ public final class M40OverviewCheck {
             JsonObject answer = web.get("/api/overview/live?state=" + state + since);
             check(!answer.has("findings") && web.runs(answer).contains("hello 1/0"), "an impossible moment means everything so far: '" + since + "'");
          }
+      }
+   }
+
+   private static void spans() throws Exception {
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE))) {
+         web.now.set(START + 3 * DAY);
+         ran(web.history, "hello");
+         web.now.set(START + 12 * DAY);
+         web.signIn();
+         ran(web.history, "vote");
+         check(web.runs(web.get("/api/overview")).contains("1 runs, 0 failed, [vote 1/0]"), "24 hours, when nobody says how long: " + web.runs(web.get("/api/overview")));
+         String month = web.runs(web.get("/api/overview?span=30d"));
+         check(web.runs(web.get("/api/overview?span=7d")).startsWith("since " + 5 * DAY + ", 1 runs") && month.startsWith("since 0, 7 runs, 2 failed, [vote 3/1, hello 3/0]"), "7 days and 30 days, which go back to the beginning: " + month);
+         JsonObject page = web.get("/api/overview?span=30d");
+         check(page.getAsJsonObject("runs").get("span").getAsString().equals("30d") && web.live(page).has("findings") && !web.get(web.livePath(page) + "&span=30d").has("findings"), "another time is another page; with its own it stays at the numbers");
+      }
+   }
+
+   private static void used() throws Exception {
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE))) {
+         web.book.onCommand(web.history.counts()::used);
+         works(web, LoadBook.Kind.COMMAND, "shop buy", 10L);
+         works(web, LoadBook.Kind.COMMAND, "shop buy", 10L);
+         web.now.addAndGet(5_000L);
+         works(web, LoadBook.Kind.COMMAND, "gone", 10L);
+         works(web, LoadBook.Kind.TRIGGER, "hello", 10L);
+         JsonObject page = web.get("/api/overview");
+         check(page.get("used").toString().equals("[{\"name\":\"gone\",\"runs\":1,\"last\":" + (START + 5_000L) + ",\"open\":null},{\"name\":\"shop buy\",\"runs\":2,\"last\":" + START + ",\"open\":\"shop\"}]")
+            && web.runs(page).startsWith("since 0, 5 runs"), "the commands that were used, apart from the runs of the triggers: " + page.get("used"));
+         web.now.addAndGet(5_000L);
+         works(web, LoadBook.Kind.COMMAND, "shop buy", 10L);
+         JsonArray lately = web.live(page).getAsJsonArray("used");
+         check(lately.toString().contains("\"shop buy\",\"runs\":3") && web.live(web.live(page)).getAsJsonArray("used").size() == 1, "and while the page is open only what was used since " + lately);
+      }
+   }
+
+   private static void recent() throws Exception {
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE))) {
+         for (int i = 0; i < 120; i++) web.history.record("hello", id(i), "Player_" + i, "join", i % 4 == 0 ? RunHistory.Outcome.SKIPPED : RunHistory.Outcome.RAN, i % 4 == 0 ? Text.raw("no") : null);
+         JsonObject all = web.get("/api/history?trigger=hello");
+         check(all.getAsJsonArray("entries").size() == 50 && all.get("total").getAsInt() == 121 && all.get("counts").toString().equals("{\"ran\":92,\"failed\":0,\"skipped\":30,\"stopped\":0}"), "50 lines, how many there are, and how often each outcome came " + all.get("counts"));
+         JsonObject skipped = web.get("/api/history?trigger=hello&outcome=skipped&limit=20");
+         check(skipped.getAsJsonArray("entries").size() == 20 && skipped.get("total").getAsInt() == 30 && skipped.get("counts").equals(all.get("counts")), "only one outcome, as many as are wanted, and the same counts");
+         check(web.get("/api/history?trigger=hello&limit=99999").getAsJsonArray("entries").size() == 121 && web.get("/api/history?trigger=hello&limit=0").getAsJsonArray("entries").size() == 1 && web.get("/api/history?trigger=hello&limit=x").getAsJsonArray("entries").size() == 50, "a limit that is none");
+         web.now.set(START + 2 * DAY);
+         web.signIn();
+         ran(web.history, "hello");
+         JsonObject day = web.get("/api/history?trigger=hello&span=24h"), week = web.get("/api/history?trigger=hello&span=7d");
+         check(day.get("total").getAsInt() == 1 && day.getAsJsonObject("counts").get("ran").getAsInt() == 1 && week.get("total").getAsInt() == 121 && week.getAsJsonObject("counts").get("ran").getAsInt() == 93, "and only those of a time: " + day.get("counts") + " " + week.get("counts"));
+         JsonObject one = web.get("/api/history?player=Player_5&span=7d");
+         check(one.get("total").getAsInt() == 1 && one.getAsJsonArray("entries").get(0).getAsJsonObject().get("trigger").getAsString().equals("hello") && one.getAsJsonObject("counts").get("ran").getAsInt() == 1 && !one.toString().contains(id(5).toString()), "of one player in the same way, without the id");
+         check(web.send("GET", "/api/history").statusCode() == 400 && web.send("GET", "/api/history?player=" + "x".repeat(65)).statusCode() == 400, "a question without a name is refused");
+      }
+   }
+
+   private static void links() throws Exception {
+      String network = """
+         first: {on: [join, chain], then: [second, Third], actions: [{type: message, message: hi}, {type: run_random, triggers: [second, gone]}]}
+         second: {on: chain, enabled: false, actions: [{type: if, if: [{online: true}], actions: [{type: run_trigger, trigger: first}]}], on_failure: [{type: run-trigger, trigger: third}]}
+         third: {on: chain, actions: [{type: message, message: third}]}
+         """;
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE), network, 0, List.of())) {
+         JsonObject links = web.get("/api/links");
+         check(links.get("commands").toString().equals("[]") && links.getAsJsonArray("triggers").size() == 3, "every trigger, and no command that starts none");
+         check(links.getAsJsonArray("triggers").get(0).toString().equals("{\"name\":\"first\",\"file\":\"triggers/network.yml\",\"enabled\":true,\"events\":[\"join\",\"chain\"],\"out\":[{\"name\":\"second\",\"relation\":\"run_random\",\"action\":2},"
+            + "{\"name\":\"gone\",\"relation\":\"run_random\",\"action\":2},{\"name\":\"second\",\"relation\":\"then\"},{\"name\":\"Third\",\"relation\":\"then\"}]}"), "what it starts, as it is written, its actions first: " + links.getAsJsonArray("triggers").get(0));
+         check(links.getAsJsonArray("triggers").get(1).toString().endsWith("\"enabled\":false,\"events\":[\"chain\"],\"out\":[{\"name\":\"first\",\"relation\":\"run_trigger\",\"action\":1},{\"name\":\"third\",\"relation\":\"run_trigger\",\"action\":1,\"slot\":\"on_failure\"}]}"),
+            "also from inside a branch and from its other lists: " + links.getAsJsonArray("triggers").get(1));
+         check(web.send("POST", "/api/links").statusCode() >= 400, "it can only be read");
+      }
+
+      StringBuilder many = new StringBuilder();
+      for (int i = 0; i < 1_000; i++) many.append("network-trigger-").append(i).append(": {on: [chain], then: [network-trigger-").append((i + 1) % 1_000).append("], actions: [{type: run_trigger, trigger: network-trigger-").append(i * 7 % 1_000).append("}]}\n");
+      try (Web web = new Web(Set.of(EditorPermission.BROWSE), many.toString(), 0, List.of())) {
+         String body = web.send("GET", "/api/links").body();
+         double took = median(web, "/api/links", 9);
+         // about 15 ms here
+         check(json(web.send("GET", "/api/links")).getAsJsonArray("triggers").size() == 1_000 && body.length() < 400_000 && took < 1000, String.format(java.util.Locale.ROOT, "1,000 triggers in one answer: %d kB in %.1f ms", body.length() / 1000, took));
+      }
+
+      try (Web web = new Web(Set.of())) {
+         check(web.send("GET", "/api/links").statusCode() == 403 && web.send("GET", "/api/history?trigger=hello").statusCode() == 403, "not without the permission to look");
       }
    }
 
@@ -514,6 +602,8 @@ public final class M40OverviewCheck {
       final WebServer server;
       final HttpClient client = HttpClient.newHttpClient();
       String cookie;
+      private WebSessions sessions;
+      private UUID person;
 
       Web(Set<String> permissions) throws Exception {
          this(permissions, NETWORK, 7, null);
@@ -572,6 +662,11 @@ public final class M40OverviewCheck {
                }
 
                @Override
+               public boolean hasCommand(String name) {
+                  return name.equals("shop");
+               }
+
+               @Override
                public LoadNow load() {
                   return LoadNow.of(Web.this.book, new Later.Load(Web.this.behind, 9, 3), (kind, name) -> !name.equals("deleted"));
                }
@@ -588,8 +683,15 @@ public final class M40OverviewCheck {
          }
 
          if (!this.server.start()) throw new IllegalStateException("the web server did not start");
+         this.sessions = sessions;
+         this.person = person;
+         this.signIn();
+      }
+
+      /** Also after so much time that the last session is over. */
+      void signIn() throws Exception {
          HttpRequest redeem = HttpRequest.newBuilder(this.uri("/api/session/redeem")).header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString("{\"pairingToken\":\"" + sessions.startPairing(person) + "\"}")).build();
+            .POST(HttpRequest.BodyPublishers.ofString("{\"pairingToken\":\"" + this.sessions.startPairing(this.person) + "\"}")).build();
          this.cookie = this.client.send(redeem, HttpResponse.BodyHandlers.ofString()).headers().firstValue("set-cookie").orElse("").split(";")[0];
       }
 

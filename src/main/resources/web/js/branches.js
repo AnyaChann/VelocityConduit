@@ -55,7 +55,7 @@ function conditionEditor(key, raw, place, changed) {
   return editor;
 }
 function firstCondition(editor) { // the way to the first one stands open at once
-  var add = editor.querySelector(".trigger-condition-actions .add-link");
+  var add = editor.querySelector(".trigger-condition-actions > .way-add");
   if (add && !editor._conditionValue.length) add.click();
 }
 
@@ -311,7 +311,8 @@ var MORE_LOOKS = { to: ["users", "ui.whom.title"], "if": ["filter", "ui.branch.o
 function moreLabel(spec) { return MORE_LOOKS[spec.key] ? t(MORE_LOOKS[spec.key][1]) : fieldLabel(spec); }
 
 // stored: { fields, conditions } of the action, or null for a new one
-function actMore(specs, stored, place) {
+// changed(): told when something is chosen or taken away that no field of it says itself
+function actMore(specs, stored, place, changed) {
   var rows = el("div", { class: "field-inputs" }), links = el("div", { class: "act-more-links" }), node = el("div", { class: "act-more" }, [rows, links]), alone = placeAlone(place);
   var values = Object.create(null), shown = Object.create(null), editors = Object.create(null), before;
   specs = specs.filter(function (spec) { return isMoreSpec(spec) && !isActionLists(spec); });
@@ -325,7 +326,7 @@ function actMore(specs, stored, place) {
     });
   }
   function takeAway(spec) {
-    var button = iconButton("close", t("ui.branch.takeAway", { field: moreLabel(spec) }), false, function () { shown[spec.key] = false; values[spec.key] = tall(spec) ? [] : ""; slideBox(rows, draw); var link = links.querySelector("[data-more='" + spec.key + "']"); if (link) link.focus({ preventScroll: true }); });
+    var button = iconButton("close", t("ui.branch.takeAway", { field: moreLabel(spec) }), false, function () { shown[spec.key] = false; values[spec.key] = tall(spec) ? [] : ""; slideBox(rows, draw); var link = links.querySelector("[data-more='" + spec.key + "']"); if (link) link.focus({ preventScroll: true }); changed(); });
     button.classList.add("act-off");
     return button;
   }
@@ -340,7 +341,7 @@ function actMore(specs, stored, place) {
       var control;
       if (tall(spec)) {
         // the players of a "for each" are asked one by one
-        var editor = conditionEditor("act-" + spec.key, values[spec.key], spec.key === "matching" ? { player: true } : place, function (conditions) { values[spec.key] = conditions; });
+        var editor = conditionEditor("act-" + spec.key, values[spec.key], spec.key === "matching" ? { player: true } : place, function (conditions, whole) { values[spec.key] = conditions; if (whole) changed(); });
         editors[spec.key] = editor;
         control = el("div", { class: "field-control act-if" }, [editor || el("p", { class: "muted small", text: t("ui.subcommandEditor.keptAsStoredNot", { key: moreLabel(spec) }) }), needs(spec) || !editor ? null : takeAway(spec)]);
       } else if (spec.suggest === "recipients") {
@@ -360,7 +361,7 @@ function actMore(specs, stored, place) {
   function show(key) {
     var spec = specs.filter(function (one) { return one.key === key; })[0], first;
     if (!spec) return;
-    if (!shown[key]) { shown[key] = true; if (isBooleanSpec(spec)) values[key] = "true"; if (rows.hidden) { draw(); slideIn(rows); } else slideBox(rows, draw); }
+    if (!shown[key]) { shown[key] = true; if (isBooleanSpec(spec)) { values[key] = "true"; changed(); } if (rows.hidden) { draw(); slideIn(rows); } else slideBox(rows, draw); }
     if (editors[key]) { if (values[key].length) first = editors[key].querySelector(".select-trigger, input"); else firstCondition(editors[key]); }
     else first = document.getElementById(actionFieldId(key) + "-who-control") || document.getElementById(actionFieldId(key) + "-control") || actionControl(key);
     if (first) first.focus({ preventScroll: true });
@@ -381,6 +382,7 @@ function actMore(specs, stored, place) {
     node: node, show: show, read: read,
     begin: function () { var spec = specs.filter(needs)[0]; if (spec) show(spec.key); },
     changed: function () { return JSON.stringify(read(true)) !== before; },
+    kept: function () { before = JSON.stringify(read(true)); },
     take: function (typed) { // what was typed for another kind, or before the page was drawn again
       specs.forEach(function (spec) { var value = (typed || {})[spec.key]; if (value !== undefined && Array.isArray(value) === tall(spec)) { values[spec.key] = value; shown[spec.key] = needs(spec) || value.length > 0; } });
       draw();
@@ -389,7 +391,7 @@ function actMore(specs, stored, place) {
       for (var i = 0; i < specs.length; i++) {
         var spec = specs[i], editor = editors[spec.key];
         if (tall(spec) && editor && (needs(spec) && !values[spec.key].length || !editor._isWhole())) {
-          return { words: values[spec.key].length ? t("ui.branch.conditionMissing") : t("ui.updateActionFormValidity.required", { key: moreLabel(spec) }), at: Array.prototype.filter.call(editor.querySelectorAll("input"), function (input) { return !input.value.trim() && input.offsetHeight; })[0] || editor.querySelector(".select-trigger, .add-link") };
+          return { words: values[spec.key].length ? t("ui.branch.conditionMissing") : t("ui.updateActionFormValidity.required", { key: moreLabel(spec) }), at: Array.prototype.filter.call(editor.querySelectorAll("input"), function (input) { return !input.value.trim() && input.offsetHeight; })[0] || editor.querySelector(".select-trigger, .way-add") };
         }
         if (spec.suggest === "recipients" && shown[spec.key] && !values[spec.key]) return { words: t("ui.branch.nameMissing"), at: document.getElementById(actionFieldId(spec.key) + "-name") };
       }

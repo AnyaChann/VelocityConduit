@@ -1,6 +1,7 @@
 package com.bachcter.velocityconduit.integration;
 
 import com.bachcter.velocityconduit.i18n.Messages;
+import com.bachcter.velocityconduit.i18n.Text;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -58,9 +59,9 @@ public final class IntegrationManager {
       volatile IntegrationState found = IntegrationState.ABSENT;
       volatile String version = "";
       volatile String foundVersion = "";
-      volatile String reason = "";
+      volatile Text words = Text.raw("");
       /** M33a: what discovery said (for an active one, how it is followed), restored when the error limit re-admits it. */
-      volatile String foundReason = "";
+      volatile Text foundWords = Text.raw("");
       volatile String lastError = "";
       volatile boolean tripped;
       volatile long lastLogged = Long.MIN_VALUE;
@@ -73,7 +74,7 @@ public final class IntegrationManager {
 
       IntegrationReport report() {
          return new IntegrationReport(
-            this.integration.id(), this.integration.displayName(), this.integration.kind(), this.state, this.version, this.reason,
+            this.integration.id(), this.integration.displayName(), this.integration.kind(), this.state, this.version, this.words,
             this.errors.get(), this.lastError
          );
       }
@@ -197,8 +198,8 @@ public final class IntegrationManager {
             entry.found = found.state();
             entry.version = found.version();
             entry.foundVersion = found.version();
-            entry.reason = found.reason();
-            entry.foundReason = found.reason();
+            entry.words = found.words();
+            entry.foundWords = found.words();
          } catch (Exception | LinkageError e) {
             this.fail(entry, "discover", e);
          }
@@ -230,7 +231,7 @@ public final class IntegrationManager {
             trial.build();
          } catch (Exception | LinkageError e) {
             entry.state = IntegrationState.INCOMPATIBLE;
-            entry.reason = String.valueOf(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            entry.words = why(e);
             this.recordError(entry, Messages.server("log.integration.rejected", "name", entry.integration.displayName()), e);
             continue;
          }
@@ -453,7 +454,7 @@ public final class IntegrationManager {
 
             entry.tripped = false;
             entry.state = IntegrationState.ACTIVE;
-            entry.reason = entry.foundReason;
+            entry.words = entry.foundWords;
             rearmed.add(entry.integration.id());
          }
 
@@ -479,9 +480,13 @@ public final class IntegrationManager {
       return new CheckResult(changes, modeChanges, rearmed);
    }
 
+   private static Text why(Throwable error) {
+      return error.getMessage() == null ? Text.raw(error.getClass().getSimpleName()) : Text.of(error);
+   }
+
    private void fail(Entry entry, String phase, Throwable error) {
       entry.state = IntegrationState.FAILED;
-      entry.reason = String.valueOf(error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+      entry.words = why(error);
       this.recordError(entry, Messages.server("log.integration.failed", "name", entry.integration.displayName(), "phase", phase), error);
    }
 
@@ -505,8 +510,8 @@ public final class IntegrationManager {
          if (threshold > 0 && entry.window.size() >= threshold && entry.state == IntegrationState.ACTIVE) {
             entry.state = IntegrationState.FAILED;
             entry.tripped = true;
-            entry.reason = Messages.server("log.integration.tripped", "name", entry.integration.displayName(), "count", entry.window.size());
-            this.safeLog(entry.reason, null);
+            entry.words = Text.of("log.integration.tripped", "name", entry.integration.displayName(), "count", entry.window.size());
+            this.safeLog(Messages.server(entry.words), null);
          }
       }
 

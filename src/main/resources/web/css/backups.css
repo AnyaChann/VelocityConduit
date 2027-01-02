@@ -1,15 +1,14 @@
 /* Backups: the files, their versions, and one version beside the file. */
 :is(.explorer-pane, .backups-pane) > .list { padding-bottom: 48px; scroll-padding-bottom: 48px; }
-.list-head[data-search="over"][data-finding] .list-tools > :is(.list-tool, .backups-kinds) { --late: .18s; opacity: 0; transform: translateX(-6px) scale(.6); transition: opacity .13s ease var(--late), transform .13s ease var(--late); }
+.list-head[data-search="over"][data-finding] .list-tools > :is(.list-tool, .list-view-menu, .backups-kinds) { --late: .18s; opacity: 0; transform: translateX(-6px) scale(.6); transition: opacity .13s ease var(--late), transform .13s ease var(--late); }
 .skeleton:is(.row-skeleton, .backup-skeleton) { --bar: var(--panel-2); --shine: var(--panel-3); }
 .review .backup-changes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 8px; }
-.review .backup-changes-head h3 { margin: 0; }
-.primary, .link, .switch, .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview, .backups-kind, .backup-row, .event-choice, .select-option, .dependency-target {
+.primary, .link, .switch, .tab, .tab-help, .tab-recovery, .tab-configs, .tab-overview, .backups-kind, .backup-version, .event-choice, .select-option {
   transition-property: background-color, border-color, color, box-shadow, transform, opacity;
   transition-duration: .14s;
   transition-timing-function: ease;
 }
-.backups-kind:active:not(:disabled), .backup-row:active:not(:disabled) { transform: scale(.99); }
+.backups-kind:active:not(:disabled) { transform: scale(.99); }
 
 /* Backups reuse the Explorer/detail two-pane layout of Commands and Triggers. */
 .backups { margin: 0; animation: vc-fade .24s ease both; }
@@ -34,16 +33,16 @@
   background: var(--panel);
   border-right: 1px solid var(--line);
 }
-.backups-columns > .backups-detail { padding-top: 22px; scroll-margin-top: 12px; }
+.backups-columns > .backups-detail { position: relative; padding: 22px 32px 32px 20px; scroll-margin-top: 12px; }
 @media (max-width: 820px) {
   .backups-columns { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .backups-pane { position: relative; top: 0; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .backups-columns > .backups-detail { padding: 18px 16px 24px 12px; }
 }
-.backups h3 { margin: 20px 0 8px; font-size: 14px; }
 
 /* Which files: two tabs in the row over the list, with the same mark as the tabs of a definition */
 .backups-kinds { display: flex; flex: 0 1 auto; min-width: 0; height: 100%; padding-left: 8px; }
-.backups-kind { position: relative; flex: 0 1 auto; min-width: 0; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 550; white-space: nowrap; cursor: pointer; }
+.backups-kind { position: relative; flex: 0 1 auto; min-width: 0; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: var(--fs-2); font-weight: 550; white-space: nowrap; cursor: pointer; }
 .backups-kind:hover { color: var(--text); }
 .backups-kind.active { color: var(--text); }
 .backups-kind:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
@@ -51,120 +50,52 @@
 .backup-file-copy { display: grid; flex: 1 1 0; min-width: 0; gap: 1px; }
 .backup-file-copy .explorer-label { flex: none; }
 .backup-file-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.backup-file .explorer-count { min-width: 22px; padding: 0 6px; text-align: center; font-size: 11.5px; line-height: 16px; }
+.backup-file-sub { color: var(--muted); font-size: var(--fs-2); }
+.backup-file-sub.is-warn { color: var(--warn-fg); }
+/* each hangs from the line that comes down from the head of the list (js/lanes.js, drawBackupFiles) */
+#backups-groups { position: relative; }
+.backup-group { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 14px; }
+.backup-group > .backup-file { flex: 1 1 0; }
+.backups-more { padding-left: 36px; }
 .backups-list-note, .backups-list-error { padding: 8px 6px; }
-.backups-pager-item .backups-pager { margin: 8px 0 2px; justify-content: space-between; }
 .backups-empty p { margin: 0 0 8px; }
-.backup-list { list-style: none; margin: 0; padding: 0; }
-.backup-item, .backup-group { min-width: 0; }
-.backup-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  width: 100%;
-  margin: 0;
-  padding: 10px 12px;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.backup-row:hover { background: var(--panel-3); }
-.backup-row.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
-.backup-row.unavailable { color: var(--muted); }
-.backup-when { min-width: 74px; font-variant-numeric: tabular-nums; font-weight: 550; }
-.backups-pager { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
-.backup-meta { list-style: none; margin: 8px 0; padding: 0; }
-.backup-meta li { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; }
-.backup-meta li > .muted:first-child { flex: 0 0 104px; }
+
+/* One file: its name, and its versions on the line of the page (js/lanes.js) */
+.backups-title { margin: 0 0 14px 40px; }
+.backups-title h2 { margin: 0; font-size: var(--fs-5); font-weight: 650; line-height: 28px; overflow-wrap: anywhere; }
+.backups-title p { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 2px; overflow-wrap: anywhere; }
+.backups-none { margin-left: 40px; }
+.backup-versions > .ln-stop > .ln-head { gap: 16px; }
+.backup-versions > .ln-stop > .ln-head > .ln-knot { margin: 0 calc(12px - var(--k)); }
+.backups-live { margin-bottom: 6px; }
+.backups-live strong { font-size: var(--fs-3); font-weight: 650; }
+.backup-dayrow { margin-top: 6px; }
+.backup-day { color: var(--muted); font-size: var(--fs-2); font-weight: 600; }
+.backup-version { display: flex; flex: 1 1 0; align-items: center; gap: 12px; min-width: 0; min-height: 40px; margin-left: -10px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; font-size: var(--fs-3); text-align: left; cursor: pointer; }
+.backup-version:hover { background: var(--panel-2); }
+.backup-version:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.backup-when { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+.backup-rel { overflow: hidden; min-width: 0; color: var(--muted); font-size: var(--fs-2); text-overflow: ellipsis; white-space: nowrap; }
+.backup-ref { flex: none; color: var(--muted); font-size: var(--fs-1); }
+.backup-size { flex: none; width: 64px; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.backup-why, .backup-opened { margin-left: 40px; }
+.backup-why { margin-bottom: 8px; }
+.backup-opened { padding: 2px 0 20px; }
+.backup-opened h3 { margin: 0; font-size: var(--fs-3); font-weight: 650; }
+.backup-opened .ln-side { max-width: 90ch; }
+.backup-changes-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin: 6px 0 8px; }
+.backup-changes-head h3 { margin: 0; }
+.backup-opened pre.diff { max-height: 320px; margin: 0; padding: 8px 0; overflow: auto; border: 0; border-radius: var(--radius-sm); background: var(--bg); font-size: var(--fs-1); line-height: 1.55; white-space: pre; }
+.backup-opened pre.diff .diff-line { min-width: max-content; }
+.backup-refused { margin: 10px 0 6px; }
+.backup-opened .ln-buttons { margin-top: 12px; }
+.link.page-tool.is-danger, .link.page-tool.is-danger > .btn-icon { color: var(--danger-text); }
 
 /* Console confirmation hand-off */
-.backup-restore-panel { margin-top: 16px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); border-color: rgba(var(--accent-rgb), .45); background: var(--panel-2); scroll-margin-bottom: 12px; }
-.backup-history-caption { margin: 4px 0 12px; }
-
-/* A single-file timeline: the live file is HEAD, with retained snapshots connected below it. */
-.backup-timeline-list { position: relative; isolation: isolate; padding: 0; margin: 0; }
-.backup-timeline-list::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  left: calc(18px - var(--wire-w) / 2);
-  top: 28px;
-  bottom: 26px;
-  width: var(--wire-w);
-  pointer-events: none;
-  background: var(--wire-plain);
-}
-.backup-timeline-head, .backup-timeline-item { position: relative; min-width: 0; list-style: none; }
-.backup-timeline-head {
-  display: flex;
-  align-items: center;
-  min-height: 64px;
-  padding: 10px 12px 10px 44px;
-  border-bottom: 1px solid var(--line);
-}
-.backup-timeline-head-copy { display: grid; gap: 4px; min-width: 0; }
-.backup-timeline-head-copy p { margin: 0; }
-.backup-timeline-node {
-  /* its middle is that of the line, at any scale (js/wire-sheet.js); no halo ring: on a selected row it showed as a
-    lighter ring that made the node look larger and off the line */
-  position: absolute;
-  left: calc(18px - var(--stop) / 2);
-  top: calc(50% - var(--stop) / 2);
-  display: block;
-  width: var(--stop);
-  height: var(--stop);
-  border: var(--wire-w) solid var(--off);
-  border-radius: 50%;
-}
-.backup-timeline-node-current { background: var(--ok); }
-.backup-timeline-node-missing { background: var(--warn); border-color: var(--warn); }
-.backup-timeline-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; min-width: 0; }
-.backup-row .backup-timeline-title { align-items: baseline; }
-.backup-timeline-ref { color: var(--muted); font-size: 11px; }
-.backup-timeline-main { display: grid; gap: 5px; min-width: 0; }
-.backup-row.backup-timeline-row {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px 16px;
-  min-height: 52px;
-  padding: 9px 48px 9px 44px;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  cursor: pointer;
-  transition: background .12s ease;
-}
-.backup-row.backup-timeline-row::before {
-  /* border-box like the head node: the global `* { box-sizing }` rule does not reach pseudo-elements, and as
-    content-box the 2px border made this dot 20px wide, centred 2px right of (and below) the line */
-  box-sizing: border-box;
-  content: "";
-  position: absolute;
-  left: calc(18px - var(--stop) / 2);
-  top: calc(50% - var(--stop) / 2);
-  width: var(--stop);
-  height: var(--stop);
-  border: var(--wire-w) solid var(--off);
-  border-radius: 50%;
-  pointer-events: none;
-  transition: background-color .16s ease, border-color .16s ease;
-}
-/* beside the line, not over it */
-.backup-row.backup-timeline-row:hover { background: linear-gradient(90deg, transparent 36px, var(--panel-3) 36px); }
-.backup-row.backup-timeline-row.selected { background: linear-gradient(90deg, transparent 36px, var(--accent-soft) 36px); box-shadow: none; }
-.backup-row.backup-timeline-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.backup-row.backup-timeline-row.unavailable { color: var(--muted); cursor: pointer; }
-.backup-row.backup-timeline-row.unavailable::before { border-color: var(--warn); }
-.backup-timeline-meta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
-.backup-timeline-unavailable { grid-column: 1 / -1; justify-self: start; margin-top: -3px; overflow-wrap: anywhere; }
+.backup-restore-panel { margin-top: 12px; padding: 10px 14px; border-left: 2px solid var(--accent); scroll-margin-bottom: 60px; }
+.backup-restore-panel:empty { display: none; }
+.backup-restore-panel h3 { margin: 0 0 6px; }
+.backup-restore-panel p { margin: 0; }
 
 /* Backups motion: same vocabulary as Commands/Triggers (accent slides in, sections ease in) */
 .backup-file { position: relative; }
@@ -181,7 +112,6 @@
   content: none;
 }
 .backup-file.target-selected::before { transform: scaleY(1); }
-.backup-file .badge { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
 
 /* Pin (star) marker: one gold accent used wherever a version is kept */
 .pin-btn { color: var(--faint); }
@@ -190,99 +120,33 @@
 .pin-btn[aria-pressed="true"] { color: var(--pin); }
 .pin-btn[aria-pressed="true"] svg { fill: currentColor; }
 .pin-btn:active:not(:disabled) svg { transform: scale(.85); }
-.badge.pin { color: var(--pin); border-color: rgba(var(--pin-rgb), .45); background: rgba(var(--pin-rgb), .08); }
 .backup-icon { display: inline-flex; }
-.backup-row.backup-timeline-row.pinned::before { border-color: var(--pin); background: var(--pin); }
-.backup-timeline-item .backup-row-pin { position: absolute; z-index: 3; right: 8px; top: 50%; transform: translateY(-50%); }
-.backup-timeline-item .backup-row-pin:active:not(:disabled) { transform: translateY(-50%); }
-
-/* Snapshot pop-out */
-.backup-dialog {
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 780px);
-  max-height: min(88vh, 860px);
-  background: var(--panel);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 20px 60px rgba(var(--shadow-rgb), .55);
-  animation: vc-pop .2s cubic-bezier(.2, .7, .3, 1) both;
-}
-@supports (height: 100dvh) {
-  .backup-dialog { max-height: min(88dvh, 860px); }
-}
-.backup-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
-.backup-dialog-heading { min-width: 0; }
-.backup-dialog-heading h2 { margin: 0 0 2px; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.backup-dialog-heading p { margin: 0; overflow-wrap: anywhere; }
-.backup-dialog-tools { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
-.backup-dialog-body { flex: 1 1 auto; min-height: 0; padding: 16px 20px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.backup-dialog-body h3 { margin: 18px 0 8px; font-size: 14px; }
-.backup-dialog-body pre.diff {
-  margin: 0;
-  max-height: 320px;
-  padding: 8px 0;
-  overflow: auto;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre;
-}
-.backup-status { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.backup-restore-panel:empty { display: none; }
-.backup-dialog-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel-2); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-.backup-dialog-foot:empty { display: none; }
-.backup-foot-spacer { flex: 1 1 auto; }
-@media (max-width: 640px) {
-  .backup-overlay { padding: 10px; align-items: flex-end; }
-  .backup-dialog { max-height: 92vh; }
-  .backup-dialog-head, .backup-dialog-body, .backup-dialog-foot { padding-left: 14px; padding-right: 14px; }
-  .backup-timeline-unavailable { grid-column: auto; }
-  /* Keep the size beside the time instead of dropping it onto its own line */
-  .backup-row.backup-timeline-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
-  .backup-timeline-meta { justify-content: flex-end; }
+.backup-row-pin { opacity: 0; transition: opacity .14s; }
+:is(.backup-item:is(:hover, .is-open), .backup-item.is-pinned) .backup-row-pin, .backup-row-pin:focus-visible { opacity: 1; }
+@media (hover: none) { .backup-row-pin { opacity: 1; } }
+@media (max-width: 820px) {
+  .backups-title, .backups-none, .backup-opened, .backup-why { margin-left: 36px; }
+  .backup-versions > .ln-stop > .ln-head { gap: 12px; }
+  .backup-ref { display: none; }
+  .backup-row-pin { opacity: 1; }
 }
 .backup-skeleton { height: 44px; margin: 6px 0; list-style: none; }
 .backups-empty { padding: 10px 0; }
-.backups-empty .state-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
-.backups-empty-notes { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.6; max-width: 62ch; }
+.backups-empty .state-title { margin: 0 0 8px; font-size: var(--fs-4); font-weight: 600; }
+.backups-empty-notes { margin: 0; padding-left: 18px; color: var(--muted); font-size: var(--fs-2); line-height: 1.6; max-width: 62ch; }
 .backups-empty-notes li + li { margin-top: 4px; }
 
-/* Timeline: one heading per day, so each row only carries its time */
-.backup-day {
-  position: relative;
-  z-index: 1;
-  list-style: none;
-  padding: 14px 12px 5px 44px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-.backup-rel { color: var(--muted); font-size: 12px; }
-.backup-size { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* Snapshot dialog: change summary, diff that keeps its tint when scrolled sideways, collapsed safety note */
-.backup-dialog-body .backup-changes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 8px; }
-.backup-dialog-body .backup-changes-head h3 { margin: 0; }
-.backup-diff-stat { display: inline-flex; gap: 10px; font-size: 12px; }
+.backup-diff-stat { display: inline-flex; gap: 10px; font-size: var(--fs-1); }
 .backup-diff-stat .add { color: var(--diff-add-text); }
 .backup-diff-stat .del { color: var(--diff-del-text); }
-.backup-dialog-body pre.diff .diff-line { min-width: max-content; }
 .backup-safety { margin: 14px 0 0; }
-.backup-safety summary { color: var(--muted); font-size: 12px; }
+.backup-safety summary { color: var(--muted); font-size: var(--fs-1); }
 .backup-safety summary:hover { color: var(--text); }
 .backup-safety p { margin: 6px 0 0; max-width: 64ch; }
-.backup-restore-panel h3 { margin: 0 0 6px; font-size: 14px; }
-.backup-restore-panel p { margin: 0; }
 .long-page .backups .detail::after { content: none; }
 @media (max-width: 820px) {
   body:has(#workspace:not(.hidden) .backups:not(.hidden))::before { background: var(--panel); }
 }
 .backups-pane .list-head { border-bottom-color: transparent; } /* the line under the kinds is drawn (js/shell-wire.js, drawKindsWire) */
-.backup-timeline-node, .backup-row.backup-timeline-row::before { border-color: var(--wire-plain); background: var(--panel); }
-.backup-timeline-node-current { border-color: var(--wire-b); }
-.backup-row.backup-timeline-row.selected::before { border-color: var(--accent); background: var(--accent); }
 .backup-file.target-selected { background: var(--accent-soft); box-shadow: none; }
 .backups-pane .list-tools { overflow-x: clip; overflow-y: visible; }

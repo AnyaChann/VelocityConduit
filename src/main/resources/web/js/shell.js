@@ -282,6 +282,7 @@ function loadSession() {
     if (saved && saved.collapsedFiles) {
       state.collapsedFiles = Object.create(null);
       saved.collapsedFiles.forEach(function (key) { state.collapsedFiles[key] = true; });
+      (saved.openFiles || []).forEach(function (key) { state.collapsedFiles[key] = false; });
     }
     applySavedDetailRoute(saved);
     state.restoreListScrollTop = saved ? saved.listScrollTop : null;
@@ -705,6 +706,7 @@ function loadList() {
       }
       if (resumeItem) {
         select(resumeItem);
+        if (listIsLong()) revealSelectedInList(); // its file is closed in such a list
       } else {
         // Keep the open detail even when the currently filtered list does not include it.
         state.selected = restoringSelection;

@@ -423,9 +423,10 @@ function renderRecoveryBanner() {
     banner.appendChild(list);
   }
   // Under the tabs, beside the line of the page. Over them that comes down from the switch, and on a narrow page Form | YAML stands there.
-  var anchor = parent.querySelector(configs ? ".configs-head" : ":scope > .detail-tabs-row");
+  var anchor = configs ? null : parent.querySelector(":scope > .detail-tabs-row");
   if (anchor && anchor.nextSibling) parent.insertBefore(banner, anchor.nextSibling);
   else if (anchor) parent.appendChild(banner);
+  else if (configs) parent.querySelector(".config-settings").insertBefore(banner, parent.querySelector(".configs-grid"));
   else parent.insertBefore(banner, parent.firstChild);
 }
 
@@ -641,6 +642,7 @@ function changeOpenKind(kind) {
   if (state.kind === kind) return false;
   rememberSelectionOfKind();
   state.kind = kind;
+  arrangeKind();
   state.items = [];
   state.files = [];
   state.targetFileName = null;
@@ -667,7 +669,7 @@ function readWorkspaceSnapshot() {
     var listScrollTop = typeof saved.listScrollTop === "number" && isFinite(saved.listScrollTop) && saved.listScrollTop >= 0 ? saved.listScrollTop : 0;
     var pageScrollY = typeof saved.pageScrollY === "number" && isFinite(saved.pageScrollY) && saved.pageScrollY >= 0 ? saved.pageScrollY : 0;
     // the Overview's own address names no definition, so an address that does leads there (up to 1.10 it was Check-up)
-    return { kind: route ? route.kind : (saved.kind === "triggers" ? "triggers" : "commands"), query: query, selected: route ? route.selected : selected, helpOpen: saved.helpOpen === true, wikiPage: sanitizeWikiPageId(saved.wikiPage), reviewOpen: saved.reviewOpen === true, configsOpen: saved.configsOpen === true, aboutOpen: saved.aboutOpen === true, overviewOpen: saved.overviewOpen === true && !route || saved.checkupOpen === true, backups: sanitizeBackupsRoute(saved.backups), listScrollTop: listScrollTop, pageScrollY: pageScrollY, collapsedFiles: sanitizeCollapsedFiles(saved.collapsedFiles), detail: sanitizeDetailRoute(saved.detail), selectedByKind: sanitizeSelectedByKind(saved.selectedByKind) };
+    return { kind: route ? route.kind : (saved.kind === "triggers" ? "triggers" : "commands"), query: query, selected: route ? route.selected : selected, helpOpen: saved.helpOpen === true, wikiPage: sanitizeWikiPageId(saved.wikiPage), reviewOpen: saved.reviewOpen === true, configsOpen: saved.configsOpen === true, aboutOpen: saved.aboutOpen === true, overviewOpen: saved.overviewOpen === true && !route || saved.checkupOpen === true, backups: sanitizeBackupsRoute(saved.backups), listScrollTop: listScrollTop, pageScrollY: pageScrollY, collapsedFiles: sanitizeCollapsedFiles(saved.collapsedFiles), openFiles: sanitizeCollapsedFiles(saved.openFiles), detail: sanitizeDetailRoute(saved.detail), selectedByKind: sanitizeSelectedByKind(saved.selectedByKind) };
   } catch (ignored) {
     return route ? { kind: route.kind, query: "", selected: route.selected, helpOpen: false, reviewOpen: false, listScrollTop: 0, pageScrollY: 0 } : null;
   }
@@ -686,7 +688,8 @@ function saveWorkspace() {
     var list = document.getElementById("list");
     window.sessionStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({
       version: 2, kind: state.kind === "triggers" ? "triggers" : "commands",
-      collapsedFiles: Object.keys(state.collapsedFiles || {}).filter(function (key) { return state.collapsedFiles[key]; }).slice(0, 200),
+      collapsedFiles: Object.keys(state.collapsedFiles).filter(function (key) { return state.collapsedFiles[key]; }).slice(0, 200),
+      openFiles: Object.keys(state.collapsedFiles).filter(function (key) { return state.collapsedFiles[key] === false; }).slice(0, 200), // of a long list, which is closed at first
       detail: currentDetailRoute(),
       query: String(state.query || "").slice(0, 256),
       selected: typeof state.selected === "string" ? state.selected.slice(0, 256) : null,
@@ -694,7 +697,7 @@ function saveWorkspace() {
       helpOpen: !!state.helpOpen, wikiPage: state.helpOpen ? wiki.page : null, reviewOpen: !!state.reviewOpen, configsOpen: !!state.configsOpen, aboutOpen: !!state.aboutOpen, overviewOpen: !!state.overviewOpen,
       backups: state.backupsOpen ? {
         open: true, kind: state.backupsKind === "triggers" ? "triggers" : "commands",
-        group: state.backupsGroup ? { kind: state.backupsGroup.kind, targetName: state.backupsGroup.targetName, targetPath: state.backupsGroup.targetPath } : null,
+        group: state.backupsGroup && !state.backupsFirst ? { kind: state.backupsGroup.kind, targetName: state.backupsGroup.targetName, targetPath: state.backupsGroup.targetPath } : null,
         groupsPage: state.backupsGroupsPage, listPage: state.backupsListPage,
         selected: state.backupsSelected || backupsRestoreId || null
       } : null,
@@ -705,7 +708,7 @@ function saveWorkspace() {
 }
 function clearWorkspaceSnapshot() {
   clearRecoveryAll();
-  try { if (window.sessionStorage) window.sessionStorage.removeItem(WORKSPACE_STORAGE_KEY); } catch (ignored) {}
+  try { if (window.sessionStorage) { window.sessionStorage.removeItem(WORKSPACE_STORAGE_KEY); window.sessionStorage.removeItem(JUMP_KEY); jump = { at: 0, all: [], lately: [] }; } } catch (ignored) {}
   try {
     if (history.replaceState && location.hash.indexOf("#vc-workspace=") === 0) {
       history.replaceState(history.state || null, "", location.pathname + location.search);

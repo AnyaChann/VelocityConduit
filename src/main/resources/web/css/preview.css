@@ -11,7 +11,7 @@
 .preview { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; }
 .action-preview h3 + .card { margin-top: 0; }
 .block.card .card-head .preview { padding-top: 2px; }
-.net-banner { position: sticky; top: 0; z-index: 40; padding: 6px 12px; text-align: center; font-size: 13px; background: var(--warn-surface); color: var(--warn-text); border-bottom: 1px solid var(--warn); }
+.net-banner { position: sticky; top: 0; z-index: 40; padding: 6px 12px; text-align: center; font-size: var(--fs-2); background: var(--warn-surface); color: var(--warn-text); border-bottom: 1px solid var(--warn); }
 
 /* Preview fold (post-M13F). */
 .preview-fold { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -22,9 +22,9 @@
 
 /* Preview: what the player gets, step by step (replaces one bordered card per action). */
 .preview-fold .preview-sim h3 { display: none; }
-.preview-sim-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 10px; font-size: 12.5px; }
+.preview-sim-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 10px; font-size: var(--fs-2); }
 .preview-sim-toggle { display: inline-flex; gap: 2px; }
-.preview-sim-toggle .link { min-height: 30px; padding: 0 10px; border: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.preview-sim-toggle .link { min-height: var(--control-h-xs); padding: 0 10px; border: 0; font-size: var(--fs-2); font-weight: 500; color: var(--muted); }
 .preview-sim-toggle .btn-icon svg { width: 12px; height: 12px; }
 .preview-sim-toggle .link[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .preview-sim-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; outline: none; }
@@ -34,8 +34,8 @@
 .stage-body > .action-preview { border-top: 0; padding-top: 0; }
 .detail .block.card .card-head .block-open .preview { flex: 1 1 0; min-width: 0; padding: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container stage-body (max-width: 560px) {
-  .detail .block.card .card-head .block-open .preview { order: 1; flex-basis: 100%; padding-left: 32px; font-size: 12.5px; }
+  .detail .block.card .card-head .block-open .preview { order: 1; flex-basis: 100%; padding-left: 32px; font-size: var(--fs-2); }
 }
-.stages .preview-fold > summary { position: relative; width: auto; font-size: 14px; font-weight: 650; }
+.stages .preview-fold > summary { position: relative; width: auto; font-size: var(--fs-3); font-weight: 650; }
 .stages .preview-fold > summary::before { position: absolute; right: 10px; top: 50%; width: 8px; height: 8px; margin: 0; box-sizing: border-box; border-width: 0 2px 2px 0; transform: translateY(-50%) rotate(-45deg); }
 .stages .preview-fold[open] > summary::before { transform: translateY(-70%) rotate(45deg); }

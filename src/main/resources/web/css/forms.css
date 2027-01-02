@@ -41,7 +41,7 @@ textarea.field-textarea {
   border-radius: 0;
   color: var(--text);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 1.55;
   field-sizing: content;
   resize: vertical;
@@ -56,7 +56,7 @@ textarea.field-textarea:focus { border-color: transparent; background-size: var(
 textarea.field-textarea:disabled { opacity: .55; }
 .field-inputs > label:has(+ .field-control > textarea, + .field-control > .fillable > textarea) { align-self: start; padding-top: 9px; }
 .field-inputs > label:has(+ .field-control > :is(.command-args, .use-set, .own-words, .field-hint, .act-to, .trigger-condition-suggest, .trigger-condition-editor)) { align-self: start; padding-top: 8px; }
-.field-hint { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.field-hint { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-2); line-height: 1.4; }
 
 /* Line-numbered "Server view": one row per real line the server will show (no colours) */
 .field-linepreview {
@@ -65,7 +65,7 @@ textarea.field-textarea:disabled { opacity: .55; }
   background: var(--game-field-bg);
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-sm);
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   line-height: 1.5;
   max-height: min(240px, 40vh);
   overflow-y: auto;
@@ -80,7 +80,7 @@ textarea.field-textarea:disabled { opacity: .55; }
   padding: 6px 10px 4px;
   background: var(--game-field-bg);
   color: var(--game-muted);
-  font-size: 11px;
+  font-size: var(--fs-1);
 }
 .field-linepreview .lp-row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: 8px; }
 .field-linepreview .lp-n { color: var(--game-muted); text-align: right; font-family: var(--mono); user-select: none; }
@@ -99,12 +99,14 @@ textarea.field-textarea:disabled { opacity: .55; }
 .field-inputs + .field-inputs { margin-top: 10px; }
 
 /* M36: a field's name in words, in the body font; the type picker is the first field of the form, not a banner */
-.field-inputs > label { overflow-wrap: anywhere; font-family: inherit; font-size: 13px; font-weight: 500; color: var(--muted); }
+.field-inputs > label { overflow-wrap: anywhere; font-family: inherit; font-size: var(--fs-2); font-weight: 500; color: var(--muted); }
 .field-control { min-width: 0; }
+.field-control:has(> .field-seconds) { display: flex; align-items: center; gap: 12px; }
+.field-seconds { flex: none; min-width: 64px; color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .field-control input, .field-control .select-control { width: 100%; }
 .field-control .select-control { max-width: none; }
 .field-inputs:empty { display: none; }
-.validation { margin: 0 0 10px; font-size: 12px; }
+.validation { margin: 0 0 10px; font-size: var(--fs-1); }
 .validation:empty { display: none; }
 .validation.ok { color: var(--ok-fg); }
 .validation.warn { color: var(--warn-fg); }
@@ -176,7 +178,7 @@ textarea.field-textarea:disabled { opacity: .55; }
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 34px;
+  min-height: var(--control-h-sm);
   padding: 6px 10px;
   border: 0;
   border-radius: var(--radius-sm);
@@ -220,7 +222,7 @@ textarea.field-textarea:disabled { opacity: .55; }
 .select-options > .select-option:not(.is-active):not(.is-selected):hover { background: transparent; }
 .select-options > .select-option.is-active { background: var(--panel-3); }
 .select-options > .select-option.is-active.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.select-rest { flex: none; margin: 0; padding: 7px 10px 5px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 18px; overflow-wrap: anywhere; }
+.select-rest { flex: none; margin: 0; padding: 7px 10px 5px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-2); line-height: 18px; overflow-wrap: anywhere; }
 .select-rest:empty { display: none; }
 .select-menu.is-empty > .select-options { display: none; }
 .select-menu.is-empty > .select-rest { border-top: 0; }
@@ -285,7 +287,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; }
   input:is([type="checkbox"], [type="radio"]) { -webkit-appearance: auto; appearance: auto; }
   input:is([type="checkbox"], [type="radio"])::before { content: none; }
 }
-.form-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.form-title { margin: 0 0 4px; font-size: var(--fs-2); font-weight: 600; }
 @media (max-width: 820px) {
   .field-inputs { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .field-inputs > label { margin-top: 8px; }
@@ -299,7 +301,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; }
 
 /* M13F F8: text typed into a form but not saved to the draft yet is marked apart from committed values. */
 input.unsaved-input, textarea.unsaved-input, select.unsaved-input { border-bottom: 1px dashed var(--warn); }
-.suggest-chip { padding: 3px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.suggest-chip { padding: 3px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: var(--fs-2); cursor: pointer; }
 .suggest-chip:hover { color: var(--text); background: var(--panel-2); }
 .suggest-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @container stage-body (max-width: 560px) {
@@ -312,7 +314,7 @@ input.unsaved-input, textarea.unsaved-input, select.unsaved-input { border-botto
 /* Configs: a choice field (language, on/off) matches the text inputs instead of the browser's light select. */
 select.field-input {
   width: 100%;
-  min-height: 36px;
+  min-height: var(--control-h);
   padding: 0;
   font: inherit;
   color: var(--text);

@@ -283,6 +283,17 @@ public final class WebViews {
       return out;
    }
 
+   /** M44d: a condition a dry run cannot work out, for the person to say whether it holds. */
+   public static Map<String, Object> ask(com.bachcter.velocityconduit.editor.DryRunConditions.Ask ask) {
+      Map<String, Object> out = new LinkedHashMap<>();
+      out.put("key", ask.key());
+      out.put("conditions", EditorBrowser.webValue(ask.condition()));
+      if (ask.holds() != null) {
+         out.put("holds", ask.holds());
+      }
+      return out;
+   }
+
    /** M13F F4.2: the steps of a console_command; keys are the stored keys, the order is the run order. */
    public static Map<String, Object> stepList(EditorBrowser.StepList list) {
       Map<String, Object> out = new LinkedHashMap<>();
@@ -510,6 +521,10 @@ public final class WebViews {
       out.put("enabledChanged", view.enabledChanged());
       // M15c.5: true for a draft that came back from the journal after a restart, until it is edited again.
       out.put("restored", view.restored());
+      // M44d: whether anything is left to save, to take back and to put back
+      out.put("changed", view.changed());
+      out.put("undo", view.undo());
+      out.put("redo", view.redo());
       return out;
    }
 

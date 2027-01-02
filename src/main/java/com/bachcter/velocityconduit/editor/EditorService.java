@@ -39,7 +39,7 @@ public final class EditorService {
    private final BackupService backups;
 
    private static final Set<String> CONFIG_EDITABLE_KEYS = Set.of(
-      "state.prune-after", "chain.max-depth", "chain.max-runs", "chain.retries",
+      "state.prune-after", ConfigManager.KEEP_RUNS, "chain.max-depth", "chain.max-runs", "chain.retries",
       "chain.retry-delay", "editor.backups.max-per-file", "language.default", "language.follow-client",
       WebLook.NORMAL, WebLook.WARNING, WebLook.CRITICAL, WebLook.GROW_TIME, WebLook.ANIMATIONS, WebLook.SLIDING, WebLook.GAME_PICTURES
    );
@@ -222,6 +222,8 @@ public final class EditorService {
       Map<String, Object> effective = new LinkedHashMap<>();
       java.time.Duration parsedPruneAfter = ConfigManager.parsePruneAfter(document.get("state.prune-after"), problems);
       effective.put("state.prune-after", parsedPruneAfter == null ? "off" : displayDuration(parsedPruneAfter.toMillis()));
+      java.time.Duration keepRuns = ConfigManager.parseKeepRuns(document.get(ConfigManager.KEEP_RUNS), problems);
+      effective.put(ConfigManager.KEEP_RUNS, keepRuns == null ? "off" : displayDuration(keepRuns.toMillis()));
       effective.put("chain.max-depth", chain.maxDepth());
       effective.put("chain.max-runs", chain.maxRuns());
       effective.put("chain.retries", chain.retries());
@@ -244,7 +246,7 @@ public final class EditorService {
          editable.put(key, present && scalar);
          if (!present || raw == null || !scalar) {
             fields.put(key, effective.get(key));
-         } else if (key.equals("state.prune-after") && Boolean.FALSE.equals(raw)) {
+         } else if ((key.equals("state.prune-after") || key.equals(ConfigManager.KEEP_RUNS)) && Boolean.FALSE.equals(raw)) {
             fields.put(key, "off");
          } else {
             fields.put(key, displayConfigValue(raw));
@@ -253,6 +255,7 @@ public final class EditorService {
 
       Map<String, Object> defaults = new LinkedHashMap<>();
       defaults.put("state.prune-after", "off");
+      defaults.put(ConfigManager.KEEP_RUNS, "30d");
       defaults.put("chain.max-depth", ChainSettings.DEFAULTS.maxDepth());
       defaults.put("chain.max-runs", ChainSettings.DEFAULTS.maxRuns());
       defaults.put("chain.retries", ChainSettings.DEFAULTS.retries());
@@ -495,6 +498,16 @@ public final class EditorService {
                throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configGrowTime", "key", key));
             }
             out.put(key, text.trim());
+         } else if (key.equals(ConfigManager.KEEP_RUNS)) {
+            Problems found = new Problems();
+            if (raw instanceof String text) {
+               ConfigManager.parseKeepRuns(text, found);
+            }
+
+            if (!(raw instanceof String) || found.size() > 0) {
+               throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.configKeepRuns", "key", key));
+            }
+            out.put(key, ((String) raw).isBlank() ? "off" : ((String) raw).trim());
          } else if (key.equals("state.prune-after") || key.equals("chain.retry-delay")) {
             if (!(raw instanceof String text) || text.isBlank() || text.length() > 64 || text.contains("\n") || text.contains("\r")) {
                throw new com.bachcter.velocityconduit.i18n.Text.Refusal(com.bachcter.velocityconduit.i18n.Text.of("diag.editorService.singleLineDurationValue", "key", key));

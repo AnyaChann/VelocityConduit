@@ -54,7 +54,7 @@ var src = scriptFiles.map(function (file) { return fs.readFileSync(file, "utf8")
 // Drop the DOMContentLoaded boot (it would call the /api endpoints) and expose the functions under test.
 src = src.replace(/document\.addEventListener\("DOMContentLoaded"[\s\S]*$/, "");
 src += "\nwindow.__i18n = { installLocaleBundle: installLocaleBundle, installLanguageList: installLanguageList, t: t, tx: tx, diagText: diagText, feedbackDetail: feedbackDetail, tn: tn, I18N: I18N, normalizeLocale: normalizeLocale, renderWikiMarkdown: renderWikiMarkdown, sanitizeWikiPageId: sanitizeWikiPageId, wikiSlug: wikiSlug, referenceEntries: referenceEntries, sanitizeWikiIndex: sanitizeWikiIndex };\n";
-src += "\nwindow.__t = { tree: function () { return tree; }, showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, renderDependencyTree: renderDependencyTree, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
+src += "\nwindow.__t = { tree: function () { return tree; }, showValidationToasts: showValidationToasts, clearValidationForInput: clearValidationForInput, clearValidationMarks: clearValidationMarks, findValidationTarget: findValidationTarget, showApplyConfirmation: showApplyConfirmation, settleConsoleCode: settleConsoleCode, reviewHasEffectiveChanges: reviewHasEffectiveChanges, renderList: renderList, renderReview: renderReview, linkedDefinitionRefs: linkedDefinitionRefs, triggerEventInfo: triggerEventInfo, loadLinkNodes: loadLinkNodes, drawLinks: drawLinks, renderBackupPreview: renderBackupPreview, syncWorkspaceTabs: syncWorkspaceTabs, bind: bind, hideBackups: hideBackups, el: el, state: state, captureUnsavedInputs: captureUnsavedInputs, restoreUnsavedInputs: restoreUnsavedInputs, discardUnsavedInputs: discardUnsavedInputs, syncUnsavedInputMarker: syncUnsavedInputMarker, diagnosticListKey: diagnosticListKey, GUARDED_ROUTE: GUARDED_ROUTE, nestedState: nestedState };\n";
 
 var html = [
   "<!doctype html><body>",
@@ -107,9 +107,9 @@ if (!T || typeof T.showValidationToasts !== "function") {
 
 var passed = 0;
 var failed = 0;
-function check(condition, label) {
+function check(condition, label, extra) {
   if (condition) { passed++; console.log("PASS " + label); }
-  else { failed++; console.log("FAIL " + label); }
+  else { failed++; console.log("FAIL " + label + (extra ? " - " + extra : "")); }
 }
 
 var cmd = d.getElementById("field-command");
@@ -310,54 +310,37 @@ check(explorerBadges.length === 3
   && d.querySelectorAll("#list .explorer-definition .row .src-editor, #list .explorer-definition .row .src-default").length === 0,
   "26. Explorer leaves show compact type/state tags and avoid redundant source tags");
 
-// 27-31. the rendered chain is top-down, expandable, and distinguishes static links from runtime blockers.
-var dependencyHost = d.createElement("div");
-dependencyHost.id = "dependency-test-host";
-d.body.appendChild(dependencyHost);
-var dependencyDefs = {
-  next: { name: "next", file: "triggers/next.yml", enabled: true, trigger: { events: ["chain"], values: { on: "1 item(s)" }, thenTargets: [] }, actions: [] },
-  blocked: { name: "blocked", file: "triggers/blocked.yml", enabled: true, trigger: { events: ["join"], values: { on: "join" }, thenTargets: [] }, actions: [{ type: "run_trigger", fields: { trigger: "unreachable" } }] },
-  disabled: { name: "disabled", file: "triggers/disabled.yml", enabled: false, trigger: { events: ["chain"], values: { on: "chain" }, thenTargets: [] }, actions: [{ type: "run_trigger", fields: { trigger: "nested" } }] },
-  after: { name: "after", file: "triggers/after.yml", enabled: true, trigger: { events: ["chain"], values: { on: "chain" }, thenTargets: [] }, actions: [{ type: "run_trigger", fields: { trigger: "nested" } }] },
-  nested: { name: "nested", file: "triggers/nested.yml", enabled: true, trigger: { events: ["chain"], values: { on: "chain" }, thenTargets: [] }, actions: [] }
-};
-w.fetch = function (url) {
-  var key = decodeURIComponent(String(url).split("/").pop());
-  var body = dependencyDefs[key];
-  return Promise.resolve({
-    ok: !!body,
-    status: body ? 200 : 404,
-    json: function () { return Promise.resolve(body || { message: "Not found" }); }
-  });
-};
-T.renderDependencyTree({
+// 27, 33-36. the links of a trigger: what starts it, itself, what it starts from the top down, and what would not run.
+var linksHost = d.createElement("div");
+linksHost.id = "links-test-host";
+d.body.appendChild(linksHost);
+function linkedTrigger(name, events, enabled, out) { return { name: name, file: "triggers/" + name + ".yml", enabled: enabled, events: events, out: out.map(function (to) { return { name: to, relation: "run_trigger", action: 1 }; }) }; }
+var linksAnswer = { commands: [{ name: "go", file: "commands/go.yml", enabled: true, out: [{ name: "ROOT", relation: "run_trigger", action: 3 }] }],
+  triggers: [linkedTrigger("root", ["join"], true, []), linkedTrigger("next", ["chain"], true, []), linkedTrigger("blocked", ["join"], true, ["unreachable"]), linkedTrigger("disabled", ["chain"], false, ["nested"]), linkedTrigger("after", ["chain"], true, ["nested"]), linkedTrigger("nested", ["chain"], true, [])] };
+w.fetch = function () { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(linksAnswer); } }); };
+var linksRoot = {
   name: "root",
   file: "triggers/root.yml",
+  enabled: true,
   trigger: { events: ["join"], values: { on: "join", then: "1 item(s)" }, thenTargets: ["after"] },
   actions: [
     { type: "run_trigger", fields: { trigger: "next" } },
     { type: "run_trigger", fields: { trigger: "blocked" } },
     { type: "run_trigger", fields: { trigger: "disabled" } }
   ]
-}, "triggers", dependencyHost);
-var rootChainNodes = dependencyHost.querySelectorAll(".dependency-list > .dependency-node");
-check(dependencyHost.querySelector(".dependency-tree h3").textContent === "Trigger chain"
-  && dependencyHost.querySelector(".dependency-help summary")
-  && rootChainNodes.length === 4
-  && rootChainNodes[0].querySelector(".dependency-target").textContent === "next"
-  && rootChainNodes[1].querySelector(".dependency-target").textContent === "blocked"
-  && rootChainNodes[2].querySelector(".dependency-target").textContent === "disabled"
-  && rootChainNodes[3].querySelector(".dependency-target").textContent === "after"
-  && rootChainNodes[0].querySelector(".dependency-relation").textContent === "from action 1"
-  && rootChainNodes[3].querySelector(".dependency-relation").textContent === "after its actions",
-  "27. chain renders top-down with ordered run_trigger links and then timing");
+};
+var refsOfRoot = T.linkedDefinitionRefs(linksRoot, "triggers").map(function (ref) { return ref.name + " " + ref.relation + " " + ref.actionIndex; });
+check(refsOfRoot.join() === "next run_trigger 1,blocked run_trigger 2,disabled run_trigger 3,after then null",
+  "27. the links keep the order of the actions, and those of then come last", refsOfRoot.join());
+var linkNodes = null;
+T.loadLinkNodes().then(function (nodes) { linkNodes = nodes; T.drawLinks(linksHost, linksRoot, "triggers", nodes); });
 
 // 28-31. the Restore control reflects permission and snapshot state through the real attribute, not disabled="false" (CTE-94).
-// renderBackupPreview(preview) draws into the backup dialog's own hosts.
+// renderBackupPreview(preview) draws into the hosts of the version that is open.
 var restoreHost = d.createElement("div");
 var restoreFoot = d.createElement("div");
 restoreHost.id = "backup-preview-host";
-restoreFoot.id = "backup-dialog-foot";
+restoreFoot.id = "backup-preview-foot";
 d.body.appendChild(restoreHost);
 d.body.appendChild(restoreFoot);
 var restorePreview = {
@@ -425,39 +408,17 @@ check(helperAria.getAttribute("aria-hidden") === "true" && helperAria.getAttribu
   "32. el() preserves explicit true/false values for ARIA attributes");
 
 setTimeout(function () {
-  var topLevel = Array.prototype.slice.call(dependencyHost.querySelectorAll(".dependency-list > .dependency-node"));
-  function nodeNamed(name) {
-    return topLevel.filter(function (node) {
-      var target = node.querySelector(".dependency-target");
-      return target && target.textContent === name;
-    })[0];
-  }
-  var afterNode = nodeNamed("after");
-  var blockedNode = nodeNamed("blocked");
-  var disabledNode = nodeNamed("disabled");
-  var nestedNode = afterNode && afterNode.querySelector(".dependency-children > .dependency-node");
-  check(!!nestedNode && nestedNode.querySelector(".dependency-target").textContent === "nested"
-    && afterNode.querySelector(".dependency-status").textContent === "ready",
-    "33. valid chain targets expand into nested Explorer children and say they are ready");
-  var blockedChild = blockedNode && blockedNode.querySelector(".dependency-children > .dependency-node");
-  check(!!blockedNode && blockedNode.querySelector(".dependency-status").textContent.indexOf("not set to start from another trigger") === 0
-    && blockedNode.querySelector(".dependency-status").textContent.indexOf("the chain stops here") >= 0
-    && !!blockedChild && blockedChild.querySelector(".dependency-target").textContent === "unreachable",
-    "34. a non-chain target is marked as a runtime blocker but its static descendants stay inspectable");
-  var disabledChild = disabledNode && disabledNode.querySelector(".dependency-children > .dependency-node");
-  check(!!disabledNode && disabledNode.querySelector(".dependency-status").textContent.indexOf("disabled") === 0
-    && !!disabledChild && disabledChild.querySelector(".dependency-target").textContent === "nested",
-    "35. disabled targets still reveal configured descendants while marking the runtime stop");
-  if (afterNode && afterNode.querySelector(".dependency-toggle")) {
-    var toggle = afterNode.querySelector(".dependency-toggle");
-    toggle.click();
-    var collapsed = !!afterNode.querySelector(".dependency-children").hidden;
-    toggle.click();
-    check(collapsed && !afterNode.querySelector(".dependency-children").hidden,
-      "36. dependency branches collapse and expand like Explorer folders");
-  } else {
-    check(false, "36. dependency branches collapse and expand like Explorer folders");
-  }
+  function rowsOf(part) { return Array.prototype.map.call(linksHost.querySelectorAll(part + " > .ln-lane > .ln-stop"), function (stop) {
+    function words(one) { return Array.prototype.map.call(one.querySelectorAll(":scope > .ln-head > :not(.ln-knot)"), function (n) { return n.textContent; }).join(", "); }
+    return words(stop) + Array.prototype.map.call(stop.querySelectorAll(":scope > .ln-lane > .ln-stop"), function (inner) { return " > " + words(inner); }).join("");
+  }); }
+  var starts = rowsOf("#links-in"), does = rowsOf("#links-out");
+  check(starts.length === 2 && /^A player joins/.test(starts[0]) && starts[1] === "/go, action 3, root is not set to start from something else",
+    "33. a command that starts the trigger is among what starts it, whatever capitals it writes, and says when that is in vain", starts.join(" | "));
+  check(does[0] === "next, action 1" && does[3] === "after, then > nested, action 1", "34. what it starts shows what follows from there, each once", does.join(" | "));
+  check(does[1] === "blocked, action 2, won't run: not set to start from something else > unreachable, action 1, there is no such trigger",
+    "35. a trigger that does not listen is marked, and what would follow is still shown, a name that is not there as well", does.join(" | "));
+  check(does[2] === "disabled, action 3, won't run: disabled > nested, action 1", "36. one that is off is marked too", does.join(" | "));
   // 37. A kind tab matching the workspace kind must close Backups instead of returning early over the overlay.
   T.state.kind = "triggers";
   T.state.helpOpen = false;

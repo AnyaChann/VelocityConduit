@@ -74,6 +74,7 @@ public class M31CommandDryRunCheck {
       section("chat: dryrun line for a command draft, and the Dry run button", M31CommandDryRunCheck::chat);
       section("a trigger's dry run names the facts still to assume", M31CommandDryRunCheck::triggerFacts);
       section("web: POST /api/commands/<name>/dryrun", M31CommandDryRunCheck::web);
+      section("M44d: a condition nobody can work out here is supposed to hold, or not to", M31CommandDryRunCheck::supposed);
       System.out.println("\n" + passed + " passed, " + failed + " failed");
       System.exit(failed == 0 ? 0 : 1);
    }
@@ -219,6 +220,35 @@ public class M31CommandDryRunCheck {
       "    actions:",
       "    - type: message",
       "      message: lucky",
+      "  maybe:",
+      "    on: join",
+      "    conditions:",
+      "    - any:",
+      "      - var: coins >= 5",
+      "      - not:",
+      "        - chance: 10%",
+      "    actions:",
+      "    - type: message",
+      "      message: one",
+      "      if:",
+      "      - var: vip = yes",
+      "    - type: choose",
+      "      branches:",
+      "      - if:",
+      "        - chance: 20%",
+      "        actions:",
+      "        - type: message",
+      "          message: two",
+      "      else:",
+      "      - type: message",
+      "        message: three",
+      "    - type: for_each",
+      "      players: everyone",
+      "      matching:",
+      "      - var: vip = yes",
+      "      actions:",
+      "      - type: message",
+      "        message: four",
       "");
 
    private static final class Env {
@@ -582,6 +612,36 @@ public class M31CommandDryRunCheck {
       return JsonParser.parseString(body);
    }
 
+   /** The trace of the trigger "maybe", with these answers; the conditions it asks about are named by the lines that have them. */
+   private static DryRun.Trace maybe(Env env, Map<?, ?> answers) {
+      return ((EditorBrowser.DryRunView)env.browser.dryRunSaved(admin(), DraftTarget.Kind.TRIGGER, "maybe",
+         DryRunInput.parse("event join player Steve").context().supposing(answers))).trace();
+   }
+
+   private static String asks(DryRun.Trace trace) {
+      StringBuilder out = new StringBuilder();
+      trace.lines().forEach(line -> line.asks().forEach(ask -> out.append(ask.key()).append(ask.holds() == null ? "? " : ask.holds() ? "+ " : "- ")));
+      return out.toString().trim();
+   }
+
+   private static void supposed() throws Exception {
+      Env env = env();
+      DryRun.Trace trace = maybe(env, Map.of());
+      check(trace.match() != DryRun.State.PASS && asks(trace).equals("var: coins >= 5? chance: 10%?"), "each condition that cannot be worked out is asked about, also inside groups", asks(trace));
+      check(maybe(env, Map.of("var: coins >= 5", true)).match() == DryRun.State.PASS, "one that holds is enough for 'any'");
+      check(asks(maybe(env, Map.of("var: coins >= 5", true))).startsWith("var: coins >= 5+ var: vip = yes?"), "once it is settled, only the answers that were given are shown there", asks(maybe(env, Map.of("var: coins >= 5", true))));
+      check(maybe(env, Map.of("chance: 10%", false)).match() == DryRun.State.PASS, "'not' turns the answer around");
+      check(maybe(env, Map.of("var: coins >= 5", false, "chance: 10%", true)).match() == DryRun.State.FAIL, "and with both against it, it would not run");
+
+      trace = maybe(env, Map.of("var: coins >= 5", true, "var: vip = yes", true, "chance: 20%", false));
+      check(has(trace, DryRun.State.PASS, "runs, as its conditions are supposed to hold"), "an action says that it runs because of an answer, or that could not be taken back", text(trace));
+      check(!text(trace).contains("two") && asks(trace).contains("chance: 20%-"), "a branch whose condition does not hold is passed by", text(trace));
+      check(asks(trace).endsWith("var: vip = yes+"), "the same condition has the same answer for everybody it is asked of", asks(trace));
+      trace = maybe(env, Map.of("var: coins >= 5", true, "var: vip = yes", false));
+      check(has(trace, DryRun.State.FAIL, "left out") && asks(trace).contains("var: vip = yes-"), "an action is left out, and its answer stays in sight", text(trace));
+      check(maybe(env, Map.of("nothing: here", true, 5, true, "var: coins >= 5", "yes")).match() != DryRun.State.PASS, "what is no answer changes nothing");
+   }
+
    private static void web() throws Exception {
       Env env = env();
       Actor actor = new Actor(UUID.randomUUID(), Set.of(EditorPermission.BROWSE, EditorPermission.EDIT));
@@ -630,6 +690,12 @@ public class M31CommandDryRunCheck {
          check(post.apply("/api/commands/warp/dryrun", "{\"line\":\"" + "x".repeat(257) + "\"}").statusCode() == 400, "an over-long line is refused");
          check(post.apply("/api/commands/warp/reset", "{\"player\":\"Alex\"}").statusCode() == 404, "commands still have no counters to reset");
          check(post.apply("/api/commands/warp/dryrun", null).statusCode() == 405, "only POST");
+
+         JsonObject open = json(post.apply("/api/triggers/lucky/dryrun", "{\"event\":\"join\"}").body()).getAsJsonObject();
+         String asked = open.getAsJsonArray("lines").toString();
+         check(asked.contains("\"asks\":[{\"key\":\"chance: 10%\",\"conditions\":[{\"chance\":\"10%\"}]}]"), "M44d: the page gets each condition to ask about", asked);
+         open = json(post.apply("/api/triggers/lucky/dryrun", "{\"event\":\"join\",\"suppose\":{\"chance: 10%\":true}}").body()).getAsJsonObject();
+         check(open.get("match").getAsString().equals("PASS") && open.getAsJsonArray("lines").toString().contains("\"holds\":true"), "M44d: and answers it", open);
 
          env.browser.clearCommandField(actor, DraftTarget.Kind.COMMAND, "warp", "permission");
          JsonObject draft = json(post.apply("/api/commands/warp/dryrun", "{\"permissions\":[],\"line\":\"/warp lobby\"}").body()).getAsJsonObject();

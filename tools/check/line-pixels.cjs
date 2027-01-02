@@ -19,10 +19,10 @@
 
 // The same page with only the line on it. What is typed in stays there unseen: hidden it would lose the keyboard, and an open
 // search its line.
-var ALONE = "body * { transition: none !important; } body *:not(input, textarea) { visibility: hidden !important; } input, textarea { visibility: visible !important; opacity: 0 !important; } .wire, .wire * { visibility: visible !important; } .wire [style*='hidden'], .wire [style*='hidden'] * { visibility: hidden !important; } " +
+var ALONE = "body * { transition: none !important; } body *:not(input, textarea) { visibility: hidden !important; } input, textarea { visibility: visible !important; opacity: 0 !important; } .wire, .wire * { visibility: visible !important; } .wire [style*='hidden'], .wire [style*='hidden'] *, .look-line .wire, .look-line .wire * { visibility: hidden !important; } " + // the samples in Configs are no part of the line
   ".topbar, .list-head, #detail-back, .net-banner, .session-banner { visibility: visible !important; border-color: transparent !important; }"; // what stays while the page is scrolled under it
 var TRYOUT = " html, body, .topbar, .list-head, #detail-back, .net-banner, .session-banner { background: #000 !important; color: #000 !important; } " +
-  ":root, .current { --panel: #000 !important; --wire-a: #f00 !important; --wire-b: #f00 !important; --wire: #f00 !important; --warn: #f00 !important; --wire-plain: #00f !important; --muted: #00f !important; --off: #00f !important; --line: #0f0 !important; } .wire-ground { fill: #0f0 !important; }";
+  ":root, .current { --panel: #000 !important; --wire-a: #f00 !important; --wire-b: #f00 !important; --wire: #f00 !important; --warn: #f00 !important; --err: #f00 !important; --pin: #f00 !important; --flow: #f00 !important; --wire-plain: #00f !important; --muted: #00f !important; --off: #00f !important; --line: #0f0 !important; } .wire-ground { fill: #0f0 !important; }";
 
 function wear(page, css) {
   return page.evaluate(function (css) {
@@ -44,8 +44,8 @@ function declared() {
   }
   var small = innerWidth <= 820, bar = document.querySelector(".topbar"), back = document.getElementById("detail-back"), head = document.getElementById("list-head");
   var over = small && shown(back) ? box(back)[3] : Math.max(0, box(bar)[3]);
-  function add(name, holder, clip) {
-    var sheet = holder && holder.wire;
+  function add(name, holder, clip, lanes) {
+    var sheet = holder && (lanes ? holder.lanes : holder.wire);
     if (!sheet || !sheet.svg || !shown(holder) || !shown(sheet.svg)) return;
     placeWire(sheet, sheet.high);
     var plain = ways(sheet.plain && sheet.plain.getAttribute("d")), tree = [];
@@ -60,13 +60,15 @@ function declared() {
   var list = document.getElementById("list");
   if (shown(list)) { var own = box(list), top = shown(head) ? box(head)[3] : own[1]; add("list", list, [own[0], Math.max(own[1], top), own[2], Math.min(high, own[3])]); }
   add("kinds", document.querySelector(".backups-columns .list-head"));
+  var files = document.getElementById("backups-groups");
+  if (shown(files)) { var seat = box(files); add("files", files, [seat[0], Math.max(seat[1], small ? under : 0), seat[2], Math.min(high, seat[3])]); }
   add("wiki", document.querySelector("#help-host .wiki-search"));
   add("pages", document.querySelector("#help-host .wiki-nav"));
   add("page", document.querySelector(".columns"), [0, over, wide, high]);
   add("back", back, [0, under, wide, high]);
   add("parts", document.getElementById("stages"), [0, over, wide, high]);
   add("yaml", document.getElementById("does-yaml"), [0, over, wide, high]);
-  document.querySelectorAll(".dryrun-body-lines").forEach(function (run) { add("run", run, [0, over, wide, high]); });
+  document.querySelectorAll(".overview, .about, #backups-body, #configs-host, .config-outline, .ln-tab").forEach(function (host) { add("lanes", host, [0, over, wide, high], true); }); // js/lanes.js
   var wire = bar.wire, brand = wire.brand, name = [], stands = [], mark = document.getElementById("about-mark"), source = !wire.ways && (wire.lits || [])[0];
   if (shown(mark)) name.push(box(mark).map(function (at, side) { return at + (side < 2 ? -2 : 2); }));
   if (brand.mark) { name.push([wire.x + brand.mark.shade[0] - 9, wire.y + brand.mark.shade[1] - 9, wire.x + brand.mark.right + 3, box(bar)[3]]); if (brand.stand && brand.stand.isConnected) stands = stands.concat(ways(brand.stand.getAttribute("d"))); }
@@ -91,7 +93,7 @@ function declared() {
     var clock = Array.from(document.querySelectorAll(".session-clock-icon, .session-clock-time, .session-clock-add svg")).filter(shown).map(box);
     views.push({ name: "clock", box: [0, 1, 2, 3].map(function (side) { return Math[side < 2 ? "min" : "max"].apply(null, clock.map(function (one) { return one[side]; })); }), side: [0, 1], end: box(bar)[3] });
   }
-  Array.from(document.querySelectorAll(".list-foot, .back-to-top.is-visible, .draft-panel:not(.hidden)")).filter(shown).forEach(function (node) { covers.push(box(node)); });
+  Array.from(document.querySelectorAll(".list-foot, .back-to-top.is-visible, .draft-panel:not(.hidden), .configs-dock:not(.is-idle)")).filter(shown).forEach(function (node) { covers.push(box(node)); });
   if (small && shown(document.querySelector(".nav-rail"))) covers.push(box(document.querySelector(".nav-rail"))); // lies over the end of the page
   return { scale: scale, wide: wide, high: high, lane: innerWidth - document.documentElement.clientWidth >= 1 ? Math.floor(document.documentElement.clientWidth * scale) : wide, scrolled: scrollY > 0, thick: wirePx.thick, hair: wireHair(), sheets: sheets, covers: covers, name: name, views: views,
     over: over, start: around && around.length ? [Math.round((around[3][0] + around[4][0]) / 2) + wire.x, Math.floor(around[3][1]) + wire.y] : source ? [Math.floor(source[0][0]) + wire.x, Math.ceil(source[0][1]) + 1 + wire.y] : null,
@@ -138,7 +140,7 @@ async function compare(input) {
     var side = Math.abs(x - (box[0] + box[2]) / 2) - (box[2] - box[0]) / 2 + r, high = Math.abs(y - (box[1] + box[3]) / 2) - (box[3] - box[1]) / 2 + r, bend = side > 0 && high > 0;
     return { far: (bend ? Math.hypot(side, high) : Math.max(side, high)) - r, edge: bend ? SLANT : .5, less: bend ? .1 : -.01 };
   }
-  var knobs = new Uint8Array(size);
+  var knobs = new Uint8Array(size), across = new Uint8Array(size), pins = new Uint8Array(size), says = new Uint8Array(size); // says: a ring whose colour says something, that a run failed or a version is kept
   // The bars that stay lie over the page, and in each of the three the rings over the strokes, of which they hide what is inside of them
   [function (name) { return !/^(back|top|name)$/.test(name); }, function (name) { return name === "back"; }, function (name) { return /^(top|name)$/.test(name); }].forEach(function (its) {
     var layer = it.sheets.filter(function (sheet) { return its(sheet.name); });
@@ -168,8 +170,10 @@ async function compare(input) {
       each(sheet.clip, cx - r - half - 2, cy - r - half - 2, end + r + half + 2, cy + r + half + 2, function (x, y, i) {
         var px = x + .5, py = y + .5, far = Math.hypot(px < cx ? px - cx : px > end ? px - end : 0, py - cy);
         if (far < r + half + (own === "plain" ? SLANT : .01 - SLANT) && stop.class !== "is-open") KINDS.forEach(function (kind) { maps[kind[0]].need[i] = 0; if (far < r - half - SLANT) maps[kind[0]].may[i] = 0; });
+        if (stop.class === "is-pin" && far < r + half + SLANT) pins[i] = 1; // a version that is kept has its colour, whether there is light on the line or not
+        if (own === "plain" && sheet.name === "lanes" && far < r + half + SLANT) across[i] = 1; // the light goes on through one that is only passed
         if (Math.abs(far - r) <= half - SLANT - .1) maps[own].need[i] = 1;
-        if (Math.abs(far - r) < half + SLANT) maps[own].may[i] = 1;
+        if (Math.abs(far - r) < half + SLANT) { maps[own].may[i] = 1; if (/is-(fail|warn|pin)/.test(stop.class)) says[i] = 1; }
       });
     });
   }
@@ -215,13 +219,13 @@ async function compare(input) {
     if (it.start[1] < 0) { stack.shift(); for (var x = 0; x < wide; x++) stack.push(x); } // the bar has gone away with the page: from the edge of the window
     while (stack.length) {
       var at = stack.pop();
-      if (at < 0 || at >= size || reached[at] || tryout[4 * at] < 128) continue;
+      if (at < 0 || at >= size || reached[at] || tryout[4 * at] < 128 && !across[at]) continue;
       reached[at] = 1;
       var column = at % wide;
       for (var down = -1; down <= 1; down++) for (var side = -1; side <= 1; side++) if (column + side >= 0 && column + side < wide) stack.push(at + down * wide + side);
     }
     var own = it.sheets.filter(function (sheet) { return sheet.own; }).map(function (sheet) { return sheet.clip; });
-    for (var i = 0; i < size; i++) if (maps.lit.need[i] && !reached[i] && !knobs[i] && !own.some(function (box) { var x = i % wide, y = (i - x) / wide; return x >= box[0] && x < box[2] && y >= box[1] && y < box[3]; })) say("loose", i % wide, Math.floor(i / wide));
+    for (var i = 0; i < size; i++) if (maps.lit.need[i] && !reached[i] && !knobs[i] && !pins[i] && !own.some(function (box) { var x = i % wide, y = (i - x) / wide; return x >= box[0] && x < box[2] && y >= box[1] && y < box[3]; })) say("loose", i % wide, Math.floor(i / wide));
   }
 
   if (input.alone && input.page) {
@@ -232,8 +236,8 @@ async function compare(input) {
       if (!need[i]) continue;
       var x = i % wide, y = (i - x) / wide;
       if (!covered(x, y) && apart(alone, i, page, i) > 9) say("covered", x, y, [apart(alone, i, page, i)]);
-      if (x + 1 < wide && need[i + 1]) { step = Math.max(step, apart(alone, i, alone, i + 1)); if (apart(alone, i, alone, i + 1) > 26) say("jump", x, y, [apart(alone, i, alone, i + 1)]); }
-      if (y + 1 < high && need[i + wide]) { step = Math.max(step, apart(alone, i, alone, i + wide)); if (apart(alone, i, alone, i + wide) > 26) say("jump", x, y, [apart(alone, i, alone, i + wide)]); }
+      if (x + 1 < wide && need[i + 1] && !says[i] && !says[i + 1]) { step = Math.max(step, apart(alone, i, alone, i + 1)); if (apart(alone, i, alone, i + 1) > 26) say("jump", x, y, [apart(alone, i, alone, i + 1)]); }
+      if (y + 1 < high && need[i + wide] && !says[i] && !says[i + wide]) { step = Math.max(step, apart(alone, i, alone, i + wide)); if (apart(alone, i, alone, i + wide) > 26) say("jump", x, y, [apart(alone, i, alone, i + wide)]); }
     }
     counts.step = step;
     it.views.forEach(function (one) { // in the middle of it, from the closed side to the open one: how far the ground is from the colour of the page, which is beyond the line

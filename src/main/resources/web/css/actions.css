@@ -1,7 +1,5 @@
 /* The actions of a definition, one line each, and the forms behind them. */
-.list-head:not([data-fit="menu"]) .action-menu { display: none; }
-/* upright in a head, level in a row: over the list a file's own menu is right under it */
-:is(.list-head, .detail-head) .action-menu-button svg { transform: rotate(90deg); }
+.list-head:not([data-fit="menu"]) .action-menu:not(.list-view-menu) { display: none; }
 .explorer-file-actions:has(.action-menu.open) { opacity: 1; pointer-events: auto; }
 @media (hover: hover) {
   .explorer-file-row:is(:hover, :focus-within, :has(.action-menu.open)) { background: var(--panel-2); }
@@ -27,12 +25,12 @@
 .type-panel > .pick { grid-column: 1 / -1; }
 .type-control .select-control { width: 100%; max-width: none; }
 .type-turn { grid-column: 2; margin: 0 0 0 -12px; }
-.type-hint { grid-column: 2; margin: 0; line-height: 1.4; color: var(--muted); font-size: 12.5px; } /* AA on the type panel (5.5:1) */
+.type-hint { grid-column: 2; margin: 0; line-height: 1.4; color: var(--muted); font-size: var(--fs-2); } /* AA on the type panel (5.5:1) */
 /* Stand-alone labels in the editors and the add dialog */
 .block-editor > label {
   display: block;
   margin: 14px 0 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   font-weight: 600;
   color: var(--muted);
 }
@@ -54,7 +52,7 @@
 .add-form .form-actions { margin-top: 8px; }
 .add-form .validation { margin: 0; }
 .add-dialog-fields { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
-.add-dialog-fields > label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.add-dialog-fields > label { font-size: var(--fs-2); font-weight: 600; color: var(--muted); }
 .add-dialog-fields > label:not(:first-child) { margin-top: 10px; }
 .add-dialog-fields input { width: 100%; }
 .add-dialog-fields .select-control { max-width: none; }
@@ -73,7 +71,7 @@
 .card.effect-command, .card.effect-trigger { border-left-color: var(--warn); }
 .card.effect-sound, .card.effect-title, .card.effect-actionbar, .card.effect-bossbar { border-left-color: var(--diff-add-text); }
 .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
-.card-head .preview { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 12.5px; }
+.card-head .preview { flex: 1 1 200px; min-width: 0; margin: 0; font-size: var(--fs-2); }
 .step {
   display: inline-flex;
   flex: 0 0 24px;
@@ -84,11 +82,11 @@
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: var(--panel);
-  font-size: 11px;
+  font-size: var(--fs-1);
   color: var(--muted);
 }
-.step.step-wide { flex-basis: auto; width: auto; min-width: 24px; padding: 0 2px; border-radius: 999px; font-size: 9px; letter-spacing: -.02em; }
-.block { scroll-margin-top: calc(var(--banner-h, 0px) + var(--draft-h, 0px) + 16px); }
+.step.step-wide { flex-basis: auto; width: auto; min-width: 24px; padding: 0 2px; border-radius: 999px; font-size: var(--fs-1); letter-spacing: -.02em; }
+.block { scroll-margin-top: calc(var(--banner-h, 0px) + var(--topbar-h, 56px) + 16px); }
 .detail .block.card { border-radius: 0; }
 .block.card .card-head { flex-wrap: nowrap; align-items: flex-start; }
 .block.card .card-head .badge { margin-top: 1px; }
@@ -120,15 +118,13 @@
 
 /* Folded "Add …" forms and lighter section headings (post-M13F simplification). */
 .add-fold { margin-top: 10px; }
-.add-fold > summary { list-style: none; cursor: pointer; border-radius: var(--radius-md); color: var(--accent-fg); font-weight: 600; font-size: 13px; border: 0; padding: 7px 10px 7px 4px; width: fit-content; border-color: transparent; }
+.add-fold > summary { list-style: none; cursor: pointer; border-radius: var(--radius-md); color: var(--accent-fg); font-weight: 600; font-size: var(--fs-2); border: 0; padding: 7px 10px 7px 4px; width: fit-content; border-color: transparent; }
 .add-fold > summary::-webkit-details-marker { display: none; }
 .add-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* M36e: the form takes the button's place; its Cancel gives it back */
 .add-fold[open] > summary { display: none; }
 .add-fold > .add-form { margin-top: 0; }
-.link.add-link { color: var(--accent-fg); font-weight: 600; font-size: 13px; padding: 4px 6px; }
-.link.add-link:hover { background: var(--accent-soft); border-radius: var(--radius-sm); }
 
 /* The stage's heading names the list; its count is the numbered rows below, so the repeated "Actions (n)" is read aloud only. */
 #action-editor > .block-editor > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -144,14 +140,14 @@
   .block-controls { flex-basis: 100%; justify-content: flex-end; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid var(--line); }
 }
 .type-panel > label.required::after { content: " *"; color: var(--danger-text); }
-.type-panel > label { color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.type-id { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.type-panel > label { color: var(--muted); font-size: var(--fs-2); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.type-id { font-family: var(--mono); font-size: var(--fs-1); color: var(--faint); }
 
 /* fields the file holds that this type does not use: a list of their own under the form, each with its Remove */
 .inactive-fields { max-width: 760px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.inactive-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto; gap: 4px 16px; align-content: center; align-items: baseline; min-height: 36px; font-size: 13px; }
+.inactive-row { display: grid; grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) auto; gap: 4px 16px; align-content: center; align-items: baseline; min-height: 36px; font-size: var(--fs-2); }
 .inactive-name { color: var(--muted); font-weight: 500; }
-.inactive-value { font-size: 12.5px; overflow-wrap: anywhere; }
+.inactive-value { font-size: var(--fs-2); overflow-wrap: anywhere; }
 @container stage-body (max-width: 560px) {
   .inactive-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; padding: 4px 0; }
   .inactive-value { grid-area: 2 / 1; }
@@ -173,7 +169,7 @@
 .detail .blocks > li.block.card:hover { position: relative; z-index: 1; }
 .detail .block.card .card-head { align-items: center; flex-wrap: nowrap; gap: 8px; min-height: 46px; padding: 3px 8px 3px 12px; }
 .detail .block.card .card-head > :is(.step, .block-open) { align-self: baseline; }
-.detail .block.card .card-head .step { flex: 0 0 auto; width: var(--no-w, 20px); min-width: 0; height: auto; padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; letter-spacing: normal; font-variant-numeric: tabular-nums; }
+.detail .block.card .card-head .step { flex: 0 0 auto; width: var(--no-w, 20px); min-width: 0; height: auto; padding: 0; border: 0; background: none; color: var(--faint); font-size: var(--fs-1); letter-spacing: normal; font-variant-numeric: tabular-nums; }
 
 /* The words, the code beside them and the notes stand on one baseline (their fonts differ in height); the wrapping
    container keeps that line in the middle of the row, and the code takes what is left of it. */
@@ -198,7 +194,7 @@
 .block-open:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-ring); }
 .block-open .block-icon { align-self: center; margin-block: -2px; color: var(--muted); }
 .block-type { flex: none; font-weight: 550; white-space: nowrap; }
-.block-flag { flex: none; font-size: 12px; color: var(--faint); white-space: nowrap; cursor: help; }
+.block-flag { flex: none; font-size: var(--fs-1); color: var(--faint); white-space: nowrap; cursor: help; }
 .detail .block-controls { gap: 0; opacity: 0; transition: opacity .12s ease; }
 .detail .block:hover .block-controls, .detail .block:focus-within .block-controls, .detail .block.editing .block-controls { opacity: 1; }
 @media (hover: none) {
@@ -229,7 +225,7 @@
   .block-menu .action-menu-button { color: var(--muted); border-color: transparent; background: transparent; }
   .block-open .block-flag { order: 2; flex-basis: 100%; padding-left: 32px; }
 }
-.block-meta { flex: none; margin-left: auto; padding-left: 12px; font-size: 12px; color: var(--faint); white-space: nowrap; }
+.block-meta { flex: none; margin-left: auto; padding-left: 12px; font-size: var(--fs-1); color: var(--faint); white-space: nowrap; }
 .block-open.is-static { cursor: default; }
 .detail .block.card .card-head .step-key { flex: 0 0 auto; min-width: max(20px, calc(var(--key-ch, 2) * 1ch)); width: auto; font-family: var(--mono); }
 .block-editor > .validation:empty { display: none; }
@@ -268,7 +264,7 @@
   border-radius: calc(var(--ring) / 2);
   background: none;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 600;
   line-height: 1;
   text-align: center;
@@ -300,7 +296,7 @@
 
 /* its form is the next stop on the line, not a box */
 .stages .add-fold > .add-form { padding: 0 0 8px 36px; border: 0; border-radius: 0; background: none; }
-.stages .add-fold > .add-form > .form-title { display: flex; align-items: center; gap: 12px; min-height: 24px; margin: 0 0 4px -36px; font-size: 14px; }
+.stages .add-fold > .add-form > .form-title { display: flex; align-items: center; gap: 12px; min-height: 24px; margin: 0 0 4px -36px; font-size: var(--fs-3); }
 .stages .add-fold > .add-form > .form-title::before {
   content: "";
   flex: none;

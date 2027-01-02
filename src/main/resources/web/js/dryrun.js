@@ -9,7 +9,7 @@ var dryRunSeq = 0;
 
 function dryRunFold(d) {
   // data-scratch: what is typed here is assumed facts, not draft input (no unsaved-input prompt, no recovery)
-  var body = el("div", { id: "dryrun-body", class: "dryrun-body", "data-scratch": "true" });
+  var body = el("div", { id: "dryrun-body", class: "dryrun-body ln-tab", "data-scratch": "true" });
   var fold = el("details", { id: "dryrun-fold", class: "stage-details dryrun-fold" }, [
     el("summary", { text: t("ui.dryRun.title") }),
     body
@@ -21,6 +21,7 @@ function dryRunFold(d) {
     built = true;
     if (kind === "commands") renderCommandDryRunForm(d, body);
     else renderDryRunForm(d, body);
+    drawTabLanes(); // it is built a moment after the tab was opened: what was drawn then found nothing
   }
   fold.open = !!(state.openFolds && state.openFolds["dryrun-fold"]);
   fold.addEventListener("toggle", function () {
@@ -47,11 +48,19 @@ function dryRunField(label, control, hint) {
   ]);
 }
 
+// M44d: what is assumed are the first stops of the line, each a question with its fields; then the button, a ring on it as well,
+// and below that the answer (renderDryRunResult).
+function dryRunAsks(words, fields, inside, extra) {
+  return laneStop(knot("end"), [el("span", { class: "dryrun-ask", text: words }), el("div", { class: "dryrun-answers" }, fields)], inside, Object.assign({ class: "dryrun-question" }, extra || {}));
+}
+function dryRunButton(intro) {
+  var run = el("button", { type: "button", id: "dryrun-run", class: "ln-run" }, [knot("end", "xl", knotIcon("play")), el("strong", { text: t("ui.dryRun.run") })]);
+  return { run: run, stop: function (inside) { return laneStop(run, [el("p", { class: "ln-side", text: intro })], inside, { class: "dryrun-go" }); } };
+}
+
 function renderDryRunForm(d, body) {
   body.textContent = "";
-  body.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.intro") }));
   var callers = el("div", { id: "dryrun-callers", class: "dryrun-callers", hidden: true });
-  body.appendChild(callers);
   var events = dryRunEvents(d);
   var event = el("select", { id: "dryrun-event" });
   events.forEach(function (id) { event.appendChild(el("option", { value: id, text: typeLabel(id, "triggers") })); });
@@ -88,17 +97,14 @@ function renderDryRunForm(d, body) {
   function syncWho() {
     var nobody = !!event.value && triggerExecutionContext([event.value], d.trigger && d.trigger.scope, d.trigger && d.trigger.eventContexts) === "proxy";
     [player, auth, firstJoin, permissions.mode].forEach(function (control) { control.closest(".dryrun-field, .dryrun-tick").hidden = nobody; });
+    asks[1].hidden = nobody;
     if (nobody) { player.value = auth.value = ""; firstJoin.checked = false; permissions.mode.value = "none"; permissions.mode.dispatchEvent(new Event("change")); }
   }
   event.addEventListener("change", syncWho);
 
-  var grid = el("div", { class: "dryrun-grid" }, [
-    dryRunField(t("ui.dryRun.event"), event),
-    dryRunField(t("ui.dryRun.player"), player),
-    dryRunField(t("ui.dryRun.server"), server),
-    dryRunField(t("ui.dryRun.permissionMode"), permissions.mode),
-    permissions.field
-  ]);
+  var asks = [dryRunAsks(t("ui.dryRun.when"), [dryRunField(t("ui.dryRun.event"), event)], [callers]),
+    dryRunAsks(t("ui.dryRun.whom"), [dryRunField(t("ui.dryRun.player"), player), dryRunField(t("ui.dryRun.permissionMode"), permissions.mode), permissions.field]),
+    dryRunAsks(t("ui.dryRun.where"), [dryRunField(t("ui.dryRun.server"), server)])];
   // the facts few triggers read, folded away
   var more = el("details", { id: "dryrun-more", class: "dryrun-more" }, [
     el("summary", { text: t("ui.dryRun.moreFacts") }),
@@ -110,10 +116,11 @@ function renderDryRunForm(d, body) {
     firstJoinHint
   ]);
   syncWho();
-  var run = withIcon(el("button", { type: "button", id: "dryrun-run", class: "primary btn-sm", text: t("ui.dryRun.run") }), "play");
+  var go = dryRunButton(t("ui.dryRun.intro")), run = go.run;
   var result = el("div", { id: "dryrun-result", class: "dryrun-result", "aria-live": "polite" });
-  run.addEventListener("click", function () {
-    var request = {};
+  var supposed = dryRunSupposing(result, ask);
+  function ask() {
+    var request = supposed({});
     if (event.value) request.event = event.value;
     if (player.value.trim()) request.player = player.value.trim();
     if (server.value.trim()) request.server = server.value.trim();
@@ -124,44 +131,76 @@ function renderDryRunForm(d, body) {
     if (nodes) request.permissions = nodes;
     var seq = ++dryRunSeq;
     run.disabled = true;
-    result.textContent = "";
-    result.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.running") }));
+    dryRunWaits(result);
     api("/api/triggers/" + encodeURIComponent(d.name) + "/dryrun", { method: "POST", body: request }).then(function (resp) {
       if (seq === dryRunSeq && result.isConnected) renderDryRunResult(result, resp || {});
     }, function (error) {
       if (seq !== dryRunSeq || !result.isConnected) return;
+      delete result._answered;
       result.textContent = "";
       result.appendChild(el("p", { class: "error small", text: t("ui.dryRun.failed", { message: str(error && error.message) }) }));
     }).then(function () { run.disabled = false; });
-  });
-  body.appendChild(grid);
-  body.appendChild(more);
+  }
+  run.addEventListener("click", ask);
+  body.appendChild(lane("through", asks.concat([laneStop(knot("plain", "s"), [more], null, { class: "dryrun-question is-more", "data-goes": "" }), go.stop(), result])));
   body.appendChild(players);
   body.appendChild(servers);
-  body.appendChild(el("div", { class: "dryrun-actions" }, [run]));
-  body.appendChild(result);
   renderDryRunCallers(d, callers);
 }
 
 // M36e: a trigger that only another one starts says so above the form, with a way to each trigger that starts it: the dry
-// run of that one shows the whole chain. Who they are is known once the chain is loaded, and flow.js calls this again.
+// run of that one shows the whole chain. Who they are is known once the links are loaded, and links.js calls this again.
 function renderDryRunCallers(d, place) {
   var host = place || document.getElementById("dryrun-callers");
   if (!host || !d) return;
   var capabilities = (d.trigger && d.trigger.eventCapabilities) || {};
   var events = dryRunEvents(d);
-  var graph = state.chainGraph && state.chainGraph.name === d.name ? state.chainGraph : null;
-  var names = [];
-  ((graph && graph.incoming[d.name]) || []).forEach(function (entry) { if (names.indexOf(entry.from) < 0) names.push(entry.from); });
+  var callers = linkCallers(d.name);
   host.textContent = "";
-  host.hidden = !events.length || !names.length
+  host.hidden = !events.length || !callers.length
     || events.some(function (id) { return !capabilities[id] || capabilities[id].indexOf("event_source") >= 0; });
   if (host.hidden) return;
   host.appendChild(el("p", { text: t("ui.dryRun.startedBy") }));
-  host.appendChild(el("ul", { class: "flow-links" }, names.map(function (name) {
-    return el("li", {}, [el("button", { type: "button", class: "flow-chip flow-link", title: t("ui.flowTriggerStages.open", { from: name }), text: name,
-      onclick: function () { navigateToDefinition("triggers", name); } })]);
+  host.appendChild(el("ul", { class: "flow-links" }, callers.slice(0, fewOf(callers)).map(function (one) {
+    return el("li", {}, [el("button", { type: "button", class: "flow-chip flow-link", title: t("ui.flowTriggerStages.open", { from: linkName(one.node) }), text: linkName(one.node),
+      onclick: function () { navigateToDefinition(one.node.kind, one.node.name); } })]);
   })));
+}
+
+// M44d: a condition that cannot be worked out here (a variable, the time, another plugin) has its question in the answer: suppose it
+// is true, or false. The trace is then asked for again, with every answer given so far. Returns what adds them to a request.
+function dryRunSupposing(result, again) {
+  var answers = Object.create(null);
+  result._suppose = function (key, holds) {
+    if (answers[key] === holds) delete answers[key]; // pressed once more: not supposed any longer
+    else answers[key] = holds;
+    result._answered = key;
+    again();
+  };
+  return function (request) {
+    if (Object.keys(answers).length) request.suppose = answers;
+    return request;
+  };
+}
+// The answer stays where it is while a condition of it is answered; otherwise a new one is on its way
+function dryRunWaits(result) {
+  if (result._answered !== undefined) return;
+  result.textContent = "";
+  result.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.running") }));
+}
+var dryRunAnswer = null; // of the answer being drawn
+function dryRunQuestions(line) {
+  var asks = Array.isArray(line.asks) ? line.asks : [];
+  return !dryRunAnswer || !asks.length ? null : el("div", { class: "dryrun-supposes" }, asks.map(function (ask) {
+    var whole = JSON.stringify(ask.conditions) === JSON.stringify(line.conditions);
+    var what = dryRunSays(ask) || ask.key, answer = dryRunAnswer;
+    return el("div", { class: "dryrun-suppose", role: "group", "aria-label": t("ui.dryRun.suppose.that", { conditions: what }) }, [
+      el("span", { text: whole ? t("ui.dryRun.suppose.this") : t("ui.dryRun.suppose.that", { conditions: what }) }),
+      el("span", { class: "dryrun-answer" }, [true, false].map(function (holds) {
+      return el("button", { type: "button", class: "ln-pick", "data-ask": ask.key, "aria-pressed": String(ask.holds === holds), text: holds ? t("ui.dryRun.suppose.holds") : t("ui.dryRun.suppose.fails"),
+        onclick: function () { answer(ask.key, holds); } });
+      }))]);
+  }));
 }
 
 // M31: whose permissions to assume, as a choice: none (an ordinary player), every one ("*", like an admin), or a
@@ -200,7 +239,6 @@ function dryRunCommandUsage(d) {
 
 function renderCommandDryRunForm(d, body) {
   body.textContent = "";
-  body.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.commandIntro") }));
   var usage = dryRunCommandUsage(d);
   var line = el("input", { id: "dryrun-line", type: "text", maxlength: "256", autocomplete: "off", spellcheck: "false", class: "mono",
     placeholder: t("ui.dryRun.linePlaceholder", { line: "/" + d.name }) });
@@ -219,14 +257,7 @@ function renderCommandDryRunForm(d, body) {
 
   var lineField = dryRunField(t("ui.dryRun.line"), line, usage ? t("ui.dryRun.lineHint", { usage: usage }) : t("ui.dryRun.lineHintPlain"));
   lineField.classList.add("dryrun-field-wide");
-  var grid = el("div", { class: "dryrun-grid" }, [
-    lineField,
-    dryRunField(t("ui.dryRun.typer"), player, t("ui.dryRun.typerHint")),
-    dryRunField(t("ui.dryRun.typerServer"), server),
-    dryRunField(t("ui.dryRun.permissionMode"), permissions.mode),
-    permissions.field
-  ]);
-  var run = withIcon(el("button", { type: "button", id: "dryrun-run", class: "primary btn-sm", text: t("ui.dryRun.run") }), "play");
+  var go = dryRunButton(t("ui.dryRun.commandIntro")), run = go.run;
   var result = el("div", { id: "dryrun-result", class: "dryrun-result", "aria-live": "polite" });
   // M43c: with several ways to type it, which one takes the line, told while it is typed
   var ways = el("div", { class: "try-host", role: "status" }), asked = 0, asking = null;
@@ -238,7 +269,7 @@ function renderCommandDryRunForm(d, body) {
   }
   function askSoon() { clearTimeout(asking); asking = setTimeout(askWays, 250); }
   line.addEventListener("input", askSoon);
-  grid.addEventListener("change", askSoon);
+  body.addEventListener("change", askSoon);
   function asRequest() {
     var request = {};
     if (line.value.trim()) request.line = line.value.trim();
@@ -248,18 +279,19 @@ function renderCommandDryRunForm(d, body) {
     if (nodes) request.permissions = nodes;
     return request;
   }
+  var supposed = dryRunSupposing(result, submit);
   function submit() {
-    var request = asRequest();
+    var request = supposed(asRequest());
     clearTimeout(asking);
     var seq = ++dryRunSeq, turn = ++asked;
     run.disabled = true;
-    result.textContent = "";
-    result.appendChild(el("p", { class: "muted small", text: t("ui.dryRun.running") }));
+    dryRunWaits(result);
     api("/api/commands/" + encodeURIComponent(d.name) + "/dryrun", { method: "POST", body: request }).then(function (resp) {
       if (turn === asked && ways.isConnected) drawWays(ways, resp && resp.ways, request.permissions);
       if (seq === dryRunSeq && result.isConnected) renderDryRunResult(result, resp || {}, true);
     }, function (error) {
       if (seq !== dryRunSeq || !result.isConnected) return;
+      delete result._answered;
       result.textContent = "";
       result.appendChild(el("p", { class: "error small", text: t("ui.dryRun.failed", { message: str(error && error.message) }) }));
     }).then(function () { run.disabled = false; });
@@ -269,12 +301,14 @@ function renderCommandDryRunForm(d, body) {
   line.addEventListener("keydown", function (event) {
     if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); submit(); }
   });
-  body.appendChild(grid);
+  body.appendChild(lane("through", [
+    dryRunAsks(t("ui.dryRun.typed"), [lineField], [ways]),
+    dryRunAsks(t("ui.dryRun.byWhom"), [dryRunField(t("ui.dryRun.typer"), player), dryRunField(t("ui.dryRun.permissionMode"), permissions.mode), permissions.field]),
+    dryRunAsks(t("ui.dryRun.where"), [dryRunField(t("ui.dryRun.typerServer"), server)]),
+    go.stop(), result
+  ]));
   body.appendChild(players);
   body.appendChild(servers);
-  body.appendChild(ways);
-  body.appendChild(el("div", { class: "dryrun-actions" }, [run]));
-  body.appendChild(result);
   if (waysCount() > 1) askWays();
 }
 
@@ -293,8 +327,9 @@ function drawWays(host, ways, permissions) {
 }
 
 // ---- the result ----
-// M36e: one card. At the top the verdict; under it the checks, each with a mark; then what it would do, in rows that read
-// like the editor's own (a trigger it starts is indented under its row), and the notes. The words are the page's own,
+// M36e: at the top the verdict; under it the checks, each with a mark; then what it would do, in rows that read like the editor's
+// own (a trigger it starts is indented under its row), and the notes. M44d: all of it stops on the line of the page (lanes.js):
+// the verdict, each check and each action is a ring, and what is inside an action hangs from that one's. The words are the page's own,
 // chosen by the key of each line; a line whose key is not known here is shown in the server's words.
 function dryRunParam(line, name) {
   var params = line.text && line.text.params;
@@ -391,6 +426,7 @@ var DRY_RUN_OUTCOMES = {
   "preview.dry.forGood": function () { return t("ui.dryRun.after.forGood"); },
   "preview.dry.leftOut": function (p, line) { return t("ui.dryRun.after.leftOut", { conditions: dryRunSays(line) || p("shape") }); },
   "preview.dry.maybe": function (p, line) { return t("ui.dryRun.after.onlyIf", { conditions: dryRunSays(line) || p("shape") }); },
+  "preview.dry.supposed": function (p, line) { return t("ui.dryRun.after.supposed", { conditions: dryRunSays(line) || p("shape") }); },
   "preview.dry.branch.waits": function (p, line) { return t("ui.dryRun.after.waits", { conditions: dryRunSays(line) || "\u2026" }); },
   "preview.dry.branch.already": function (p, line) { return t("ui.dryRun.after.already", { conditions: dryRunSays(line) || "\u2026" }); }
 };
@@ -470,11 +506,12 @@ function dryRunBlocks(lines) {
   return root;
 }
 
+var DRY_RUN_RINGS = { pass: "ok", fail: "fail", unsure: "warn" };
 function dryRunMark(stateName) {
   var look = stateName === "PASS" ? "pass" : stateName === "FAIL" ? "fail" : "unsure";
-  if (stateName === "INFO") return el("span", { class: "dryrun-mark is-plain", "aria-hidden": "true" }); // there is nothing to pass or fail
+  if (stateName === "INFO") return el("span", { class: "dryrun-mark is-plain ln-knot is-m", "data-kind": "plain", "aria-hidden": "true" }); // there is nothing to pass or fail
   var words = look === "pass" ? t("ui.dryRun.state.pass") : look === "fail" ? t("ui.dryRun.state.fail") : t("ui.dryRun.state.unknown");
-  return el("span", { class: "dryrun-mark is-" + look, role: "img", "aria-label": words, title: words });
+  return el("span", { class: "dryrun-mark is-" + look + " ln-knot is-m", "data-kind": DRY_RUN_RINGS[look], role: "img", "aria-label": words, title: words });
 }
 
 function dryRunWords(table, entry, block) {
@@ -483,11 +520,12 @@ function dryRunWords(table, entry, block) {
 }
 
 function dryRunCheckRow(stateName, text, details) {
-  return el("li", { class: "dryrun-check" }, [
+  return el("li", { class: "dryrun-check ln-stop" }, [el("div", { class: "ln-head" }, [
     dryRunMark(stateName),
     el("div", { class: "dryrun-check-words" }, [el("p", { class: "dryrun-text", text: text })].concat(details || []))
-  ]);
+  ])]);
 }
+function dryRunList(rows) { return rows.length ? el("ul", { class: "dryrun-checks ln-lane", "data-run": "off" }, rows) : null; }
 
 function dryRunChecks(block) {
   var rows = [];
@@ -498,13 +536,14 @@ function dryRunChecks(block) {
     var values = [], details = [];
     check.details.forEach(function (detail) {
       var words = dryRunWords(DRY_RUN_DETAILS, detail, block);
+      if (detail.key === "preview.dry.unassumableFacts" && check.line.asks) return; // it is asked instead
       if (/\.cmd\.argument/.test(detail.key)) values.push(words);
       else details.push(el("p", { class: "dryrun-detail", text: words }));
     });
     if (values.length) details.unshift(el("p", { class: "dryrun-detail", text: t("ui.dryRun.check.arguments", { list: values.join(", ") }) }));
-    rows.push(dryRunCheckRow(check.line.state, text, details));
+    rows.push(dryRunCheckRow(check.line.state, text, details.concat(dryRunQuestions(check.line) || [])));
   });
-  return rows.length ? el("ul", { class: "dryrun-checks" }, rows) : null;
+  return dryRunList(rows);
 }
 
 // How many steps of all lists together are still drawn: a long run is shown from its start until the rest is asked for.
@@ -516,15 +555,15 @@ var DRY_RUN_INDENTS = 6;
 function dryRunBranch(block, level) {
   var line = block.branch.line, words = DRY_RUN_BRANCHES[block.branch.key](function (name) { return dryRunParam(line, name); }, line);
   var row = el("div", { class: "dryrun-check dryrun-branch" + (line.state === "FAIL" ? " is-off" : "") }, [dryRunMark(line.state),
-    el("p", { class: "dryrun-text" }, [words[0] ? el("span", { class: "way-key", text: words[0] }) : null, words[0] && words[1] ? " " : null, words[1] ? el("strong", { text: words[0] ? words[1] : capitalFirst(words[1]) }) : null])]);
-  return el("li", {}, [row, line.state === "FAIL" ? null : el("div", { class: "dryrun-called" }, [dryRunSteps(block, level + 1)])]);
+    el("p", { class: "dryrun-text" }, [words[0] ? el("span", { class: "way-key", text: words[0] }) : null, words[0] && words[1] ? " " : null, words[1] ? el("strong", { text: words[0] ? words[1] : capitalFirst(words[1]) }) : null]), dryRunQuestions(line)]);
+  return el("li", { class: "ln-stop" }, [row, line.state === "FAIL" ? null : el("div", { class: "dryrun-called" }, [dryRunSteps(block, level + 1)])]);
 }
 
 function dryRunSteps(block, level) {
   level = level || 0;
   if (!block.acting) return null;
   if (!block.steps.length) return el("p", { class: "dryrun-empty", text: t("ui.dryRun.doesNothing") });
-  return numberColumn(el("ol", { class: "dryrun-steps" }, block.steps.map(function (step, index) {
+  return el("ol", { class: "dryrun-steps" + (level || block.branch ? " ln-lane" : ""), "data-run": level || block.branch ? "through" : null }, block.steps.map(function (step, index) {
     if (dryRunRoom-- <= 0) return null;
     if (DRY_RUN_OUTCOMES[step.key]) return dryRunCheckRow(step.line.state, dryRunWords(DRY_RUN_OUTCOMES, step, block));
     var action = step.line.action;
@@ -535,8 +574,8 @@ function dryRunSteps(block, level) {
       : DRY_RUN_EFFECTS[step.key] ? dryRunWords(DRY_RUN_EFFECTS, step, block) : { words: dryRunServerWords(step.line) };
     var refused = step.line.state === "FAIL";
     var row = el("div", { class: "dryrun-step" + (shown.effect ? " effect-" + cls(shown.effect) : ""), "data-action-type": shown.type || null }, [
-      block.branch ? null : stepBadge(dryRunParam(step.line, "number") || index + 1, {}),
-      refused ? dryRunMark("FAIL") : shown.type ? typeIcon(shown.type) : el("span", { class: "block-icon" + (shown.who ? " who-" + cls(shown.who) : ""), "aria-hidden": "true" }),
+      block.branch ? knot(refused ? "plain" : "end") : knot(refused ? "plain" : "end", "l", el("b", { class: "dryrun-no", text: String(dryRunParam(step.line, "number") || index + 1) })),
+      refused ? el("span", { class: "dryrun-refused", role: "img", "aria-label": t("ui.dryRun.state.fail"), title: t("ui.dryRun.state.fail") }, [knotIcon("cross")]) : shown.type ? typeIcon(shown.type) : el("span", { class: "block-icon" + (shown.who ? " who-" + cls(shown.who) : ""), "aria-hidden": "true" }),
       el("span", { class: "dryrun-step-words" + (shown.line ? "" : " is-alone"), text: shown.words }),
       shown.line ? el("span", { class: "dryrun-step-line mono", title: shown.line, text: shown.line }) : null,
       shown.where ? el("span", { class: "dryrun-step-tag", text: shown.where }) : null,
@@ -547,56 +586,64 @@ function dryRunSteps(block, level) {
       var rows = step.after.filter(function (outcome) { return outcome.late === late; }).map(function (outcome) {
         var words = dryRunWords(DRY_RUN_OUTCOMES, outcome, block);
         // the row above it has the cross already
-        return outcome.key === "preview.dry.leftOut" ? el("li", { class: "dryrun-why", text: words }) : dryRunCheckRow(outcome.line.state, words);
+        var questions = dryRunQuestions(outcome.line);
+        return outcome.key === "preview.dry.leftOut" ? el("li", { class: "dryrun-why" }, [words, questions]) : dryRunCheckRow(outcome.line.state, words, questions);
       });
-      return rows.length ? el("ul", { class: "dryrun-checks" }, rows) : null;
+      return dryRunList(rows);
     });
     var called = [said[0]].concat(step.called ? [dryRunChecks(step.called), dryRunSteps(step.called, level + 1)] : [],
-      step.branches.length ? [el("ul", { class: "dryrun-branches" }, step.branches.map(function (one) { return dryRunBranch(one, level); }))] : [], [said[1]]).filter(Boolean);
-    return el("li", {}, [row, called.length ? el("div", { class: "dryrun-called" + (level >= (isCompactLayout() ? 3 : DRY_RUN_INDENTS) ? " is-deep" : "") }, called) : null]);
-  }).filter(Boolean)), block.branch ? 0 : block.steps.length);
+      step.branches.length ? [el("ul", { class: "dryrun-branches ln-lane", "data-run": "off" }, step.branches.map(function (one) { return dryRunBranch(one, level); }))] : [], [said[1]]).filter(Boolean);
+    return el("li", { class: "ln-stop" }, [row, called.length ? el("div", { class: "dryrun-called" + (level >= (isCompactLayout() ? 3 : DRY_RUN_INDENTS) ? " is-deep" : "") }, called) : null]);
+  }).filter(Boolean));
 }
 
 // isCommand: the source line names a command instead of a trigger (M31).
 function renderDryRunResult(result, resp, isCommand, whole) {
+  var answered = result._answered, old = answered === undefined ? null : Array.prototype.indexOf.call(result.querySelectorAll(".dryrun-suppose button"), document.activeElement);
+  delete result._answered;
+  dryRunAnswer = result._suppose;
   result.textContent = "";
   var match = String(resp.match || "");
   var look = match === "PASS" ? "pass" : match === "FAIL" ? "fail" : "unsure";
   var verdict = look === "pass" ? t("ui.dryRun.verdict.runs") : look === "fail" ? t("ui.dryRun.verdict.notRun") : t("ui.dryRun.verdict.cannotTell");
   var root = dryRunBlocks(resp.lines);
-  var body = [dryRunChecks(root)];
+  var body = [], rest = [];
   var count = 0;
   (function add(block) { block.steps.forEach(function (step) { count++; if (step.called) add(step.called); step.branches.forEach(add); }); })(root);
   dryRunRoom = whole || count <= DRY_RUN_FIRST * 1.5 ? count : DRY_RUN_FIRST;
   var steps = dryRunSteps(root);
-  if (steps) body.push(el("h4", { text: t("ui.dryRun.does") }), steps);
+  if (steps) body.push(laneStop(knot("end"), [el("h4", { text: t("ui.dryRun.does") })], null, { class: "dryrun-will" }), steps);
   if (steps && !whole && count > DRY_RUN_FIRST * 1.5) {
-    body.push(el("button", { type: "button", class: "link dryrun-all", text: t("ui.preview.all", { count: count }), onclick: function () {
+    body.push(laneStop(knot("plain", "s"), [el("button", { type: "button", class: "ln-more dryrun-all", text: t("ui.preview.all", { count: count }), onclick: function () {
       renderDryRunResult(result, resp, isCommand, true);
       var list = result.querySelector(".dryrun-steps");
       list.setAttribute("tabindex", "-1");
       list.focus({ preventScroll: true });
-    } }));
+    } })]));
   }
   var notes = (Array.isArray(resp.notes) ? resp.notes : []).filter(function (note) { return !(note.text && DRY_RUN_SILENT[note.text.key]); }).map(dryRunServerWords);
   if (root.limits && look !== "fail") notes.push(t("ui.dryRun.limits"));
   if (root.cooldown && look !== "fail") notes.push(t("ui.dryRun.cooldown", { cooldown: root.cooldown }));
   if (notes.length) {
-    body.push(el("h4", { text: t("ui.dryRun.notes") }));
-    body.push(el("ul", { class: "dryrun-notes" }, notes.map(function (note) { return el("li", { text: note }); })));
+    rest.push(el("h4", { text: t("ui.dryRun.notes") }));
+    rest.push(el("ul", { class: "dryrun-notes" }, notes.map(function (note) { return el("li", { text: note }); })));
   }
-  body.push(el("p", { class: "dryrun-nothing", text: t("ui.dryRun.nothingRan") }));
+  body.push(laneStop(knot("plain", "s"), [el("p", { class: "dryrun-nothing ln-side", text: t("ui.dryRun.nothingRan") })], rest.length ? [el("div", { class: "dryrun-rest" }, rest)] : null, { class: "dryrun-last" }));
   result.appendChild(el("section", { class: "dryrun-card is-" + look }, [
-    el("div", { class: "dryrun-verdict" }, [
-      el("span", { class: "dryrun-mark is-" + look, "aria-hidden": "true" }),
+    laneStop(knot(DRY_RUN_RINGS[look], "l", knotIcon({ pass: "tick", fail: "cross", unsure: "question" }[look])), [
       el("strong", { class: "dryrun-verdict-word", text: verdict }),
       el("span", { class: "dryrun-source", text: isCommand
         ? (resp.fromDraft ? t("ui.dryRun.fromDraftCommand") : t("ui.dryRun.fromSavedCommand"))
         : (resp.fromDraft ? t("ui.dryRun.fromDraft") : t("ui.dryRun.fromSaved")) })
-    ]),
-    el("div", { class: "dryrun-body-lines" }, body.filter(Boolean))
-  ]));
-  drawRunWire(result.querySelector(".dryrun-body-lines"));
+    ], [dryRunChecks(root)], { class: "dryrun-verdict" })
+  ].concat(body)));
+  drawTabLanes();
+  if (answered !== undefined) { // the hand stays on the question
+    var buttons = result.querySelectorAll(".dryrun-suppose button"), at = buttons[old];
+    if (!at || at.getAttribute("data-ask") !== answered) at = Array.prototype.filter.call(buttons, function (one) { return one.getAttribute("data-ask") === answered; })[0];
+    if (at && old >= 0) at.focus({ preventScroll: true });
+    return;
+  }
   // the form is long enough to leave its answer below the window, on a phone nearly always
   if (!whole && result.scrollIntoView) result.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
 }

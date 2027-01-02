@@ -263,9 +263,9 @@ function growDraw() {
       else leaf(one.node, way(Math.max(y + sheet.y, under)) + beside);
     });
   }
-  ["kinds", "wiki"].forEach(function (name) { // not before the page they are on
+  ["kinds", "wiki", "page"].forEach(function (name) { // not before the page they are on
     var tap = wireTaps.at[name], from = tap && tap.lit && it.roots.page ? Math.max(reach(tap.at - top.x), it.roots.page.at) : null;
-    if (from !== null) { if (name === "wiki") run.wiki(from); else run.part(wireOf(".backups-columns .list-head"), from); }
+    if (from !== null) { if (name === "wiki") run.wiki(from); else if (name === "page") run.part((lanePage() || {}).lanes, from); else run.files(from); }
   });
   var float = document.getElementById("wiki-float"), book = seen(document.getElementById("wiki-float-toggle"));
   if (seen(float)) leaf(float, book ? reach((book.left + book.right) / 2 * scale - top.x) : onto); // the Wiki beside the editor hangs from its tool

@@ -1605,52 +1605,52 @@ async function overviewScenario(plugin, procs) {
       const text = (node) => (node ? node.textContent.replace(/\s+/g, ' ').trim() : '');
       const all = (selector, take) => Array.from(document.querySelectorAll('#overview-host ' + selector), take || text);
       return {
-        title: text(document.querySelector('.ov-status-text h3')), facts: text(document.querySelector('#overview-host .configs-head p')), needs: all('.ov-need-text'), numbers: all('.ov-tile-value').join(),
-        servers: all('.ov-server').join(), next: all('.ov-next li'), zone: all('.ov-when', (node) => node.title).join(), ran: all('#ov-ran tbody tr', (row) => Array.from(row.children, text).slice(0, 2).join(' ')).sort().join(),
-        load: all('#ov-load .ov-load-name').sort().join(),
+        title: text(document.querySelector('#overview-host h2')), facts: text(document.querySelector('#overview-host .ln-title p')), needs: all('.ov-need'), numbers: all('.ln-number').join(),
+        servers: all('#ov-players .ln-row').join(), next: all('#ov-triggers .ln-row'), zone: all('#ov-triggers .ln-value', (node) => node.title), ran: all('#ov-runs .ln-row', (row) => [row.querySelector('.ln-name'), row.querySelector('.ln-bad')].map(text).concat(row.querySelector('.ln-times').title).join(' ')).sort().join(),
+        load: all('#ov-load .ov-who', (who) => text(who.querySelector('.ln-name') || who)).sort().join(),
       };
     });
     const until = (selector, text) => page.waitForFunction(([where, wanted]) => { const node = document.querySelector(where); return node && node.textContent.trim() === wanted; }, [selector, text]);
     const at = Date.now();
     await page.goto(link[1]);
-    await page.waitForSelector('#overview-host .ov-tiles');
+    await page.waitForSelector('#ov-players');
     console.log(`   from the link to the whole page: ${Date.now() - at} ms`);
     const quiet = await seen();
     check(quiet.title === 'Nothing needs attention' && /^0,\d+,5,0$/.test(quiet.numbers) && quiet.servers === 'arena0,lobby0' && !quiet.ran, 'before anyone comes: nothing to do, nobody on, five triggers, no runs', JSON.stringify(quiet));
     check(quiet.facts.startsWith(`VelocityConduit ${plugin.version} on Velocity 3.`), 'the version and the proxy', quiet.facts);
     // eight in the evening in New York is the next morning in Vietnam: 7 AM in summer, 8 AM in winter
     // (just after that hour the next one is a day away)
-    check(/^ov-quiz ?(\w{3} )?[78]:00 AM, in (1 day|\d+ (hours?|minutes?))$/.test(quiet.next[0]) && /^ov-news ?every 30 minutes$/.test(quiet.next[1]) && quiet.zone === '8:00 PM America/New_York,', 'what comes next, by the clock of whoever reads it', JSON.stringify([quiet.next, quiet.zone]));
+    check(/^ov-quiz ?(\w{3} )?[78]:00 AM$/.test(quiet.next[0]) && /^ov-news ?every 30 minutes$/.test(quiet.next[1]) && /^(\w{3} )?[78]:00 AM, in (1 day|\d+ (hours?|minutes?)) · 8:00 PM America\/New_York$/.test(quiet.zone[0]) && quiet.zone[1] === 'every 30 minutes', 'what comes next, by the clock of whoever reads it', JSON.stringify([quiet.next, quiet.zone]));
 
     let during;
     const guest = await visit('a player, while the page is open', { script: async () => {
-      await until('#ov-tile-players .ov-tile-value', '1');
-      await until('.ov-status-text h3', '1 thing needs attention');
+      await until('#ov-players .ln-number', '1');
+      await until('#overview-host h2', '1 thing needs attention');
       during = await seen();
       await page.click('#overview-again');
       await page.waitForSelector('.ov-need');
     } });
-    check(guest.joined && !guest.problem && during && /^1,\d+,5,2$/.test(during.numbers) && during.servers === 'arena0,lobby1' && during.ran === 'ov-hello 1,ov-send1 failed 1', 'the open page follows: one player in the lobby, two runs, one of them failed', JSON.stringify([during, guest.problem]));
+    check(guest.joined && !guest.problem && during && /^1,\d+,5,2$/.test(during.numbers) && during.servers === 'arena0,lobby1' && during.ran === 'ov-hello  ×1,ov-send 1 failed ×1', 'the open page follows: one player in the lobby, two runs, one of them failed', JSON.stringify([during, guest.problem]));
     check(during && during.load === 'Look at all players,ov-hello,ov-send', 'and the load of the last hour names what ran', during && during.load);
     const named = await seen();
     await page.screenshot({ path: path.join(RUN, 'weditor-overview.png'), fullPage: true });
-    check(named.needs.length === 1 && /^ov-send1 of 1 run failed\. The last one \(\d+:\d\d [AP]M\): .*'arena'.*\.$/.test(named.needs[0]), 'the trigger that failed is named, with the reason', named.needs.join(' | '));
-    await until('#ov-tile-players .ov-tile-value', '0');
+    check(named.needs.length === 1 && /^ov-sendProblem: 1 of 1 run failed\. The last one \(\d+:\d\d [AP]M\): .*'arena'.*\.$/.test(named.needs[0]), 'the trigger that failed is named, with the reason', named.needs.join(' | '));
+    await until('#ov-players .ln-number', '0');
     check(true, 'the player leaves, and the page says so');
     const said = await consoleCommand(proxy, 'velocityconduit check');
     check(/1 problem/.test(said) && /ov-send/.test(said) && /'arena'/.test(said), '/velocityconduit check says the same');
 
     // the way out of the page, and back
-    await page.click('.ov-need .link');
-    await page.waitForSelector('.history-list');
-    check(await page.locator('#detail h2').first().innerText() === 'ov-send', 'Open leads to the recent runs of that trigger');
+    await page.click('.ov-need .ln-name');
+    await page.waitForSelector('.history-row');
+    check(await page.locator('#detail h2').first().innerText() === 'ov-send', 'its name leads to the recent runs of that trigger');
     await page.goBack();
     await page.waitForSelector('.ov-need');
 
     // somebody repairs the file, and the open page hears of it
     fs.writeFileSync(file, OVERVIEW_TRIGGERS.replace('server: arena', 'server: lobby'));
     await consoleCommand(proxy, 'velocityconduit reload');
-    await until('.ov-status-text h3', 'Nothing needs attention');
+    await until('#overview-host h2', 'Nothing needs attention');
     const after = await seen();
     check(!after.needs.length && /^0,\d+,5,2$/.test(after.numbers), 'once the file is changed nothing needs attention, and the counts go on', JSON.stringify(after));
 
@@ -1712,7 +1712,7 @@ async function codesScenario(plugin, procs) {
     page.on('pageerror', (e) => faults.push(String(e)));
     page.setDefaultTimeout(15000);
     await page.goto(link[1]);
-    await page.waitForSelector('#overview-host .ov-tiles');
+    await page.waitForSelector('#ov-players');
     const tab = async (kind) => {
       await page.click(`.tab[data-kind="${kind}"]`);
       await page.waitForFunction((wanted) => state.kind === wanted, kind);
@@ -1873,7 +1873,7 @@ async function showScenario(plugin, procs) {
         page.on('pageerror', (e) => faults.push(String(e)));
         page.setDefaultTimeout(15000);
         await page.goto(link[1]);
-        await page.waitForSelector('#overview-host .ov-tiles');
+        await page.waitForSelector('#ov-players');
         await page.evaluate(() => { navShowDefinitions('triggers', 'sm-hello'); loadList(); });
         await page.waitForSelector('#definition-show');
         await page.click('#definition-show');
@@ -2182,7 +2182,7 @@ async function animationScenario(plugin, procs) {
     page.on('pageerror', (e) => faults.push(String(e)));
     page.setDefaultTimeout(15000);
     await page.goto(link[1]);
-    await page.waitForSelector('#overview-host .ov-tiles');
+    await page.waitForSelector('#ov-players');
     await page.evaluate(() => { navShowDefinitions('commands', 'amhello'); loadList(); });
     await page.click('#action-block-1 .block-open');
     await page.waitForSelector('#anim-overlay');
@@ -3367,7 +3367,7 @@ async function picturesScenario(plugin, procs) {
       page.on('pageerror', (e) => faults.push(String(e)));
       try {
         await page.goto(link[1]);
-        await page.waitForSelector('#overview-host .ov-tiles', { timeout: 15000 });
+        await page.waitForSelector('#ov-players', { timeout: 15000 });
         if (await steps(page) !== 'pointed') await page.mouse.move(0, 0); // nothing looks hovered
         for (const theme of ['dark', 'light']) {
           await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
@@ -3391,7 +3391,7 @@ async function picturesScenario(plugin, procs) {
     await shoot('weditor-runs', { width: 1280, height: 560 }, async (page) => {
       await open(page, 'vip-greeting');
       await page.click('#detail-tab-runs');
-      await page.waitForSelector('.history-list');
+      await page.waitForSelector('.history-row');
     });
     await shoot('weditor-animation', { width: 1280, height: 720 }, async (page) => {
       await open(page, 'first-welcome');
@@ -3781,8 +3781,8 @@ async function crowdExtras(proxy, players, file, chromium, seconds) {
     page.on('pageerror', (e) => faults.push(String(e)));
     page.setDefaultTimeout(15000);
     await page.goto(link[1]);
-    await page.waitForSelector('#overview-host .ov-tiles');
-    check(await page.locator('#ov-tile-players .ov-tile-value').textContent() === String(CROWD), `the Overview counts all ${CROWD} players`);
+    await page.waitForSelector('#ov-players');
+    check(await page.locator('#ov-players .ln-number').textContent() === String(CROWD), `the Overview counts all ${CROWD} players`);
     await page.evaluate(() => navShowDefinitions('triggers', 'crowd-true-0'));
     await page.waitForSelector('#trigger-field-conditions', { state: 'attached' });
     await page.evaluate(() => { for (let fold = document.getElementById('trigger-field-conditions').closest('details'); fold; fold = fold.parentNode.closest('details')) fold.open = true; });

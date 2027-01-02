@@ -8,12 +8,14 @@ import com.bachcter.velocityconduit.editor.DraftTarget;
 import com.bachcter.velocityconduit.editor.EditorActor;
 import com.bachcter.velocityconduit.editor.EditorPermission;
 import com.bachcter.velocityconduit.i18n.Text;
+import com.bachcter.velocityconduit.triggers.RunCounts;
 import com.bachcter.velocityconduit.triggers.RunHistory;
 import com.bachcter.velocityconduit.triggers.Trigger;
 import com.bachcter.velocityconduit.triggers.TriggerManager;
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +28,9 @@ import java.util.Objects;
  * for it when it opens. While it is open it asks for {@code GET /api/overview/live} every few seconds, with {@code now} (as
  * {@code since}) and {@code state} of the last answer. It gets the numbers alone, and only those triggers that ran since;
  * or everything again when the definitions were loaded, the servers changed or the history was emptied. Read-only.
+ *
+ * <p>M44d: the runs are those of the last 24 hours, 7 days or 30 days ({@code span}). As some get too old with every hour,
+ * the page then gets everything again.
  */
 final class OverviewRoutes {
    static final String PAGE = "/api/overview";
@@ -55,16 +60,20 @@ final class OverviewRoutes {
       long now = this.owner.clock.getAsLong();
       List<RunHistory.Tally> tallies = this.owner.tallies();
       List<LiveFacts.ServerPlayers> servers = this.owner.live().playersByServer();
-      String state = Integer.toHexString(Objects.hash(this.facts.loads(), this.owner.runsSince(), servers.stream().map(LiveFacts.ServerPlayers::name).toList()));
       Map<String, String> query = WebServer.parseQuery(exchange.getRequestURI().getRawQuery());
+      RunCounts.Span span = RunCounts.Span.of(query.get("span"));
+      RunHistory history = this.owner.runHistory();
+      RunCounts counts = history == null ? null : history.counts();
+      String state = Integer.toHexString(Objects.hash(this.facts.loads(), this.owner.runsSince(), servers.stream().map(LiveFacts.ServerPlayers::name).toList(),
+         span, counts == null ? 0L : counts.hour()));
       Map<String, Object> out = path.equals(LIVE) && state.equals(query.get("state"))
-         ? this.live(now, since(query.get("since"), now), servers, tallies) : this.page(now, servers, tallies);
+         ? this.live(now, since(query.get("since"), now), servers, tallies, span) : this.page(now, servers, tallies, span);
       out.put("state", state);
       this.owner.send(exchange, 200, out, null);
    }
 
-   private Map<String, Object> page(long now, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies) {
-      Map<String, Object> out = this.numbers(now, 0L, servers, tallies);
+   private Map<String, Object> page(long now, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies, RunCounts.Span span) {
+      Map<String, Object> out = this.numbers(now, 0L, servers, tallies, span);
       out.put("started", this.facts.started());
       out.put("version", VelocityConduit.VERSION);
       out.put("proxy", this.owner.proxy());
@@ -87,8 +96,8 @@ final class OverviewRoutes {
       return out;
    }
 
-   private Map<String, Object> live(long now, long since, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies) {
-      Map<String, Object> out = this.numbers(now, since, servers, tallies);
+   private Map<String, Object> live(long now, long since, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies, RunCounts.Span span) {
+      Map<String, Object> out = this.numbers(now, since, servers, tallies, span);
       // a schedule that ran since then runs at another time next; the others need no new line
       Map<String, Long> before = new HashMap<>();
       this.facts.upcoming(since).forEach(next -> before.put(next.trigger(), next.at()));
@@ -97,7 +106,7 @@ final class OverviewRoutes {
    }
 
    /** What both answers hold. The triggers are those that are loaded and have run or failed since the given moment. */
-   private Map<String, Object> numbers(long now, long since, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies) {
+   private Map<String, Object> numbers(long now, long since, List<LiveFacts.ServerPlayers> servers, List<RunHistory.Tally> tallies, RunCounts.Span span) {
       Map<String, Object> out = new LinkedHashMap<>();
       out.put("now", now);
       out.put("players", this.owner.live().onlinePlayers());
@@ -121,37 +130,76 @@ final class OverviewRoutes {
       long total = 0L, failed = 0L;
       List<Map<String, Object>> ran = new ArrayList<>();
       List<String> needsLook = new ArrayList<>();
+      Map<String, RunHistory.Tally> lately = new HashMap<>();
       for (RunHistory.Tally tally : tallies) {
-         total += tally.runs();
-         failed += tally.failed();
-         String name = loaded.get(tally.trigger().toLowerCase(Locale.ROOT));
-         if (name == null) {
+         String key = tally.trigger().toLowerCase(Locale.ROOT);
+         lately.put(key, tally);
+         if (tally.needsLook(now) && loaded.containsKey(key)) {
+            needsLook.add(loaded.get(key));
+         }
+      }
+
+      RunHistory history = this.owner.runHistory();
+      List<Map<String, Object>> used = new ArrayList<>();
+      for (Map.Entry<String, RunCounts.Sum> one : history == null ? List.<Map.Entry<String, RunCounts.Sum>>of() : sorted(history.counts().sums(span))) {
+         RunCounts.Sum sum = one.getValue();
+         if (one.getKey().startsWith(RunCounts.COMMAND)) {
+            if (sum.last() / 1000L >= since / 1000L) { // it is known by the second
+               used.add(this.used(one.getKey().substring(RunCounts.COMMAND.length()), sum));
+            }
+            continue;
+         }
+
+         total += sum.ran();
+         failed += sum.failed();
+         String name = loaded.get(one.getKey());
+         if (name == null || sum.ran() + sum.failed() == 0L) {
             continue; // renamed, deleted or switched off since: it counts, but there is nothing to show
          }
 
-         if (tally.needsLook(now)) {
-            needsLook.add(name);
-         }
-
-         if (Math.max(tally.last(), tally.lastFailed()) >= since) {
+         RunHistory.Tally tally = lately.get(one.getKey());
+         // since the proxy started the moment is known exactly
+         long last = tally == null ? sum.last() : Math.max(tally.last(), sum.last());
+         if (since == 0L || tally != null && Math.max(tally.last(), tally.lastFailed()) >= since) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("name", name);
-            row.put("runs", tally.runs());
-            row.put("failed", tally.failed());
-            row.put("last", tally.last());
+            row.put("runs", sum.ran());
+            row.put("failed", sum.failed());
+            row.put("last", last);
             ran.add(row);
          }
       }
 
       Map<String, Object> runs = new LinkedHashMap<>();
-      runs.put("since", this.owner.runsSince());
+      runs.put("span", span.id());
+      runs.put("since", history == null ? 0L : Math.max(now - span.millis(), history.counts().since()));
       runs.put("total", total);
       runs.put("failed", failed);
       runs.put("triggers", ran);
       runs.put("needsLook", needsLook);
       out.put("runs", runs);
+      out.put("used", used);
       out.put("load", load(this.facts.load()));
       return out;
+   }
+
+   /** M44d: one command and how often it was used. A subcommand opens its command; what is gone opens nothing. */
+   private Map<String, Object> used(String name, RunCounts.Sum sum) {
+      int space = name.indexOf(' ');
+      String command = space < 0 ? name : name.substring(0, space);
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("name", name);
+      row.put("runs", sum.ran());
+      row.put("last", sum.last());
+      row.put("open", this.facts.hasCommand(command) ? command : null);
+      return row;
+   }
+
+   /** What ran last comes first. */
+   private static List<Map.Entry<String, RunCounts.Sum>> sorted(Map<String, RunCounts.Sum> sums) {
+      List<Map.Entry<String, RunCounts.Sum>> list = new ArrayList<>(sums.entrySet());
+      list.sort(Map.Entry.comparingByValue(Comparator.comparingLong(RunCounts.Sum::last).reversed()));
+      return list;
    }
 
    /** M43b: what kept the plugin busy in the last hour. Times are microseconds. */

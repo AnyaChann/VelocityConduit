@@ -278,7 +278,7 @@ function confirmDeleteFile(file) {
 }
 
 function refreshAfterFileMutation(path, deleted) {
-  state.chainCache = null;
+  state.linkCache = null;
   var selectedFile = state.detail && state.detail.file;
   if (deleted && selectedFile === path) {
     state.selected = null;

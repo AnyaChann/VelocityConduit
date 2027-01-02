@@ -735,15 +735,13 @@ public class M10eCheck {
                && css.contains(".link.danger { color: var(--danger-text);")
                && css.contains(".link.danger:hover:not(:disabled)"),
             "secondary actions retain outlined link-button styling with clear hover and destructive states");
-         check(css.contains(".backup-history-caption")
-               && css.contains(".backup-list")
-               && css.contains(".backup-timeline-list")
-               && css.contains(".backup-row.backup-timeline-row::before")
-               && css.contains(".backup-timeline-node-current")
+         check(css.contains(".backups-live")
+               && css.contains(".backup-item")
+               && css.contains(".backup-day")
                && !css.contains(".backup-graph-list")
                && !css.contains(".backup-global-timeline")
                && !css.contains(".backups-view-toggle")
-               && css.contains("@media (max-width: 640px)"),
+               && css.contains("@media (max-width: 820px)"),
             "backup history uses a responsive per-file timeline without a global Graph view");
 
          // M22: the page script is every /js file index.html loads, each fetched raw from the server
@@ -761,17 +759,15 @@ public class M10eCheck {
                && !app.contains("/api/backups/history?kind=")
                && !app.contains("backup-graph-list")
                && !app.contains("backups-view-toggle")
-               && app.contains("class: \"backup-list backup-timeline-list\"")
-               && app.contains("backup-timeline-head")
-               && app.contains("backup-timeline-row")
+               && app.contains("class: \"backup-item\"")
                && app.contains("function renderBackupGroups(list, payload, options)")
-               && app.contains("function renderBackupList(host, payload)")
+               && app.contains("function renderBackupList(host, payload, opened)")
                && app.contains("function pinLabel(pinned)")
                && uiText(app, "Pin this version (keep it from automatic cleanup)")
                && uiText(app, "Unpin this version (allow automatic cleanup)")
                && app.contains("function setBackupProtection(backup, protect)")
                && app.contains("/api/backups/protect")
-               && app.contains("row.dataset.backupId === backup.id"),
+               && app.contains("one.dataset.backupId === id"),
             "backup overview keeps the File browser and a per-file timeline while protecting important snapshots");
          check(app.contains("/form") && app.contains("/field"), "app.js wires the command /form and /field routes (M10 fix B)");
          check(app.contains("function explorerActionIcon(name)")

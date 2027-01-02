@@ -111,7 +111,7 @@ async function run(id, port) {
     await page.waitForTimeout(500);
     await page.evaluate(function () { return api("/api/draft/discard", { method: "POST", body: {} }).catch(function () { return null; }); });
     await page.reload();
-    await page.waitForSelector("#detail-tabs, #overview-host .ov-tiles");
+    await page.waitForSelector("#detail-tabs, #ov-players");
   }
   async function until(test, name, arg) {
     var ok = await page.waitForFunction(test, arg, { timeout: 5000 }).then(function () { return true; }, function () { return false; });
@@ -136,7 +136,7 @@ async function run(id, port) {
 
   try {
     await page.goto(base + "/dev-login");
-    await page.waitForSelector("#overview-host .ov-tiles");
+    await page.waitForSelector("#ov-players");
 
     // ---- the Wiki page, and from there to a preset ----
     await page.evaluate(function () { document.getElementById("help-tab").click(); });
@@ -233,7 +233,7 @@ async function run(id, port) {
     // ---- somebody who may only look ----
     var viewer = await context.newPage();
     await viewer.goto(base + "/dev-login?role=viewer");
-    await viewer.waitForSelector("#overview-host .ov-tiles");
+    await viewer.waitForSelector("#ov-players");
     await viewer.evaluate(function () { document.getElementById("help-tab").click(); openWikiPage("how-do-i"); });
     await viewer.waitForSelector("#wiki-article strong");
     say(!await viewer.locator(".wiki-preset").count() && (await viewer.locator("#wiki-article").innerText()).indexOf(await words("preset.lobby.name")) >= 0, "somebody who may only look reads the names and has nothing to press");

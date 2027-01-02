@@ -48,8 +48,8 @@
 .search-field:has(input:focus)::before { opacity: 1; background: var(--accent-fg); }
 
 /* "Type / to search", until the field has the keyboard or a text; then, and without a keyboard, its own placeholder shows */
-.search-hint { position: absolute; inset: 0 0 0 calc(var(--search-inset) + 26px); display: none; align-items: center; overflow: hidden; color: var(--faint); font-size: 13px; white-space: pre; pointer-events: none; }
-.search-hint kbd { margin: 0 2px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); font: 11px/16px var(--mono); }
+.search-hint { position: absolute; inset: 0 0 0 calc(var(--search-inset) + 26px); display: none; align-items: center; overflow: hidden; color: var(--faint); font-size: var(--fs-2); white-space: pre; pointer-events: none; }
+.search-hint kbd { margin: 0 2px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--muted); font: var(--fs-1)/16px var(--mono); }
 @media (hover: hover), (pointer: fine) {
   .search-field > input:not(:focus):placeholder-shown ~ .search-hint { display: flex; }
   .search-field > .has-hint:not(:focus)::placeholder { color: transparent; }
@@ -85,7 +85,7 @@
 } /* the line under it is drawn (js/shell-wire.js), and as much is kept above: the words are in the exact middle */
 .explorer-pane > .list-head { --rows: 14px; } /* where the rows of the list begin (.list) */
 .list-tools { display: flex; flex: 1 1 0; align-items: center; min-width: 0; height: 100%; padding: 0 4px 0 var(--rows, 10px); overflow: hidden; }
-.link.list-tool { flex: none; gap: 6px; min-height: 0; height: var(--btn); padding: 0 8px; border-color: transparent; border-radius: var(--radius-sm); color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.link.list-tool { flex: none; gap: 6px; min-height: 0; height: var(--btn); padding: 0 8px; border-color: transparent; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
 .link.list-tool:hover:not(:disabled) { border-color: transparent; background: var(--panel-3); color: var(--text); }
 .list-tool svg { flex: none; width: var(--icon); height: var(--icon); }
 .link.list-tool:is(.is-sign, .list-find) { width: var(--btn); padding: 0; }
@@ -118,7 +118,7 @@
 .list-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 68px; padding: 31px 12px 19px; text-align: center; pointer-events: none; }
 .list-foot::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, var(--panel) 28px); }
 .list-foot:has(.list-count:empty) { display: none; }
-.list-count { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; line-height: 18px; }
+.list-count { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-1); line-height: 18px; }
 
 /* What hides the list: a tab on its edge, half way down the screen, while the pointer is in the list or on the edge */
 .list-edge { display: none; }
@@ -181,6 +181,7 @@
 .list-tools > :nth-child(2) { --late: .07s; }
 .list-tools > :nth-child(3) { --late: .11s; }
 .list-tools > :nth-child(4) { --late: .15s; }
+.list-tools > .list-view-menu { --late: .08s; }
 .list-head.is-placing input, .list-head.is-placing .search-field::before { transition: none; }
 .list-head[data-finding] .search-field::before { transform: translateX(var(--to)) rotate(-1turn); transition: transform .5s var(--roll), background-color .2s ease; }
 .list-head[data-search="beside"][data-finding] .search-field::before { transform: translateX(var(--to)) rotate(1turn); } /* the way it goes */
@@ -191,6 +192,7 @@
 .list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(2) { --late: .12s; }
 .list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(3) { --late: .08s; }
 .list-head[data-search="over"][data-finding] .list-tools > .list-tool:nth-child(4) { --late: .04s; }
+.list-head[data-search="over"][data-finding] .list-tools > .action-menu.list-view-menu { --late: 0s; } /* the glass comes past it first */
 .columns {
   display: grid;
   grid-template-columns: var(--explorer-w, minmax(260px, 310px)) minmax(0, 1fr);
@@ -314,10 +316,10 @@
 .yaml-icon { background: transparent; }
 .yaml-icon-command { color: var(--accent-fg); }
 .yaml-icon-trigger { color: var(--warn-fg); }
-.explorer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-.explorer-label.mono { font-size: 12px; }
+.explorer-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); }
+.explorer-label.mono { font-size: var(--fs-1); }
 .explorer-count { flex: 0 0 auto; min-width: 18px; text-align: center; color: var(--muted); }
-.explorer-count:not(.badge) { font-size: 11.5px; }
+.explorer-count:not(.badge) { font-size: var(--fs-1); }
 .explorer-file-row > .explorer-toggle { flex-wrap: wrap; align-content: center; align-items: baseline; row-gap: 0; }
 .explorer-file-row > .explorer-toggle > :is(.explorer-caret, .explorer-icon) { align-self: center; }
 .explorer-folder-row, .explorer-file-row { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -328,7 +330,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-1);
   line-height: 15px;
 }
 .origin-default { color: var(--purple); border-color: rgba(var(--purple-rgb), .35); }
@@ -385,11 +387,14 @@
 /* min-width was 0, so a long type/state badge next to it could squeeze the name down to almost nothing before
    either reached its own ellipsis; a floor keeps the name — the thing you're scanning the list for — readable
    first, so the badges give way to it instead of fighting it for the same shrinking space. */
-.row-name { flex: 1 1 auto; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; }
+.row-name { flex: 1 1 auto; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); font-weight: 500; }
 .row.is-idle .row-name { color: var(--muted); }
+.row.has-draft > .row-name { flex: 0 1 auto; }
+.row.has-draft > .row-name + * { margin-left: auto; }
+.row.has-draft > .row-name::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%; background: var(--warn); vertical-align: 2px; } /* changes that are not saved */
 
 /* M36e: the type in words. It gives way before the name does, and "+1" (more events) stays whole. */
-.explorer-definition .row-type-tag { order: 2; flex: 0 4 auto; display: flex; justify-content: flex-end; gap: 4px; min-width: 40px; max-width: 124px; font-size: 11.5px; line-height: 18px; color: var(--faint); }
+.explorer-definition .row-type-tag { order: 2; flex: 0 4 auto; display: flex; justify-content: flex-end; gap: 4px; min-width: 40px; max-width: 124px; font-size: var(--fs-1); line-height: 18px; color: var(--faint); }
 .row-type-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-type-more { flex: none; }
 .explorer-definition .row-state-tag {
@@ -423,7 +428,7 @@
   border: 0;
   border-radius: 0;
   background: none;
-  font-size: 13px;
+  font-size: var(--fs-2);
   text-overflow: ellipsis;
 }
 .search-field > input:is([type="search"], [type="text"]):focus { box-shadow: none; }
@@ -449,6 +454,7 @@
 /* M36: the Explorer tree on one grid. Every row is 26px; a level is indented by 21px, so a definition's state dot sits
    under its file's icon and its name lines up with the file name; the line runs through the middle of the parent's arrow. */
 .explorer-toggle, .explorer-definition .row { min-height: 26px; padding-top: 0; padding-bottom: 0; }
+@media (hover: none) { .explorer-toggle, .explorer-definition .row { min-height: 40px; } }
 .list ul.explorer-children { margin: 0 0 0 13px; padding: 0 0 0 8px; }
 .explorer-file, .explorer-folder, .explorer-definition { margin: 0; }
 .list > .explorer-file + .explorer-file, .list > .explorer-folder + .explorer-file { margin-top: 2px; }
@@ -485,7 +491,7 @@
     background: var(--panel);
     color: var(--accent);
     font: inherit;
-    font-size: 15px;
+    font-size: var(--fs-4);
     font-weight: 600;
     text-align: left;
     cursor: pointer;
@@ -530,6 +536,16 @@
   .explorer-definition.has-preset:hover .row-type-tag { visibility: visible; }
 }
 @media (hover: none) { /* a file's row is as tall as the buttons it always shows, also for someone who may only look */
-  .list :is(.explorer-file-row, .explorer-folder-row) { min-height: 34px; }
+  .list :is(.explorer-file-row, .explorer-folder-row) { min-height: 40px; }
 }
 .explorer-file-toggle.target-selected { background: var(--accent-soft); box-shadow: none; }
+
+/* How the list stands and what it shows (js/arrange.js): its menu, a group in place of a file, and what is left out */
+.list-head .list-view-menu { display: block; flex: none; }
+.list-view.is-on, .list-view.is-on > svg { color: var(--accent-fg); }
+.explorer-file.is-group .explorer-file-toggle .explorer-label { font-family: inherit; font-size: var(--fs-3); }
+.list.is-by-kind .row-type-tag { display: none; }
+.list-only-end { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--warn-fg); font: inherit; cursor: pointer; pointer-events: auto; }
+.list-only-end:hover { background: var(--panel-3); color: var(--text); }
+.list-only-end > svg { width: 13px; height: 13px; }
+@media (max-width: 820px) { .row { scroll-margin: calc(var(--banner-h, 0px) + var(--topbar-h, 56px) + 60px) 0 calc(var(--nav-bar-h, 0px) + var(--draft-bar-h, 0px) + 12px); } }

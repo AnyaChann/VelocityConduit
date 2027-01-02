@@ -70,7 +70,7 @@ import org.slf4j.Logger;
 )
 public class VelocityConduit {
    /** The plugin version, also read by {@code @Plugin} above; release.yml checks it against the tag and pom.xml. */
-   public static final String VERSION = "1.17.0";
+   public static final String VERSION = "1.18.0";
    /** The plugin id, as Velocity and other plugins know it (their {@code @Dependency(id = "velocityconduit")}). */
    public static final String ID = "velocityconduit";
    /** The project page and the author, shared by @Plugin and the Weditor About tab. */
@@ -84,6 +84,7 @@ public class VelocityConduit {
    TriggerManager triggerManager;
    StateStore stateStore;
    private boolean globalsFailed;
+   private boolean countsFailed;
    EditorService editorService;
    private com.bachcter.velocityconduit.editor.DraftJournal draftJournal;
    EditorBrowser editorBrowser;
@@ -217,6 +218,13 @@ public class VelocityConduit {
       com.bachcter.velocityconduit.editor.DraftInspector.pluginActions(
          com.bachcter.velocityconduit.integration.IntegrationView.pluginActionTypes(this.registries, ""));
       this.triggerManager = new TriggerManager(this.stateStore, (message, error) -> this.logger.warn(message, error), this.registries);
+      com.bachcter.velocityconduit.actions.LoadBook.all().onCommand(this.triggerManager.history().counts()::used);
+      try {
+         this.triggerManager.history().counts().open(notes, this.configManager::getKeepRuns);
+      } catch (java.io.IOException | RuntimeException e) {
+         this.logger.warn("How often the triggers ran before could not be read; counting begins now", e);
+      }
+
       // /velocityconduit debug: hears every trigger decision through the run history, and commands through active()
       this.debugMonitor = new DebugMonitor(
          message -> this.logger.info(message),
@@ -412,6 +420,11 @@ public class VelocityConduit {
          }
 
          @Override
+         public boolean hasCommand(String name) {
+            return VelocityConduit.this.commandsManager.getCommands().stream().anyMatch(command -> command.name.equalsIgnoreCase(name));
+         }
+
+         @Override
          public com.bachcter.velocityconduit.actions.LoadNow load() {
             return VelocityConduit.this.load();
          }
@@ -451,7 +464,7 @@ public class VelocityConduit {
          message -> this.logger.info(message),
          (message, error) -> this.logger.warn(message, error)
       );
-      this.proxy.getScheduler().buildTask(this, this::writeWaiting).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
+      this.proxy.getScheduler().buildTask(this, () -> this.writeWaiting(false)).delay(1, TimeUnit.SECONDS).repeat(1, TimeUnit.SECONDS).schedule();
       this.proxy.getScheduler().buildTask(this, () -> com.bachcter.velocityconduit.state.Visits.count(this.stateStore)).delay(5, TimeUnit.MINUTES).repeat(5, TimeUnit.MINUTES).schedule();
       this.proxy.getScheduler().buildTask(this, pruneTask).delay(1, TimeUnit.MINUTES).repeat(6, TimeUnit.HOURS).schedule();
       // Drives the interval, schedule and conditions_met triggers: one look a second. The live trigger set is read each time, so a
@@ -726,8 +739,19 @@ public class VelocityConduit {
       }
    }
 
-   /** M43d: puts on the disk what {@code log} and {@code set_global} left in memory. */
-   private void writeWaiting() {
+   /** M43d: puts on the disk what {@code log} and {@code set_global} left in memory; M44d: and how often the triggers ran. */
+   private void writeWaiting(boolean stopping) {
+      try {
+         if (this.triggerManager != null) {
+            this.triggerManager.history().counts().flush(stopping);
+         }
+      } catch (java.io.IOException | RuntimeException e) {
+         if (!this.countsFailed) {
+            this.countsFailed = true;
+            this.logger.warn("How often the triggers ran could not be written; this is tried again", e);
+         }
+      }
+
       com.bachcter.velocityconduit.util.OwnLogs.all().flush();
       try {
          com.bachcter.velocityconduit.state.Globals.all().flush();
@@ -767,7 +791,7 @@ public class VelocityConduit {
       }
 
       if (this.stateStore != null) {
-         this.writeWaiting();
+         this.writeWaiting(true);
          com.bachcter.velocityconduit.state.Visits.count(this.stateStore);
          this.stateStore.close();
       }
@@ -874,7 +898,7 @@ public class VelocityConduit {
       return this.editorBrowser;
    }
 
-   /** Fetches the game's own pictures of its items where config.yaml wants them, and takes them away where it does not. */
+   /** Whether config.yaml wants the game's own pictures of its items: they are fetched when somebody enters Weditor, and taken away where it does not. */
    void wantGamePictures() {
       if (this.gamePictures != null) {
          this.gamePictures.want(this.configManager.getWebLook().gamePictures());

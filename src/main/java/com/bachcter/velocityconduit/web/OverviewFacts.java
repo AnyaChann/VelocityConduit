@@ -23,6 +23,11 @@ public interface OverviewFacts {
    /** The triggers that the clock starts, as seen at a moment ({@link TriggerManager#upcoming}). */
    List<TriggerManager.Upcoming> upcoming(long moment);
 
+   /** M44d: whether a command of this name is there now. */
+   default boolean hasCommand(String name) {
+      return false;
+   }
+
    /** M43b: what the plugin did in the last hour. */
    default LoadNow load() {
       return LoadNow.NOTHING;

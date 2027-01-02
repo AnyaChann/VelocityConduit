@@ -43,11 +43,13 @@ function openScreen(kind, stored, how) {
     screenMakers.splice(screenMakers.indexOf(me), 1);
     if (how.closed) how.closed();
     if (tree.late && !tree.local) { tree.late = false; loadActions(); }
-  }, function () {
+  }, function () { return asksFirst(function () { ui.close(); }); });
+  function asksFirst(go) { // whether there is something to lose, and it is asked about
     if (!me.changed()) return false;
-    showConfirmDialog({ title: t(how.editing ? "ui.menu.discard.edited" : "ui.menu.discard.new"), message: t("ui.animation.discard.message"), confirmLabel: t("ui.animation.discard.yes"), cancelLabel: t("ui.animation.discard.no"), danger: true, onConfirm: function () { ui.close(); } });
+    showConfirmDialog({ title: t(how.editing ? "ui.menu.discard.edited" : "ui.menu.discard.new"), message: t("ui.animation.discard.message"), confirmLabel: t("ui.animation.discard.yes"), cancelLabel: t("ui.animation.discard.no"), danger: true, onConfirm: go });
     return true;
-  });
+  }
+  function leave(go) { function out() { ui.close(); go(); } if (!asksFirst(out)) out(); }
   var me = { changed: function () { return !saved && mark !== began; } };
   screenMakers.push(me);
   ui.dialog.parentNode.classList.add("anim-frame");
@@ -301,7 +303,7 @@ function openScreen(kind, stored, how) {
     if (!one || choosing) {
       var what = choosing, instead = what === "instead" ? itemsSince(itemNames(one.item)) : 0;
       choosing = "";
-      var search = itemChooser({ below: instead, back: one ? side : null, lift: what ? null : function (event, id) { lift(event, null, id); }, take: function (id) {
+      var search = itemChooser({ below: instead, back: one ? side : null, leave: leave, lift: what ? null : function (event, id) { lift(event, null, id); }, take: function (id) {
         if (!one) { now.items[chosen] = [fresh(id)]; level = 0; }
         else if (what === "instead") one.item = one.item + ", " + id;
         else { if (one.name === fresh(gwFirst(one.item)).name) one.name = fresh(id).name; one.item = id; }

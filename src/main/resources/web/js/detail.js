@@ -211,11 +211,13 @@ function renderDetail(d) {
     });
   }
   state.carriedInputs = carriedInputs;
-  state.carriedActionForm = sameDefinition ? captureActionFormForRedraw() : null;
+  state.carriedActionForm = sameDefinition ? captureActionFormForRedraw() || state.stepBackTo || null : null;
+  state.stepBackTo = null;
   state.keptConditions = sameDefinition ? unsavedConditions() : null;
   state.focusWaiting = null;
   var restoreFocus = sameDefinition ? rememberFocus() : function () { return true; };
   state.detail = d;
+  jumpOpened(state.kind, d.name);
   state.detailKind = state.kind;
   if (state.kind === "commands" && d.type && d.form && Array.isArray(d.form.capabilities)) capabilitiesByType[d.type] = d.form.capabilities;
   var detail = document.getElementById("detail");
@@ -254,10 +256,10 @@ function renderDetail(d) {
       id: "enabled-toggle", type: "button", role: "switch",
       title: t("ui.renderDetail.hotEnableDisableSaves"),
       class: "switch" + (d.enabled ? " on" : ""),
-      "aria-checked": String(!!d.enabled),
+      "aria-checked": String(!!d.enabled), "aria-label": t("ui.renderDetail.enabled"),
       onclick: function () { setDefinitionEnabled(!d.enabled); }
     }, [
-      el("span", { class: "switch-label", text: t("ui.renderDetail.enabled") }),
+      el("span", { class: "switch-label", "aria-hidden": "true", text: d.enabled ? t("ui.renderDetail.enabled") : t("ui.renderDetail.disabled"), "data-word": d.enabled ? t("ui.renderDetail.disabled") : t("ui.renderDetail.enabled") }),
       el("span", { class: "switch-track", "aria-hidden": "true" }, [el("span", { class: "switch-thumb" })])
     ]));
   } else {
@@ -387,14 +389,9 @@ function renderDetail(d) {
 
   renderFlow();
 
-  // M36: what this starts and what starts it have their own tab (the map first for a trigger, then the list)
-  var dependencyHost = el("div", { id: "dependency-tree-host" });
-  if (state.kind === "triggers") {
-    tabs.panels.links.appendChild(el("div", { id: "chain-map-host", class: "chain-map-host" }));
-    renderChainMap();
-  }
-  tabs.panels.links.appendChild(dependencyHost);
-  renderDependencyTree(d, state.kind, dependencyHost);
+  // M36: what this starts and what starts it have their own tab (links.js)
+  tabs.panels.links.appendChild(el("div", { id: "links-host", class: "ln-tab" }));
+  renderLinks();
   // M30/M31: a dry run beside the definition; M20b: what happened to a trigger lately. Each is built the first time its
   // tab is opened (the fold inside opens with it, so the fold's own lazy build runs unchanged).
   tabs.panels["try"].appendChild(dryRunFold(d));

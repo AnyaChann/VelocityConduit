@@ -46,10 +46,10 @@ public final class ConfigMigrationCheck {
    }
 
    private static void history() throws Exception {
-      for (String name : List.of("initial", "1.2.0", "1.3.1", "1.9.1", "1.12.1", "1.16.3")) {
+      for (String name : List.of("initial", "1.2.0", "1.3.1", "1.9.1", "1.12.1", "1.16.3", "1.17.0")) {
          String old = Files.readString(Path.of("tools/check/fixtures/config-history/" + name + ".yaml"), StandardCharsets.UTF_8);
          ConfigMigrator.Result result = ConfigMigrator.migrate(old, bundled);
-         check(result.changed() && result.refusal() == null && result.fromVersion() == (name.equals("1.16.3") ? 4 : name.equals("1.12.1") ? 3 : name.equals("1.9.1") ? 2 : 1) && result.toVersion() == 4,
+         check(result.changed() && result.refusal() == null && result.fromVersion() == (name.equals("1.16.3") || name.equals("1.17.0") ? 4 : name.equals("1.12.1") ? 3 : name.equals("1.9.1") ? 2 : 1) && result.toVersion() == 4,
             name + ": brought from version " + result.fromVersion() + " to 4 (added " + result.added() + ")");
          check(missing(result.text()).isEmpty(), name + ": every bundled setting is now in the file " + missing(result.text()));
          check(sameValues(old, result.text()), name + ": every value it had is unchanged");
@@ -59,7 +59,7 @@ public final class ConfigMigrationCheck {
       }
       String initial = Files.readString(Path.of("tools/check/fixtures/config-history/initial.yaml"), StandardCharsets.UTF_8);
       ConfigMigrator.Result result = ConfigMigrator.migrate(initial, bundled);
-      check(result.added().equals(List.of("config-version", "integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
+      check(result.added().equals(List.of("config-version", "state.keep-runs", "integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
          "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "integrations.librelogin", "integrations.nuvotifier",
          "integrations.ajqueue", "integrations.vanish", "integrations.tab", "editor.look", "editor.web.mode", "editor.web.lan-hosts", "editor.web.allow-insecure-http", "editor.web.relay")),
          "the first release's file gets exactly what it lacks, outermost keys only: " + result.added());
@@ -67,18 +67,18 @@ public final class ConfigMigrationCheck {
          "a new setting arrives with the comment that explains it");
       String last = Files.readString(Path.of("tools/check/fixtures/config-history/1.9.1.yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n");
       ConfigMigrator.Result switches = ConfigMigrator.migrate(last, bundled);
-      check(switches.added().equals(List.of("integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
+      check(switches.added().equals(List.of("state.keep-runs", "integrations.luckperms", "integrations.bedrock", "integrations.miniplaceholders", "integrations.maintenance",
          "integrations.limboauth", "integrations.authmevelocity", "integrations.libertybans", "integrations.librelogin", "integrations.nuvotifier",
          "integrations.ajqueue", "integrations.vanish", "integrations.tab", "editor.look")),
-         "a file from 1.9.1 gets the switch of every other integration, how Weditor looks, and nothing else: " + switches.added());
+         "a file from 1.9.1 gets the switch of every other integration, how Weditor looks, how long runs are counted, and nothing else: " + switches.added());
       ConfigMigrator.Result look = ConfigMigrator.migrate(Files.readString(Path.of("tools/check/fixtures/config-history/1.12.1.yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n"), bundled);
       int looks = look.text().indexOf("\n  look:\n"), web = look.text().indexOf("\n  web:\n");
-      check(look.added().equals(List.of("editor.look")) && looks > look.text().indexOf("journal: false") && looks < web && look.text().contains("      normal: auto\n") && look.text().contains("The quotes are needed"),
+      check(look.added().equals(List.of("state.keep-runs", "editor.look")) && looks > look.text().indexOf("journal: false") && looks < web && look.text().contains("      normal: auto\n") && look.text().contains("The quotes are needed"),
          "a file from 1.12.1 gets how Weditor looks, with its comments, between the drafts and the web editor: " + look.added());
       ConfigMigrator.Result pictures = ConfigMigrator.migrate(Files.readString(Path.of("tools/check/fixtures/config-history/1.16.3.yaml"), StandardCharsets.UTF_8).replace("\r\n", "\n").replace("    sliding: true\n", "    sliding: false # mine\n"), bundled);
-      int picture = pictures.text().indexOf("\n    game-pictures: false\n");
-      check(pictures.added().equals(List.of("editor.look.game-pictures")) && picture > pictures.text().indexOf("    sliding: false # mine\n") && picture < pictures.text().indexOf("\n  web:\n"),
-         "a file from 1.16.3 gets the switch of the game's own pictures, off, inside what it says about the look: " + pictures.added());
+      int picture = pictures.text().indexOf("\n    game-pictures: true\n");
+      check(pictures.added().equals(List.of("state.keep-runs", "editor.look.game-pictures")) && picture > pictures.text().indexOf("    sliding: false # mine\n") && picture < pictures.text().indexOf("\n  web:\n"),
+         "a file from 1.16.3 gets the switch of the game's own pictures, on, inside what it says about the look: " + pictures.added());
       ConfigMigrator.Result kept = ConfigMigrator.migrate(last.replace("  veloauth: auto\n", "  veloauth: off\n  luckperms: off\n"), bundled);
       check(kept.refusal() == null && kept.text().contains("  veloauth: off\n  luckperms: off\n") && !kept.added().contains("integrations.luckperms") && !kept.text().contains("luckperms: auto"),
          "a switch the owner had already written stays as it was: " + kept.added());

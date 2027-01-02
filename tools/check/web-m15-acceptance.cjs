@@ -998,17 +998,17 @@ waitForServer(function () { (async function () {
   await signInAgain();
   check((await page.locator(".confirm-overlay").count()) === 0, "a dialog of the person before is not shown to somebody else");
 
-  // the Backups view opens its saved version again itself: one dialog, not two
+  // the Backups view opens its saved version again itself, and once
   await page.evaluate(function () { openBackups({ kind: "commands", targetName: "default.yaml", targetPath: "commands/default.yaml" }); });
-  await page.locator(".backup-history-selectable").first().click();
-  await page.waitForSelector("#backup-overlay-host", { timeout: 6000 });
+  await page.locator(".backup-version").first().click();
+  await page.waitForSelector("#backup-opened #backup-restore-btn", { timeout: 6000 });
   await setMode("expire");
   await page.evaluate(function () { lastActivityPingAt = 0; lastHumanActivityAt = Date.now(); activityHeartbeat(); });
   await page.waitForSelector("#gate:not(.hidden)", { timeout: 6000 });
   await signInAgain();
-  await page.waitForSelector("#backup-overlay-host", { state: "visible", timeout: 6000 }).catch(function () {});
+  await page.waitForSelector("#backup-opened #backup-restore-btn", { state: "visible", timeout: 6000 }).catch(function () {});
   await page.waitForTimeout(300);
-  check((await page.locator(".confirm-overlay").count()) === 1 && await page.locator("#backup-overlay-host").isVisible(), "a saved version that was open is open again, once");
+  check((await page.locator(".confirm-overlay").count()) === 0 && (await page.locator(".backup-opened").count()) === 1 && await page.locator("#backup-restore-btn").isVisible(), "a saved version that was open is open again, once");
   await page.keyboard.press("Escape");
   await page.click('.tab[data-kind="commands"]');
 

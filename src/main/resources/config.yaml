@@ -22,6 +22,10 @@ state:
   # Trade-off: a deleted player who comes back counts as new, so first_join fires again and their once /
   # cooldown / max_times counters start from zero.
   prune-after: off
+  # How long it is known how often each trigger ran, for the numbers of 24 hours, 7 days and 30 days in Weditor (1d-30d).
+  # They are counts by the hour, no names and no texts, and what is older is deleted. off: nothing is written down, and
+  # the numbers begin anew with every start of the proxy.
+  keep-runs: 30d
 
 chain:
   # Limits for triggers that start other triggers ('then' and 'type: run_trigger', see Trigger chains in Weditor's Wiki).
@@ -121,12 +125,12 @@ editor:
     animations: true
     # false: the line, its rings and the search are at once where they belong instead of sliding there.
     sliding: true
-    # The items in the menu creator have drawings of Weditor's own. true: they look exactly as in the game. The plugin
-    # contains none of the game's pictures, so the proxy then fetches the game itself from Mojang once (about 40 MB, from
-    # piston-meta.mojang.com and piston-data.mojang.com), paints the pictures from it into .internal/game-pictures/ (about
-    # 1 MB) and deletes it again. By setting this to true you accept Minecraft's terms, https://www.minecraft.net/eula.
-    # false deletes the pictures.
-    game-pictures: false
+    # true: the items in the menu creator look exactly as in the game. The plugin contains none of the game's pictures, so
+    # when somebody signs in to Weditor for the first time, the proxy fetches the game itself from Mojang once (about 40 MB,
+    # from piston-meta.mojang.com and piston-data.mojang.com), paints the pictures from it into .internal/game-pictures/
+    # (about 1 MB) and deletes it again. Nothing is fetched before that. With true you accept Minecraft's terms,
+    # https://www.minecraft.net/eula. false: Weditor shows drawings of its own, and the pictures are deleted.
+    game-pictures: true
 
   web:
     # Visual web editor. enabled permits use but opens nothing at proxy startup; run /velocityconduit weditor to open

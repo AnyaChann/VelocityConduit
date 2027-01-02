@@ -33,6 +33,8 @@ public final class LoadBook {
    private final LongSupplier millis;
    private final LongSupplier nanos;
    private final Map<String, Entry> entries = new ConcurrentHashMap<>();
+   /** Told of every command that starts (M44d, for the numbers of longer than an hour). */
+   private volatile java.util.function.Consumer<String> commands = name -> { };
    private final long began;
 
    public LoadBook(LongSupplier millis, LongSupplier nanos) {
@@ -44,6 +46,10 @@ public final class LoadBook {
    /** The one all commands and triggers are written into. */
    public static LoadBook all() {
       return ALL;
+   }
+
+   public void onCommand(java.util.function.Consumer<String> told) {
+      this.commands = told;
    }
 
    public Entry of(Kind kind, String name) {
@@ -125,6 +131,10 @@ public final class LoadBook {
       public void ran() {
          synchronized (this) {
             this.runs[this.turn(LoadBook.this.part())]++;
+         }
+
+         if (this.kind == Kind.COMMAND) {
+            LoadBook.this.commands.accept(this.name);
          }
       }
 

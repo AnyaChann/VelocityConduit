@@ -67,7 +67,7 @@ public class GamePicturesCheck {
       GamePictures pictures = pictures(folder.resolve("x"), "1.0", ITEMS, new Net(mojang(any)), new ArrayList<>());
       pictures.want(false);
       System.out.println(pictures.status().get("state"));
-      pictures.want(true);
+      enter(pictures);
       System.out.println(settled(pictures) + " " + pictures.status().get("error"));
    }
 
@@ -209,6 +209,12 @@ public class GamePicturesCheck {
       return new GamePictures(folder, version, () -> items, said::add, said::add, line);
    }
 
+   /** They are wanted, and somebody is in Weditor. */
+   private static void enter(GamePictures pictures) {
+      pictures.want(true);
+      pictures.needed();
+   }
+
    private static String settled(GamePictures pictures) throws InterruptedException {
       for (int i = 0; i < 6000 && "loading".equals(pictures.status().get("state")); i++) {
          Thread.sleep(10);
@@ -225,8 +231,13 @@ public class GamePicturesCheck {
       pictures.want(false);
       check("off".equals(pictures.status().get("state")) && net.asked.isEmpty() && !Files.exists(folder) && said.isEmpty(), "nothing is fetched and no folder made while it is off");
       check(!pictures.again() && net.asked.isEmpty(), "and trying again does nothing then");
+      pictures.needed();
+      check("off".equals(pictures.status().get("state")) && net.asked.isEmpty(), "nor does somebody in Weditor");
       pictures.want(true);
-      check(settled(pictures).equals("ready"), "switched on, the pictures are made: " + pictures.status());
+      pictures.want(true);
+      check("waiting".equals(pictures.status().get("state")) && net.asked.isEmpty() && !Files.exists(folder) && said.isEmpty(), "switched on, nothing is fetched at the start of the proxy or by a reload");
+      pictures.needed();
+      check(settled(pictures).equals("ready"), "as soon as somebody is in Weditor the pictures are made: " + pictures.status());
       check(net.asked.equals(List.of(LIST, ONE, GAME)), "three addresses are asked: " + net.asked);
       check("1.0".equals(pictures.status().get("game")), "the version the plugin knows is taken, not the newest");
       List<?> names = (List<?>)pictures.status().get("names");
@@ -258,16 +269,16 @@ public class GamePicturesCheck {
    private static void kept(Path folder, byte[] game) throws Exception {
       Net net = new Net(Map.of());
       GamePictures pictures = pictures(folder, "1.0", ITEMS, net, new ArrayList<>());
-      pictures.want(true);
+      enter(pictures);
       check("ready".equals(pictures.status().get("state")) && net.asked.isEmpty() && pictures.png() != null, "the next start fetches nothing");
-      pictures.want(true);
+      enter(pictures);
       check(net.asked.isEmpty(), "nor does a reload");
 
       List<String> more = new ArrayList<>(ITEMS);
       more.add("newer");
       Net gone = new Net(Map.of());
       GamePictures later = pictures(folder, "2.0", more, gone, new ArrayList<>());
-      later.want(true);
+      enter(later);
       check("ready".equals(later.status().get("state")), "a plugin that knows a newer game shows the old pictures meanwhile");
       for (int i = 0; i < 3000 && gone.asked.isEmpty(); i++) {
          Thread.sleep(5);
@@ -276,7 +287,7 @@ public class GamePicturesCheck {
       check(!gone.asked.isEmpty() && "ready".equals(later.status().get("state")) && Files.exists(folder.resolve("items.png")), "and keeps them when Mojang cannot be reached");
 
       GamePictures newest = pictures(folder, "2.0", more, new Net(mojang(game)), new ArrayList<>());
-      newest.want(true);
+      enter(newest);
       for (int i = 0; i < 6000 && !"9.9".equals(newest.status().get("game")); i++) {
          Thread.sleep(5);
       }
@@ -284,7 +295,7 @@ public class GamePicturesCheck {
 
       Files.write(folder.resolve("items.png"), new byte[]{1, 2, 3});
       GamePictures damaged = pictures(folder, "2.0", more, new Net(mojang(game)), new ArrayList<>());
-      damaged.want(true);
+      enter(damaged);
       check(settled(damaged).equals("ready") && damaged.png().length > 3, "a damaged sheet is made anew");
 
       Files.writeString(folder.resolve("mine.txt"), "x");
@@ -308,7 +319,7 @@ public class GamePicturesCheck {
          answers.put(ONE, one.getValue());
          Net net = new Net(answers);
          GamePictures pictures = pictures(folder, "1.0", ITEMS, net, new ArrayList<>());
-         pictures.want(true);
+         enter(pictures);
          check(settled(pictures).equals("failed") && pictures.png() == null && pictures.status().get("error") != null && net.asked.stream().allMatch(asked -> asked.startsWith("https://piston-")), one.getKey() + " is refused: " + pictures.status() + " " + net.asked);
          check(!Files.exists(folder.resolve("game.jar.part")) && !Files.exists(folder.resolve("items.png")), one.getKey() + " leaves nothing behind");
       }
@@ -316,9 +327,12 @@ public class GamePicturesCheck {
       byte[] first = answers.remove(LIST);
       List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
       GamePictures pictures = pictures(folder, "1.0", ITEMS, new Net(answers), said);
-      pictures.want(true);
+      enter(pictures);
       check(settled(pictures).equals("failed") && String.valueOf(pictures.status().get("error")).contains("diag.pictures.unreachable") && said.stream().anyMatch(line -> line.contains("piston-meta.mojang.com")), "without a network it says which address could not be reached: " + said);
       answers.put(LIST, first);
+      int asked = said.size();
+      pictures.needed();
+      check("failed".equals(pictures.status().get("state")) && said.size() == asked, "who comes in after that does not ask Mojang again");
       check(pictures.again() && settled(pictures).equals("ready"), "trying again makes them");
       check(!pictures.again(), "then there is nothing to try again");
       pictures.want(false);
@@ -351,7 +365,7 @@ public class GamePicturesCheck {
             }
          };
       }, new ArrayList<>());
-      pictures.want(true);
+      enter(pictures);
       begun.await();
       Map<String, Object> now = pictures.status();
       check("loading".equals(now.get("state")) && Long.valueOf(game.length).equals(now.get("size")), "while it is fetched the page is told how large it is: " + now);
@@ -375,7 +389,7 @@ public class GamePicturesCheck {
             }
             return net.open(address);
          }, new ArrayList<>());
-         pictures.want(true);
+         enter(pictures);
          check(settled(pictures).equals("failed") && pictures.status().get("error") != null && pictures.png() == null, wrong + " is a failure like any other: " + pictures.status());
          over[0] = true;
          check(pictures.again() && settled(pictures).equals("ready"), "and it can be tried again");
@@ -383,15 +397,15 @@ public class GamePicturesCheck {
       }
       byte[] none = "PK no zip".getBytes(StandardCharsets.UTF_8);
       GamePictures strange = pictures(folder, "1.0", ITEMS, new Net(mojang(none)), new ArrayList<>());
-      strange.want(true);
+      enter(strange);
       check(settled(strange).equals("failed") && String.valueOf(strange.status().get("error")).contains("diag.pictures.notPainted"), "a file that is no game: " + strange.status());
       GamePictures other = pictures(folder, "1.0", List.of("nobody", "knows", "these"), new Net(mojang(game)), new ArrayList<>());
-      other.want(true);
+      enter(other);
       check(settled(other).equals("failed"), "a game whose files are made in another way: " + other.status());
       Path file = folder.resolveSibling("a-file");
       Files.writeString(file, "x");
       GamePictures closed = pictures(file.resolve("pictures"), "1.0", ITEMS, new Net(mojang(game)), new ArrayList<>());
-      closed.want(true);
+      enter(closed);
       check(settled(closed).equals("failed") && String.valueOf(closed.status().get("error")).contains("diag.pictures.noRoom"), "a folder that cannot be written to: " + closed.status());
 
       Files.createDirectories(folder);
@@ -431,6 +445,8 @@ public class GamePicturesCheck {
          check(ask(client, status, null, "GET").statusCode() == 401 && ask(client, status + ".png", null, "GET").statusCode() == 401, "nobody gets them without signing in");
          check(text(ask(client, status, looks, "GET")).contains("\"off\"") && ask(client, status + ".png", looks, "GET").statusCode() == 404, "off: the page is told, and there is no sheet");
          pictures.want(true);
+         check(ask(client, base + "/", null, "GET").statusCode() == 200 && ask(client, base + "/api/session", null, "GET").statusCode() == 401 && "waiting".equals(pictures.status().get("state")), "the page alone, without signing in, fetches nothing");
+         check(ask(client, base + "/api/session", looks, "GET").statusCode() == 200 && !"waiting".equals(pictures.status().get("state")), "signing in does");
          settled(pictures);
          check(text(ask(client, status, looks, "GET")).contains("diag.pictures.unreachable"), "the page is told why they are missing, in words it can translate");
          answers.put(LIST, first);

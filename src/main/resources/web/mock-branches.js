@@ -80,11 +80,18 @@ module.exports = function (mock) {
       if (parts.length) out.parts = parts;
       return out;
     },
+    // The conditions nobody can work out, and those that were supposed (editor/DryRunConditions.asks)
+    asks: function (raw, facts, state) {
+      var self = this, suppose = facts.suppose || {};
+      return (raw || []).filter(function (one) { return suppose[askKey(one)] !== undefined || (state !== "PASS" && state !== "FAIL" && self.ask([one], facts) === "UNKNOWN"); })
+        .map(function (one) { var out = { key: askKey(one), conditions: [one] }; if (suppose[askKey(one)] !== undefined) out.holds = suppose[askKey(one)]; return out; });
+    },
     // What an ordinary dry run can tell of conditions: a permission and a server, when they are assumed
     ask: function ask(raw, facts) {
       return (raw || []).reduce(function (all, one) {
         var key = Object.keys(one)[0], has = facts[key === "permission" ? "permissions" : key], wants = [].concat(one[key]);
-        var here = key !== "permission" && key !== "server" || !has ? "UNKNOWN" : wants.some(function (want) { return [].concat(has).indexOf(want) >= 0 || [].concat(has).indexOf("*") >= 0; }) ? "PASS" : "FAIL";
+        var said = (facts.suppose || {})[askKey(one)];
+        var here = said !== undefined ? (said ? "PASS" : "FAIL") : key !== "permission" && key !== "server" || !has ? "UNKNOWN" : wants.some(function (want) { return [].concat(has).indexOf(want) >= 0 || [].concat(has).indexOf("*") >= 0; }) ? "PASS" : "FAIL";
         return all === "FAIL" || here === "FAIL" ? "FAIL" : all === "UNKNOWN" || here === "UNKNOWN" ? "UNKNOWN" : "PASS";
       }, "PASS");
     },
@@ -112,8 +119,9 @@ module.exports = function (mock) {
           if (one && one.actions) add(key === "items" ? "item" : "button", { number: String(at + 1), name: String(one.button || [].concat(one.name || one.item)[0]).replace(/<[^>]*>/g, "").trim() }, one["if"] ? self.ask(one["if"], facts) : "INFO", one["if"], one.actions);
         }); });
         if (lists.on_close) add("closed", {}, "INFO", null, lists.on_close);
-      } else if (action.type === "for_each") add("each", { who: f.players || "" }, own.matching ? "UNKNOWN" : "INFO", own.matching, lists.actions);
+      } else if (action.type === "for_each") add("each", { who: f.players || "" }, own.matching ? self.ask(own.matching, { suppose: facts.suppose }) : "INFO", own.matching, lists.actions);
       else if (action.type === "wait_for") {
+        if (self.ask(own.until, facts) === "PASS") { add("already", {}, "PASS", own.until); return out; }
         add("waits", {}, "UNKNOWN", own.until);
         if (lists.otherwise) add("otherwise", { within: f.within || "" }, "INFO", null, lists.otherwise);
       }
@@ -134,6 +142,7 @@ module.exports = function (mock) {
   };
 };
 
+function askKey(one) { var key = Object.keys(one)[0]; return key + ": " + JSON.stringify(one[key]); }
 function rawPiece(one) { return one && one.actions ? Object.assign({}, one, { actions: one.actions.map(require("./mock-yaml.js").rawAction) }) : one; }
 
 // For the YAML of a definition

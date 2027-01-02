@@ -1,6 +1,7 @@
 "use strict";
 
-// The backup browser and restore (M12c).
+// The backup browser and restore (M12c). The files hang from the line under the two kinds; the versions of one stand on the line of the
+// page, and the one that is chosen opens where it stands: what differs, and the button that brings it back.
 
 // Up/Down moves between rows of a list of buttons, so a long timeline can be scanned from the keyboard.
 function enableArrowNav(container, selector) {
@@ -21,10 +22,8 @@ function stopBackupPoll() {
 }
 
 function hideBackups() {
-   closeBackupDialog(false);
    state.backupsOpen = false;
-   state.backupsPendingCode = null;
-   stopBackupPoll();
+   resetBackupSelection();
    syncWorkspaceTabs();
    updateAddButton();
    var host = document.getElementById("backups-host");
@@ -50,14 +49,13 @@ function openBackups(scope) {
    if (state.backupsSearchTimer) { clearTimeout(state.backupsSearchTimer); state.backupsSearchTimer = null; }
    state.backupsKind = scope && scope.kind === "triggers" ? "triggers" : (scope ? "commands" : (state.kind === "triggers" ? "triggers" : "commands"));
    backupsRestoreId = scope && scope.selected ? scope.selected : null;
+   state.backupsFirst = false;
    state.backupsGroup = scope && scope.targetName
       ? { kind: state.backupsKind, targetName: scope.targetName, targetPath: scope.targetPath }
       : null;
    state.backupsGroupsPage = scope && scope.groupsPage > 0 ? scope.groupsPage : 1;
    state.backupsListPage = scope && scope.listPage > 0 ? scope.listPage : 1;
-   state.backupsSelected = null;
-   state.backupsPreview = null;
-   state.backupsPendingCode = null;
+   resetBackupSelection();
    state.reviewOpen = false;
    hideReview();
    hideColumns(true);
@@ -71,6 +69,7 @@ function openBackups(scope) {
 var backupsGroupsSeq = 0;
 var backupsEnterNext = false;
 var backupsRestoreId = null;
+var BACKUP_FILES = 200, BACKUP_VERSIONS = 20; // how many more are shown at a time
 
 // Backups use the same master-detail layout as Commands/Triggers: files with retained snapshots on the left,
 // the selected file's timeline, diff and restore controls on the right.
@@ -113,6 +112,7 @@ function resetBackupSelection() {
    state.backupsSelected = null;
    state.backupsPreview = null;
    state.backupsPendingCode = null;
+   backupHandoff = null;
    stopBackupPoll();
 }
 
@@ -145,6 +145,7 @@ function backupsPaneHead() {
              state.backupsGroupsCache = Object.create(null);
              if (state.backupsSearchTimer) { clearTimeout(state.backupsSearchTimer); state.backupsSearchTimer = null; }
              state.backupsGroup = null;
+             state.backupsFirst = false;
              state.backupsGroupsPage = 1;
              state.backupsListPage = 1;
              backupsRestoreId = null;
@@ -162,6 +163,7 @@ function backupsPaneHead() {
     search.value = state.backupsQuery || "";
     search.addEventListener("input", function () {
        state.backupsQuery = search.value.trim();
+       state.backupsGroupsPage = 1;
        // Invalidate an in-flight page batch immediately; the debounced request will render the latest query.
        ++backupsGroupsSeq;
        if (state.backupsSearchTimer) clearTimeout(state.backupsSearchTimer);
@@ -195,45 +197,28 @@ function backupsPaneHead() {
     return head;
 }
 
-function requestBackupGroupPage(kind, page) {
-    return api("/api/backups?kind=" + encodeURIComponent(kind) + "&page=" + page + "&pageSize=20");
+function requestBackupGroups(kind, page, size) {
+    return api("/api/backups?kind=" + encodeURIComponent(kind) + "&page=" + page + "&pageSize=" + size);
 }
 
+// Every file, for the search: a thousand for one request
 function loadAllBackupGroups(kind) {
-    return requestBackupGroupPage(kind, 1).then(function (first) {
-       var firstGroups = first.groups || [];
-       var pages = Math.max(1, Number(first.pages) || Math.ceil((Number(first.total) || firstGroups.length) / 20));
-       var groups = firstGroups.slice();
-       var nextPage = 2;
-
-       function loadBatch() {
-          if (nextPage > pages) {
-             var seen = Object.create(null);
-             return groups.filter(function (group) {
-                var key = String(group.targetName || "");
-                if (!key || seen[key]) return false;
-                seen[key] = true;
-                return true;
-             });
-          }
-          // Keep concurrency bounded if the backup catalogue contains many files.
-          var endPage = Math.min(pages, nextPage + 7);
-          var requests = [];
-          for (var page = nextPage; page <= endPage; page++) requests.push(requestBackupGroupPage(kind, page));
-          nextPage = endPage + 1;
-          return Promise.all(requests).then(function (payloads) {
-             payloads.forEach(function (payload) {
-                groups = groups.concat(payload.groups || []);
-             });
-             return loadBatch();
+    return requestBackupGroups(kind, 1, 1000).then(function (first) {
+       var rest = [];
+       for (var page = 2; page <= (Number(first.pages) || 1); page++) rest.push(requestBackupGroups(kind, page, 1000));
+       return Promise.all(rest).then(function (more) {
+          var seen = Object.create(null);
+          return [first].concat(more).reduce(function (all, one) { return all.concat(one.groups || []); }, []).filter(function (group) {
+             var key = String(group.targetName || "");
+             if (!key || seen[key]) return false;
+             return (seen[key] = true);
           });
-       }
-
-       return loadBatch();
+       });
     });
 }
 
-function loadBackupGroups(preserveSearch) {
+// still: what is there stays until the answer is
+function loadBackupGroups(preserveSearch, still) {
     var list = document.getElementById("backups-groups");
     if (!list) return;
     var seq = ++backupsGroupsSeq;
@@ -241,9 +226,11 @@ function loadBackupGroups(preserveSearch) {
     var query = String(state.backupsQuery || "").trim().toLocaleLowerCase();
 
     if (!preserveSearch) delete state.backupsGroupsCache[kind];
-    list.textContent = "";
-    list.appendChild(el("li", { class: "offscreen", role: "status", text: t("ui.loadBackupGroups.loadingBackups") }));
-    for (var i = 0; i < 4; i++) list.appendChild(el("li", { class: "skeleton backup-skeleton", "aria-hidden": "true" }));
+    if (!still) {
+       list.textContent = "";
+       list.appendChild(el("li", { class: "offscreen", role: "status", text: t("ui.loadBackupGroups.loadingBackups") }));
+       for (var i = 0; i < 4; i++) list.appendChild(el("li", { class: "skeleton backup-skeleton", "aria-hidden": "true" }));
+    }
 
     function stillCurrent() {
        return seq === backupsGroupsSeq && state.backupsOpen && state.backupsKind === kind
@@ -255,9 +242,7 @@ function loadBackupGroups(preserveSearch) {
        var matches = groups.filter(function (group) {
           return String(group.targetName || "").toLocaleLowerCase().indexOf(query) >= 0;
        });
-       renderBackupGroups(list, {
-          groups: matches, total: matches.length, page: 1, pages: 1
-       }, { search: true, query: String(state.backupsQuery || "").trim() });
+       renderBackupGroups(list, { groups: matches.slice(0, state.backupsGroupsPage * BACKUP_FILES), total: matches.length }, { search: true, query: String(state.backupsQuery || "").trim() });
     }
     function showError(error) {
        if (seq !== backupsGroupsSeq) return;
@@ -294,9 +279,14 @@ function loadBackupGroups(preserveSearch) {
 
     // Leaving search invalidates its cache so later searches reflect the latest catalogue.
     delete state.backupsGroupsCache[kind];
-    requestBackupGroupPage(kind, state.backupsGroupsPage).then(function (payload) {
+    requestBackupGroups(kind, 1, state.backupsGroupsPage * BACKUP_FILES).then(function (payload) {
        if (seq !== backupsGroupsSeq || !state.backupsOpen || state.backupsKind !== kind) return;
        list.textContent = "";
+       if (!state.backupsGroup && (payload.groups || []).length && window.innerWidth > 820) { // the newest one is open, so the page is never half empty
+          chooseBackupGroup(payload.groups[0]);
+          state.backupsFirst = true; // nobody chose it: it is no step to go back to (navigation.js)
+          loadBackupHistory();
+       }
        renderBackupGroups(list, payload);
        // With no file in the list there is none to choose: the heading beside it says so.
        var emptyTitle = document.getElementById("backups-empty-title");
@@ -305,21 +295,28 @@ function loadBackupGroups(preserveSearch) {
 }
 
 
-function loadBackupHistory() {
+// still: what is there stays until the answer is, and so does the version that is open
+function loadBackupHistory(still) {
    var body = document.getElementById("backups-body");
    if (!body) return;
    var seq = ++state.backupsSeq;
-   body.textContent = "";
-   if (!state.backupsGroup) { body.appendChild(backupsEmptyState()); return; }
-   body.appendChild(el("span", { class: "offscreen", role: "status", text: t("ui.loadBackupGroups.loadingBackups") }));
-   for (var i = 0; i < 4; i++) body.appendChild(el("div", { class: "skeleton line-skeleton", "aria-hidden": "true" }));
-   var kind = state.backupsGroup.kind;
-   var path = "/api/backups/" + encodeURIComponent(kind) + "/" + encodeURIComponent(state.backupsGroup.targetName)
-      + "?page=" + state.backupsListPage + "&pageSize=20";
-   api(path).then(function (payload) {
+   if (still !== true) body.textContent = "";
+   if (!state.backupsGroup) { body.appendChild(backupsEmptyState()); drawPageLanes(); return; }
+   if (still !== true) {
+      body.appendChild(el("span", { class: "offscreen", role: "status", text: t("ui.loadBackupGroups.loadingBackups") }));
+      for (var i = 0; i < 4; i++) body.appendChild(el("div", { class: "skeleton line-skeleton", "aria-hidden": "true" }));
+   }
+   api("/api/backups/" + encodeURIComponent(state.backupsGroup.kind) + "/" + encodeURIComponent(state.backupsGroup.targetName)
+      + "?page=1&pageSize=" + state.backupsListPage * BACKUP_VERSIONS).then(function (payload) {
       if (seq !== state.backupsSeq || !state.backupsOpen) return;
+      var opened = still === true && document.getElementById("backup-opened"), had = body.querySelectorAll(".backup-version").length;
       body.textContent = "";
-      renderBackupList(body, payload);
+      renderBackupList(body, payload, opened);
+      if (still === true) {
+         var next = body.querySelectorAll(".backup-version")[had];
+         if (next) next.focus({ preventScroll: true });
+         return;
+      }
       if (backupsEnterNext) {
          backupsEnterNext = false;
          // Same section-by-section entrance as opening a definition; only on selection, not on every refresh.
@@ -332,22 +329,16 @@ function loadBackupHistory() {
       if (seq !== state.backupsSeq) return;
       body.textContent = "";
       body.appendChild(errorBox(backupsErrorMessage(error, t("ui.backups.what.history")), loadBackupHistory));
+      drawPageLanes();
    });
 }
 
-function pager(container, model, onPage) {
-   if (!model || Number(model.pages) <= 1) return;
-   var row = el("div", { class: "backups-pager" });
-   var prev = el("button", { type: "button", class: "link", text: t("ui.pager.previous") });
-   prev.disabled = Number(model.page) <= 1;
-   prev.addEventListener("click", function () { onPage(Number(model.page) - 1); });
-   var next = el("button", { type: "button", class: "link", text: t("ui.pager.next") });
-   next.disabled = Number(model.page) >= Number(model.pages);
-   next.addEventListener("click", function () { onPage(Number(model.page) + 1); });
-   row.appendChild(prev);
-   row.appendChild(el("span", { class: "muted small", text: t("ui.pager.page", { page: model.page, pages: model.pages }) }));
-   row.appendChild(next);
-   container.appendChild(row);
+function chooseBackupGroup(group) {
+   state.backupsGroup = { kind: group.kind, targetName: group.targetName, targetPath: group.targetPath };
+   state.backupsFirst = false;
+   state.backupsListPage = 1;
+   backupsRestoreId = null;
+   resetBackupSelection();
 }
 
 function markBackupGroupSelection() {
@@ -356,22 +347,27 @@ function markBackupGroupSelection() {
       row.classList.toggle("target-selected", on);
       if (on) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
    });
+   drawBackupFiles(true);
 }
+
+// "180 more": of a list that is longer than what is shown
+function backupsMore(words, onclick, extra) { return el("button", Object.assign({ type: "button", class: "ln-more", text: words, onclick: onclick }, extra || {})); }
 
 function renderBackupGroups(list, payload, options) {
     options = options || {};
-    var groups = payload.groups || [];
+    var groups = payload.groups || [], total = Number(payload.total) || groups.length;
     var count = document.getElementById("backups-count");
-    if (count) count.textContent = !groups.length ? "" : options.search ? tn("ui.backups.matchingFiles", groups.length) : tn("ui.backups.filesWithVersions", Number(payload.total) || groups.length);
+    if (count) count.textContent = !groups.length ? "" : options.search ? tn("ui.backups.matchingFiles", total) : tn("ui.backups.filesWithVersions", total);
     if (!groups.length) {
        var emptyText = options.search
           ? t("ui.backups.noMatch", { query: clipQuery(options.query) })
           : t("ui.backups.none");
        list.appendChild(el("li", { class: "explorer-empty muted small backups-list-note", text: emptyText }));
+       drawBackupFiles();
        return;
     }
     groups.forEach(function (group) {
-       var selected = !!state.backupsGroup && state.backupsGroup.targetName === group.targetName;
+       var selected = !!state.backupsGroup && state.backupsGroup.targetName === group.targetName, when = formatRelative(group.newest) || formatStamp(group.newest);
        var row = el("button", {
           type: "button",
           class: "explorer-toggle backup-file" + (selected ? " target-selected" : ""),
@@ -379,10 +375,7 @@ function renderBackupGroups(list, payload, options) {
           "aria-current": selected ? "true" : null,
           title: (group.targetExists ? t("ui.renderBackupGroups.showSavedVersions") : t("ui.renderBackupGroups.currentFileMissingRestoring")),
           onclick: function () {
-             state.backupsGroup = { kind: group.kind, targetName: group.targetName, targetPath: group.targetPath };
-             state.backupsListPage = 1;
-             backupsRestoreId = null;
-             resetBackupSelection();
+             chooseBackupGroup(group);
              markBackupGroupSelection();
              saveWorkspace();
              backupsEnterNext = true;
@@ -397,107 +390,100 @@ function renderBackupGroups(list, payload, options) {
           explorerDefinitionIcon(group.kind),
           el("span", { class: "backup-file-copy" }, [
              el("span", { class: "explorer-label mono", text: group.targetName }),
-             el("span", { class: "backup-file-sub muted small", title: formatStamp(group.newest), text: t(group.targetExists ? "ui.backups.latest" : "ui.backups.latestMissing", { when: formatRelative(group.newest) || formatStamp(group.newest) }) })
+             el("span", { class: "backup-file-sub" + (group.targetExists ? "" : " is-warn"), title: formatStamp(group.newest), text: group.targetExists ? when : t("ui.backups.gone", { when: when }) })
           ]),
-          el("span", { class: "explorer-count badge" + (group.targetExists ? "" : " warn"), title: tn("ui.backups.savedVersions", Number(group.count) || 0), text: String(group.count) })
+          el("span", { class: "explorer-count", title: tn("ui.backups.savedVersions", Number(group.count) || 0), text: String(group.count) })
        ]);
-       list.appendChild(el("li", { class: "backup-group" }, [row]));
+       list.appendChild(el("li", { class: "backup-group" }, [knot("plain", "s"), row]));
     });
-    if (!options.search) {
-       var pagerItem = el("li", { class: "backups-pager-item" });
-       pager(pagerItem, payload, function (page) { state.backupsGroupsPage = page; saveWorkspace(); loadBackupGroups(); });
-       if (pagerItem.firstChild) list.appendChild(pagerItem);
-    }
+    if (groups.length < total) list.appendChild(el("li", { class: "backups-more" }, [backupsMore(tn("ui.backups.moreFiles", total - groups.length), function () {
+       state.backupsGroupsPage++;
+       saveWorkspace();
+       loadBackupGroups(true, true);
+    }, { id: "backups-more-files" })]));
+    drawBackupFiles();
 }
 
+function backupItem(id) { return Array.prototype.filter.call(document.querySelectorAll(".backup-item"), function (one) { return one.dataset.backupId === id; })[0] || null; }
 
-function renderBackupList(host, payload) {
-   var backups = payload.backups || [];
-   var total = Number(payload.total) || backups.length;
-   host.appendChild(el("div", { class: "detail-head" }, [
+// opened: the part of a version that was open before the list was drawn again
+function renderBackupList(host, payload, opened) {
+   var backups = payload.backups || [], total = Number(payload.total) || backups.length, there = !!backups.length && !!backups[0].targetExists, day = null, stops = [];
+   host.appendChild(el("div", { class: "backups-title" }, [
       el("h2", { class: "mono", text: payload.targetName }),
-      el("span", { class: "badge", text: tn("ui.backups.savedVersions", total) })
-   ]));
-   if (state.backupsGroup && state.backupsGroup.targetPath) {
-      host.appendChild(el("p", { class: "detail-file muted mono", text: state.backupsGroup.targetPath }));
-   }
-   host.appendChild(el("p", { class: "muted small backup-history-caption", text: t("ui.renderBackupList.newestFirstSelectVersion") }));
-   if (!backups.length) {
-      host.appendChild(el("p", { class: "muted", text: t("ui.renderBackupList.noRetainedBackupsFile") }));
-      return;
-   }
-   var currentExists = !!backups[0].targetExists;
-   var list = el("ul", {
-      class: "backup-list backup-timeline-list",
-      "aria-label": t("ui.renderBackupList.backupTimeline", { targetName: payload.targetName })
-   });
-   enableArrowNav(list, ".backup-history-selectable");
-   list.appendChild(el("li", { class: "backup-timeline-head" }, [
-      el("span", {
-         class: "backup-timeline-node " + (currentExists ? "backup-timeline-node-current" : "backup-timeline-node-missing"),
-         "aria-hidden": "true"
-      }),
-      el("div", { class: "backup-timeline-head-copy" }, [
-         el("div", { class: "backup-timeline-title" }, [
-            el("strong", { text: t("ui.renderBackupList.currentFile") }),
-            el("span", { class: "badge " + (currentExists ? "ok" : "warn"), text: (currentExists ? t("ui.renderBackupList.liveHead") : t("ui.renderBackupList.missing")) })
-         ]),
-         el("p", { class: "muted small", text: (currentExists ? t("ui.renderBackupList.activeYamlDiskNot") : t("ui.renderBackupList.noLiveYamlFile")) })
+      el("p", { class: "ln-side" }, [
+         state.backupsGroup && state.backupsGroup.targetPath ? el("span", { class: "mono", text: state.backupsGroup.targetPath }) : null,
+         el("span", { text: tn("ui.backups.savedVersions", total) })
       ])
    ]));
+   if (!backups.length) {
+      host.appendChild(el("p", { class: "ln-side backups-none", text: t("ui.renderBackupList.noRetainedBackupsFile") }));
+      drawPageLanes();
+      return;
+   }
+   stops.push(laneStop(knot(there ? "end" : "warn", "l", knotIcon(there ? "tick" : "alert")), [el("div", { class: "backups-live-words" }, [
+      el("strong", { text: there ? t("ui.renderBackupList.liveHead") : t("ui.renderBackupList.missing") }),
+      el("p", { class: "ln-side", text: there ? t("ui.renderBackupList.activeYamlDiskNot") : t("ui.renderBackupList.noLiveYamlFile") })
+   ])], null, { class: "backups-live" }));
 
-   // Rows are grouped by day so each one only needs its time; a version is flagged only when something is unusual
-   // (pinned, or not restorable), which keeps the common case quiet and easy to scan.
-   var lastDay = null;
+   // One heading for each day, so a version only carries its time; it says more only when something is unusual.
    backups.forEach(function (backup) {
-      var dayKey = backupDayKey(backup.timestamp);
-      if (dayKey !== lastDay) {
-         lastDay = dayKey;
-         list.appendChild(el("li", { class: "backup-day" }, [el("span", { text: formatDayLabel(backup.timestamp) })]));
+      var key = backupDayKey(backup.timestamp), stamp = formatStamp(backup.timestamp);
+      if (key !== day) {
+         day = key;
+         stops.push(laneStop(knot("plain", "s"), [el("span", { class: "backup-day", text: formatDayLabel(backup.timestamp) })], null, { class: "backup-dayrow" }));
       }
-      var selected = state.backupsSelected === backup.id;
-      var shortId = String(backup.id || "").slice(0, 8);
-      var stamp = formatStamp(backup.timestamp);
       var row = el("button", {
-         type: "button",
-         class: "backup-row backup-timeline-row backup-history-selectable"
-            + (selected ? " selected" : "") + (backup.protectedSnapshot ? " pinned" : "") + (backup.restorable ? "" : " unavailable"),
-         "aria-pressed": String(selected),
+         type: "button", class: "backup-version", "aria-expanded": "false",
          "aria-label": t("ui.backups.inspectFrom", { stamp: stamp })
             + (backup.restorable ? "" : t("ui.backups.restoreUnavailable"))
             + (backup.protectedSnapshot ? t("ui.backups.pinned") : ""),
          title: t("ui.renderBackupList.inspectVersionCompareCurrent", { stamp: stamp }),
-         dataset: { backupId: backup.id },
-         onclick: function () { selectBackup(backup); }
+         onclick: function () { if (state.backupsSelected === backup.id) closeBackup(); else selectBackup(backup); }
       }, [
-         el("div", { class: "backup-timeline-main" }, [
-            el("div", { class: "backup-timeline-title" }, [
-               el("span", { class: "backup-when", text: formatClock(backup.timestamp) }),
-               el("span", { class: "backup-rel", text: formatRelative(backup.timestamp) }),
-               el("span", { class: "backup-timeline-ref mono", title: t("ui.renderBackupList.snapshotId"), text: shortId })
-            ])
-         ]),
-         el("div", { class: "backup-timeline-meta" }, [
-            backup.restorable ? null : el("span", { class: "badge warn", text: t("ui.renderBackupList.restoreUnavailable") }),
-            el("span", { class: "backup-size", text: formatBytes(backup.sizeBytes) })
-         ]),
-         (!backup.restorable && backup.unavailableReason) ? el("span", {
-            class: "backup-timeline-unavailable muted small",
-            text: diagText(backup.unavailableText, backup.unavailableReason)
-         }) : null
+         el("span", { class: "backup-when", text: formatClock(backup.timestamp) }),
+         el("span", { class: "backup-rel", text: formatRelative(backup.timestamp) }),
+         backup.restorable ? null : el("span", { class: "ln-note is-warn", text: t("ui.renderBackupList.restoreUnavailable") }),
+         el("span", { class: "ln-fill" }),
+         el("span", { class: "backup-ref mono", title: t("ui.renderBackupList.snapshotId"), text: String(backup.id || "").slice(0, 8) }),
+         el("span", { class: "backup-size", text: formatBytes(backup.sizeBytes) })
       ]);
-      list.appendChild(el("li", { class: "backup-item backup-timeline-item" }, [row, pinButton(backup, "backup-row-pin")]));
+      var why = !backup.restorable && backup.unavailableReason;
+      stops.push(laneStop(knot(backupKnot(backup)), [row, pinButton(backup, "backup-row-pin")],
+         why ? [el("p", { class: "ln-side backup-why", text: diagText(backup.unavailableText, backup.unavailableReason) })] : null,
+         { class: "backup-item" + (backup.protectedSnapshot ? " is-pinned" : ""), dataset: { backupId: backup.id, knot: backupKnot(backup), bare: backup.restorable ? "plain" : "warn" } }));
    });
-
+   if (backups.length < total) stops.push(laneStop(knot("plain", "s"), [backupsMore(tn("ui.backups.olderVersions", total - backups.length), function () {
+      state.backupsListPage++;
+      saveWorkspace();
+      loadBackupHistory(true);
+   }, { id: "backups-older" })]));
+   var list = lane("through", stops, { class: "backup-versions", role: "group", "aria-label": t("ui.renderBackupList.backupTimeline", { targetName: payload.targetName }) });
+   enableArrowNav(list, ".backup-version");
    host.appendChild(list);
-   pager(host, payload, function (page) { state.backupsListPage = page; saveWorkspace(); loadBackupHistory(); });
-   if (backupsRestoreId) {
-      var restoreId = backupsRestoreId;
-      backupsRestoreId = null;
-      var restored = backups.filter(function (item) { return item.id === restoreId; })[0];
-      if (restored) selectBackup(restored); else saveWorkspace();
-   }
 
+   var id = backupsRestoreId || state.backupsSelected, open = id && backups.filter(function (one) { return one.id === id; })[0], again = !backupsRestoreId;
+   backupsRestoreId = null;
+   if (!open) { if (id) { resetBackupSelection(); saveWorkspace(); } }
+   else if (opened) { backupItem(id).appendChild(opened); markOpenBackup(); }
+   else stillSlide(function () { selectBackup(open, again); });
+   drawPageLanes();
+}
+function backupKnot(backup) { return backup.protectedSnapshot ? "pin" : backup.restorable ? "plain" : "warn"; }
+
+// The line is lit from what is in use down to the version that is open
+function markOpenBackup() {
+   var goes = !!(state.backupsSelected && backupItem(state.backupsSelected));
+   Array.prototype.forEach.call(document.querySelectorAll(".backup-versions > .ln-stop"), function (stop) {
+      var ring = stop.querySelector(".ln-knot"), on = !!stop.dataset.backupId && stop.dataset.backupId === state.backupsSelected;
+      if (goes) stop.setAttribute("data-goes", ""); else stop.removeAttribute("data-goes");
+      if (on) goes = false;
+      if (!stop.dataset.backupId) return;
+      stop.classList.toggle("is-open", on);
+      ring.setAttribute("data-kind", on ? "end" : stop.dataset.knot);
+      stop.querySelector(".backup-version").setAttribute("aria-expanded", String(on));
+   });
+   drawPageLanes();
 }
 
 var BACKUP_ICONS = {
@@ -516,7 +502,6 @@ function pinLabel(pinned) {
    return pinned ? t("ui.backups.unpin") : t("ui.backups.pin");
 }
 
-// One pin/star control shared by the timeline rows and the dialog, so a version is marked the same way everywhere.
 function pinButton(backup, extraClass) {
    var pinned = !!backup.protectedSnapshot;
    var button = el("button", {
@@ -531,161 +516,113 @@ function pinButton(backup, extraClass) {
    return button;
 }
 
-var backupDialog = null;
+var backupHandoff = null; // the one-time code that is waited for, as the server gave it
 
-function closeBackupDialog(restoreFocus) {
-   if (!backupDialog) return;
-   var current = backupDialog;
-   backupDialog = null;
-   document.removeEventListener("keydown", current.onKey);
-   dropDialog(current.overlay);
-   state.backupsSelected = null;
-   state.backupsPreview = null;
+function closeBackup(focus) {
+   var opened = document.getElementById("backup-opened"), id = state.backupsSelected;
+   if (!id) return;
+   resetBackupSelection();
+   markOpenBackup();
+   if (opened) { opened.removeAttribute("id"); slideOut(opened); }
+   if (focus) backupItem(id).querySelector(".backup-version").focus();
    saveWorkspace();
-   Array.prototype.forEach.call(document.querySelectorAll(".backup-history-selectable"), function (row) {
-      row.classList.remove("selected");
-      row.setAttribute("aria-pressed", "false");
-   });
-   if (restoreFocus !== false && current.previousFocus && document.body.contains(current.previousFocus) && typeof current.previousFocus.focus === "function") {
-      current.previousFocus.focus();
-   }
 }
 
-function openBackupDialog(backup) {
-   closeBackupDialog(false);
-   var previousFocus = document.activeElement;
-   var closeButton = el("button", { type: "button", class: "link icon-btn", "aria-label": t("ui.renderReview.close"), title: t("ui.renderReview.close"), onclick: function () { closeBackupDialog(true); } }, [backupIcon("close")]);
-   var head = el("header", { class: "backup-dialog-head" }, [
-      el("div", { class: "backup-dialog-heading" }, [
-         el("h2", { id: "backup-dialog-title", text: formatStamp(backup.timestamp) }),
-         el("p", { class: "muted small mono", id: "backup-dialog-sub", text: t("ui.openBackupDialog.snapshot", { id: String(backup.id || "").slice(0, 8), sizeBytes: formatBytes(backup.sizeBytes) }) })
-      ]),
-      el("div", { class: "backup-dialog-tools" }, [pinButton(backup, "backup-dialog-pin"), closeButton])
-   ]);
-   var body = el("div", { class: "backup-dialog-body", id: "backup-preview-host" }, [el("p", { class: "muted", text: t("ui.openBackupDialog.loadingPreview") })]);
-   var foot = el("footer", { class: "backup-dialog-foot", id: "backup-dialog-foot" });
-   var dialog = el("div", { class: "backup-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": "backup-dialog-title" }, [head, body, foot]);
-   var overlay = el("div", { id: "backup-overlay-host", class: "confirm-overlay backup-overlay" }, [dialog]);
-   overlay.addEventListener("click", function (event) { if (event.target === overlay) closeBackupDialog(true); });
-   function onKey(event) {
-      if (!dialogHasKeys(overlay)) return; // a confirmation in front of it owns the keyboard
-      if (event.key === "Escape") { event.preventDefault(); closeBackupDialog(true); return; }
-      keepTabInside(dialog, event);
-   }
-   document.addEventListener("keydown", onKey);
-   pushDialog(overlay, function () { closeBackupDialog(true); });
-   backupDialog = { overlay: overlay, dialog: dialog, onKey: onKey, previousFocus: previousFocus };
-   closeButton.focus();
-}
-
-function selectBackup(backup) {
+// again: the list was drawn anew, and the version that was open still is
+function selectBackup(backup, again) {
+   var item = backupItem(backup.id), old = document.getElementById("backup-opened");
+   if (!item) return;
+   if (old) { old.removeAttribute("id"); slideOut(old); }
+   if (!again) resetBackupSelection();
    state.backupsSelected = backup.id;
-   state.backupsPreview = null;
-   state.backupsPendingCode = null;
-   stopBackupPoll();
-   Array.prototype.forEach.call(document.querySelectorAll(".backup-history-selectable"), function (row) {
-      var on = row.dataset.backupId === backup.id;
-      row.classList.toggle("selected", on);
-      row.setAttribute("aria-pressed", String(on));
-   });
-   openBackupDialog(backup);
+   state.backupsFirst = false;
+   var host = el("div", { id: "backup-preview-host" }, [el("p", { class: "ln-side", role: "status", text: t("ui.openBackupDialog.loadingPreview") })]);
+   var opened = el("div", { id: "backup-opened", class: "backup-opened" }, [host, el("div", { id: "backup-preview-foot", class: "ln-buttons" })]);
+   opened.addEventListener("keydown", function (event) { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeBackup(true); } });
+   item.appendChild(opened);
+   slideIn(opened);
+   markOpenBackup();
    saveWorkspace();
+   function mine() { return state.backupsSelected === backup.id && state.backupsOpen && opened.isConnected; }
+   function show(draw) { if (again) { draw(); drawPageLanes(); } else slideBox(opened, draw); }
    api("/api/backups/preview/" + encodeURIComponent(backup.id)).then(function (payload) {
-      if (state.backupsSelected !== backup.id || !state.backupsOpen || !backupDialog) return;
+      if (!mine()) return;
       state.backupsPreview = payload;
-      renderBackupPreview(payload);
+      show(function () { renderBackupPreview(payload); });
    }).catch(function (error) {
-      if (state.backupsSelected !== backup.id || !backupDialog) return;
-      var host = document.getElementById("backup-preview-host");
-      if (host) { host.textContent = ""; host.appendChild(errorBox(str(error && error.message, t("ui.backups.previewFailed")), function () { selectBackup(backup); })); }
+      if (!mine()) return;
+      show(function () {
+         host.textContent = "";
+         host.appendChild(errorBox(str(error && error.message, t("ui.backups.previewFailed")), function () { selectBackup(backup); }));
+      });
    });
 }
 
 function renderBackupPreview(preview) {
    var host = document.getElementById("backup-preview-host");
-   var foot = document.getElementById("backup-dialog-foot");
+   var foot = document.getElementById("backup-preview-foot");
    if (!host || !foot) return;
    host.textContent = "";
    foot.textContent = "";
    var backup = preview.backup || {};
    var validation = preview.validation || {};
 
-   // Keep the dialog's own header in step with the authoritative preview.
-   var sub = document.getElementById("backup-dialog-sub");
-   if (sub) sub.textContent = t("ui.openBackupDialog.snapshot", { id: String(backup.id || "").slice(0, 8), sizeBytes: formatBytes(backup.sizeBytes) });
-   applyPinState(backup.id, !!backup.protectedSnapshot, true);
+   applyPinState(backup.id, !!backup.protectedSnapshot);
+   if (preview.privileged) host.appendChild(el("p", { class: "ln-side is-warn", text: t("ui.renderBackupPreview.snapshotContainsPrivilegedConsole") }));
 
-   var status = el("div", { class: "backup-status" });
-   status.appendChild(el("span", { class: "badge pin backup-pin-badge" + (backup.protectedSnapshot ? "" : " hidden") }, [backupIcon("star"), el("span", { text: t("ui.renderBackupPreview.pinned") })]));
-   status.appendChild(el("span", { class: "badge", text: (preview.operation === "recreate" ? t("ui.renderBackupPreview.recreatesDeletedFile") : t("ui.renderBackupPreview.overwritesCurrentFile")) }));
-   status.appendChild(el("span", { class: "badge " + (validation.ok ? "ok" : "warn"), text: validation.ok ? ((Number(validation.warnings) || 0) ? t("ui.backups.validatesWarnings", { count: validation.warnings }) : t("ui.backups.validates")) : t("ui.backups.willBeRefused") }));
-   if (preview.privileged) status.appendChild(el("span", { class: "badge warn", title: t("ui.privileged.hint"), text: t("ui.privileged.badge") }));
-   host.appendChild(status);
+   if (!backup.unavailableReason) { // why it cannot be restored stands under its row already
+      var diffRows = preview.diff || [];
+      var added = 0, removed = 0;
+      diffRows.forEach(function (line) { if (line.op === "+") added++; else if (line.op === "-") removed++; });
+      var changesHead = el("div", { class: "backup-changes-head" }, [el("h3", { text: t("ui.renderBackupPreview.changesCurrentSnapshot") })]);
+      if (!preview.diffUnavailable && (added || removed)) changesHead.appendChild(diffStat(added, removed));
+      if (validation.ok) changesHead.appendChild(el("span", { class: "ln-note", text: Number(validation.warnings) ? t("ui.backups.validatesWarnings", { count: validation.warnings }) : t("ui.backups.validates") }));
+      host.appendChild(changesHead);
+      if (preview.diffUnavailable) {
+         host.appendChild(el("p", { class: "ln-side", text: t("ui.renderBackupPreview.filesTooLargeLine") }));
+      } else if (!(preview.diff || []).length) {
+         host.appendChild(el("p", { class: "ln-side", text: (backup.targetExists ? t("ui.renderBackupPreview.noTextualDifferenceFrom") : t("ui.renderBackupPreview.currentFileMissingSnapshot")) }));
+      } else {
+         var box = el("pre", { class: "diff mono" });
+         (preview.diff || []).forEach(function (line) {
+            var op = str(line.op, " ");
+            var kind = op === "+" ? " diff-add" : (op === "-" ? " diff-del" : "");
+            box.appendChild(el("span", { class: "diff-line" + kind, text: op + " " + str(line.text) }));
+         });
+         host.appendChild(box);
+         if (preview.diffTruncated) host.appendChild(el("p", { class: "ln-side", text: t("ui.renderBackupPreview.diffTruncatedFirstChanged") }));
+      }
 
-   var meta = el("ul", { class: "backup-meta" });
-   meta.appendChild(el("li", null, [el("span", { class: "muted", text: t("ui.renderBackupPreview.target") }), el("span", { class: "mono", text: str(backup.targetPath) })]));
-   meta.appendChild(el("li", null, [el("span", { class: "muted", text: t("ui.renderBackupPreview.currentFile") }), el("span", { text: (backup.targetExists ? t("ui.renderBackupPreview.existsReplacedRestoreRecovery") : t("ui.renderBackupPreview.missingRecreatedRestore")) })]));
-   host.appendChild(meta);
-   if (backup.unavailableReason) host.appendChild(el("p", { class: "muted small", text: t("ui.renderBackupPreview.restoreUnavailable", { unavailableReason: diagText(backup.unavailableText, backup.unavailableReason) }) }));
-   if (preview.privileged) host.appendChild(el("p", { class: "muted small", text: t("ui.renderBackupPreview.snapshotContainsPrivilegedConsole") }));
-
-   if (!validation.ok || (validation.feedback || []).length) {
-      host.appendChild(el("h3", { text: t("ui.renderReview.validation") }));
-      if (!validation.ok) host.appendChild(el("p", { class: "muted", text: t("ui.renderBackupPreview.snapshotDoesNotValidate") }));
-      host.appendChild(renderReviewProblems({ file: backup.targetPath }, validation));
-   }
-
-   var diffRows = preview.diff || [];
-   var added = 0, removed = 0;
-   diffRows.forEach(function (line) { if (line.op === "+") added++; else if (line.op === "-") removed++; });
-   var changesHead = el("div", { class: "backup-changes-head" }, [el("h3", { text: t("ui.renderBackupPreview.changesCurrentSnapshot") })]);
-   if (!preview.diffUnavailable && (added || removed)) {
-      changesHead.appendChild(diffStat(added, removed));
-   }
-   host.appendChild(changesHead);
-   if (preview.diffUnavailable) {
-      host.appendChild(el("p", { class: "muted", text: t("ui.renderBackupPreview.filesTooLargeLine") }));
-   } else if (!(preview.diff || []).length) {
-      host.appendChild(el("p", { class: "muted", text: (backup.targetExists ? t("ui.renderBackupPreview.noTextualDifferenceFrom") : t("ui.renderBackupPreview.currentFileMissingSnapshot")) }));
-   } else {
-      var box = el("pre", { class: "diff mono" });
-      (preview.diff || []).forEach(function (line) {
-         var op = str(line.op, " ");
-         var kind = op === "+" ? " diff-add" : (op === "-" ? " diff-del" : "");
-         box.appendChild(el("span", { class: "diff-line" + kind, text: op + " " + str(line.text) }));
-      });
-      host.appendChild(box);
-      if (preview.diffTruncated) host.appendChild(el("p", { class: "muted small", text: t("ui.renderBackupPreview.diffTruncatedFirstChanged") }));
+      if (!validation.ok || (validation.feedback || []).length) {
+         if (!validation.ok) host.appendChild(el("p", { class: "ln-side is-warn backup-refused", text: t("ui.renderBackupPreview.snapshotDoesNotValidate") }));
+         host.appendChild(renderReviewProblems({ file: backup.targetPath }, validation));
+      }
    }
 
    host.appendChild(el("details", { class: "backup-safety" }, [
       el("summary", { text: t("ui.renderBackupPreview.howRestoreProtected") }),
-      el("p", { class: "muted small", text: t("ui.renderBackupPreview.restoreWholeFileChange") })
+      el("p", { class: "ln-side", text: t("ui.renderBackupPreview.restoreWholeFileChange") })
    ]));
-   var panel = el("div", { class: "backup-restore-panel", id: "backup-restore-panel" });
-   host.appendChild(panel);
-   if (state.backupsPendingCode) panel.appendChild(el("p", { class: "muted", text: t("ui.renderBackupPreview.waitingConsoleChatConfirmation") }));
+   host.appendChild(el("div", { class: "backup-restore-panel", id: "backup-restore-panel" }));
 
-   // Footer: destructive action on the left, dismiss + the primary action on the right, all in the shared button styles.
    var pinned = !!backup.protectedSnapshot;
    foot.appendChild(el("button", {
-      type: "button", class: "link danger", id: "backup-delete-btn", text: t("ui.renderBackupPreview.delete"),
-      disabled: !state.canEdit || pinned,
-      title: (pinned ? t("ui.renderBackupPreview.unpinVersionBeforeDeleting") : t("ui.renderBackupPreview.deleteSavedVersion")),
-      onclick: function () { confirmDeleteBackup(backup); }
-   }));
-   foot.appendChild(el("span", { class: "backup-foot-spacer" }));
-   foot.appendChild(el("button", { type: "button", class: "link", text: t("ui.renderReview.close"), onclick: function () { closeBackupDialog(true); } }));
-   foot.appendChild(el("button", {
-      type: "button", id: "backup-restore-btn", class: "primary" + (preview.wouldBeAccepted ? " danger" : ""), text: t("ui.renderBackupPreview.restoreVersion"),
+      type: "button", id: "backup-restore-btn", class: "primary btn-sm", text: t("ui.renderBackupPreview.restoreVersion"),
       disabled: !state.canEdit || !preview.wouldBeAccepted || !!state.backupsPendingCode,
       title: (!state.canEdit ? t("ui.renderBackupPreview.youDoNotHave") : (preview.wouldBeAccepted ? t("ui.backups.restoreThis") : t("ui.backups.wouldBeRefused"))),
       onclick: function () { guardUnsaved(function () { startBackupRestore(backup.id); }); }
    }));
+   foot.appendChild(withIcon(el("button", {
+      type: "button", class: "link page-tool is-danger", id: "backup-delete-btn", text: t("ui.renderBackupPreview.delete"),
+      disabled: !state.canEdit || pinned,
+      title: (pinned ? t("ui.renderBackupPreview.unpinVersionBeforeDeleting") : t("ui.renderBackupPreview.deleteSavedVersion")),
+      onclick: function () { confirmDeleteBackup(backup); }
+   }), "trash"));
+   if (backupHandoff && state.backupsPendingCode) renderBackupConsoleHandoff(backupHandoff);
 }
 
-// Updates every pin control for one snapshot in place (timeline row, dialog header, badge, delete guard) without a reload.
-function applyPinState(id, pinned, quiet) {
+// Updates the pin of one version in place (its row, its ring, the delete guard) without a reload.
+function applyPinState(id, pinned) {
    if (!id) return;
    Array.prototype.forEach.call(document.querySelectorAll(".pin-btn"), function (button) {
       if (button.dataset.backupId !== id) return;
@@ -693,11 +630,12 @@ function applyPinState(id, pinned, quiet) {
       button.setAttribute("aria-label", pinLabel(pinned));
       if (state.canEdit) button.title = pinLabel(pinned);
    });
-   Array.prototype.forEach.call(document.querySelectorAll(".backup-history-selectable"), function (row) {
-      if (row.dataset.backupId === id) row.classList.toggle("pinned", pinned);
-   });
-   var badge = document.querySelector(".backup-pin-badge");
-   if (badge) badge.classList.toggle("hidden", !pinned);
+   var item = backupItem(id);
+   if (item) {
+      item.classList.toggle("is-pinned", pinned);
+      item.dataset.knot = pinned ? "pin" : item.dataset.bare;
+      markOpenBackup();
+   }
    var del = document.getElementById("backup-delete-btn");
    if (del) {
       del.disabled = !state.canEdit || pinned;
@@ -740,9 +678,7 @@ function confirmDeleteBackup(backup) {
                loadBackupBody();
                return;
             }
-            closeBackupDialog(false);
-            state.backupsPendingCode = null;
-            stopBackupPoll();
+            resetBackupSelection();
             toast(t("ui.confirmDeleteBackup.backupSnapshotDeletedLive"), "success");
             loadBackupBody();
          }).catch(function (error) {
@@ -786,6 +722,7 @@ function setBackupRestoreWaiting(waiting) {
 
 function renderBackupConsoleHandoff(body) {
    state.backupsPendingCode = body.code || null;
+   backupHandoff = body;
    var panel = document.getElementById("backup-restore-panel");
    if (!panel) return;
    panel.textContent = "";
@@ -847,7 +784,7 @@ function pollBackupRestore(code, manual) {
          loadList();
          if (body.restored) {
             // The version on disk has changed, so the open preview is stale; close it and show the refreshed history.
-            closeBackupDialog(false);
+            resetBackupSelection();
          } else {
             setBackupRestoreWaiting(false);
             var failedPanel = document.getElementById("backup-restore-panel");
@@ -857,8 +794,6 @@ function pollBackupRestore(code, manual) {
             }
             return;
          }
-         state.backupsSelected = null;
-         state.backupsPreview = null;
          loadBackupBody();
          return;
       }

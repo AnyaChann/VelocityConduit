@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.18.0 — One line through every page (Release, 2027-01-02)
+
+Weditor, for small servers and for very large ones. Nothing to change in your files. Still an open beta.
+
+**The same look on every page**
+- Overview, **Try it**, **Recent runs**, **Links**, **Backups** and **Configs** are drawn on the line, as commands and triggers
+  are. **Configs** has its parts and a search at the left, and a button at each changed value that puts the default back. About
+  takes the whole width.
+- Letters, buttons and fields have the same few sizes everywhere, and on a phone they are large enough for a finger.
+
+**Changes that cannot get lost**
+- An action keeps what you type, as the fields of a command do. There is no **Save action** any more, only **Done**.
+- **Undo** and **Redo**, for every change since the last save: two arrows in the bar below, or Ctrl+Z and Ctrl+Y.
+- A yellow dot in the list marks what has unsaved changes.
+
+**Hundreds of commands and triggers**
+- **Ctrl+K**, or the magnifier at the top, goes to any command, trigger, setting, page or Wiki article.
+- The list can be arranged by file, by event or type, or by the first word of the name, and can show only what needs a look, what
+  is off, or what is on and has not run.
+- Long lists show a few entries first and the rest on request, with a search. Pages with a thousand triggers open without delay.
+
+**Numbers that last**
+- Overview and **Recent runs** show 24 hours, 7 days or 30 days, also after a restart of the proxy. Only counts are kept, by the
+  hour, no names and no texts. `state.keep-runs` in `config.yaml` (`30d` at first) sets how long, or `off`.
+
+**Trying things out**
+- A dry run asks about what cannot be known beforehand, such as the time or a random draw: **Suppose this is true** or **false**,
+  and it goes on from there.
+
+**Smaller things**
+- Fade-in, stay and fade-out of a title show seconds beside the ticks.
+- Items show the game's own pictures at first (`editor.look.game-pictures`, now on in a new `config.yaml`; a file that says
+  `false` keeps it, and the menu creator offers them once). The proxy fetches them from Mojang, about 40 MB, when somebody first
+  signs in to Weditor, never at its start. With them on you accept Minecraft's terms.
+- Configs and `/vc integrations` say in your own language why another plugin is not connected; until now it was the proxy's.
+- When something was changed in the chat or in another tab at the same time, the message says so in plain words.
+
 ## 1.17.0 — Made in the game (Release, 2027-01-02)
 
 The editor in chat is new. Nothing to change in your files, and every command typed before goes on working. Still an open beta.

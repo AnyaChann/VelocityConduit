@@ -592,6 +592,19 @@ var ACTION_FIELDS = "#action-fields input[id^='action-field-'], #action-fields t
 function actionFieldId(key) { return "action-field-" + key; }
 function actionControl(key) { return document.getElementById(actionFieldId(key)); }
 
+// M44d: a title counts in ticks, as the game does, and all else here in seconds: what it comes to stands beside it. The file keeps the ticks.
+function ticksHint(spec, input) {
+  if (spec.kind !== "NUMBER" || !/^ticks /.test(spec.help || "")) return [];
+  var usual = (/default (\d+)/.exec(spec.help) || [])[1], node = el("span", { class: "field-seconds", "aria-live": "polite" });
+  function say() {
+    var typed = input.value.trim(), ticks = Number(typed === "" ? usual : typed);
+    node.textContent = isFinite(ticks) && ticks >= 0 ? t("ui.field.seconds", { seconds: formatNumber(Math.round(ticks * 5) / 100) }) : "";
+  }
+  input.addEventListener("input", say);
+  say();
+  return [node];
+}
+
 // stored: the values of the action being edited; without them the form is an empty one.
 function renderFieldInputs(specs, stored) {
   var host = document.getElementById("action-fields");
@@ -615,7 +628,7 @@ function renderFieldInputs(specs, stored) {
       updateActionFormValidity(formState.currentSpecs);
     });
     host.appendChild(el("label", { text: fieldLabel(spec), for: actionFieldId(spec.key), title: spec.key, class: spec.required ? "required" : null }));
-    host.appendChild(el("div", { class: "field-control" }, withTextTools(spec, input, function () { return textPlaceHere(formState.place); }).concat(fieldOffers(spec, input), fieldHint(spec))));
+    host.appendChild(el("div", { class: "field-control" }, withTextTools(spec, input, function () { return textPlaceHere(formState.place); }).concat(fieldOffers(spec, input), fieldHint(spec), ticksHint(spec, input))));
     scheduleAutoGrow(input);
   });
   watchSeveral(formState.currentSpecs, actionFieldId(""));
@@ -637,7 +650,7 @@ function updateActionFormValidity(specs) {
     host.textContent = (missing.length ? t("ui.updateActionFormValidity.required", { key: missing.map(fieldLabel).join(", ") }) : "");
     host.className = "validation muted";
   }
-  if (formState.submit) formState.submit.disabled = missing.length > 0;
+  if (formState.submit && formState.submit.classList.contains("primary")) formState.submit.disabled = missing.length > 0; // "Done" can always be pressed
   return missing.length === 0;
 }
 

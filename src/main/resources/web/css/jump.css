@@ -1,0 +1,28 @@
+/* Ctrl+K: to any command, trigger, page, setting or article by a few letters of it (js/jump.js) */
+.jump-over { align-items: flex-start; padding: 84px 16px 16px; }
+.jump { display: flex; flex-direction: column; width: 640px; max-width: 100%; max-height: min(560px, calc(100vh - 110px)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 16px 48px rgba(var(--shadow-rgb), .35); animation: vc-drop .16s cubic-bezier(.2, .6, .2, 1); }
+.jump-head { display: flex; flex: none; align-items: center; gap: 12px; height: 52px; padding: 0 16px; background: linear-gradient(90deg, var(--wire-a), var(--wire-b)) bottom / 100% var(--wire-w) no-repeat; }
+.jump-head > svg { flex: none; width: 18px; height: 18px; color: var(--accent-fg); }
+.jump-head > .jump-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none !important; box-shadow: none !important; color: inherit; font: inherit; font-size: var(--fs-4); }
+.jump-list { flex: 1; min-height: 0; margin: 0; padding: 6px; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.jump-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 150px; align-items: center; gap: 12px; height: 36px; padding: 0 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.jump-row > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.jump-row:hover { background: var(--panel-2); }
+.jump-row[aria-selected="true"] { background: var(--accent-soft); }
+.jump-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.jump-name > b { color: var(--accent-fg); font-weight: 700; }
+.jump-row.is-off:not([aria-selected="true"]) > .jump-name { color: var(--muted); }
+.jump-side, .jump-caption, .jump-foot { color: var(--muted); font-size: var(--fs-2); }
+.jump-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jump-row[aria-selected="true"] > .jump-side { color: var(--text); }
+.jump-file { font-size: var(--fs-1); text-align: right; }
+.jump-caption { padding: 8px 10px 4px; }
+.jump-foot { flex: none; margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); }
+@media (max-width: 820px) {
+  .jump-over { padding: 8px 8px 0; }
+  .jump { max-height: calc(100dvh - 16px); }
+  .jump-row { grid-template-columns: 16px minmax(0, 1fr) auto; height: 44px; }
+  .jump-file { display: none; }
+}
+@media (hover: none) { .jump-foot.is-hint { display: none; } } /* it speaks of keys */
+@media (forced-colors: active) { .jump-row[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }

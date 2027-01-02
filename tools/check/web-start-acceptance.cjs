@@ -149,14 +149,14 @@ async function run(id, port) {
 
   try {
     await page.goto(base + "/dev-login");
-    await page.waitForSelector("#overview-host .ov-tiles");
+    await page.waitForSelector("#ov-players");
     var bundled = await page.evaluate(function () { return api("/api/presets?lang=" + I18N.locale).then(function (got) { return got.presets.filter(function (one) { return !one.own; }).map(function (one) { return one.id; }); }); });
     var seen, bad, made;
 
     if (!how.used) {
       // ---- the first page of a new server ----
       seen = await start(".overview");
-      say(seen && seen.level === "H3" && seen.title === (vi ? "Bạn muốn làm gì?" : "What do you want to do?") && await page.evaluate(function () { return !!(document.querySelector(".overview > .start").compareDocumentPosition(document.querySelector(".ov-status")) & Node.DOCUMENT_POSITION_FOLLOWING); }), "a new server is asked what it wants to do, before anything else", seen);
+      say(seen && seen.level === "H3" && seen.title === (vi ? "Bạn muốn làm gì?" : "What do you want to do?") && await page.evaluate(function () { return !!(document.querySelector(".overview > .start").compareDocumentPosition(document.querySelector(".ln-page")) & Node.DOCUMENT_POSITION_FOLLOWING); }), "a new server is asked what it wants to do, before anything else", seen);
       say(seen.jobs.length === 6 && seen.jobs.every(function (one) { return bundled.indexOf(one) >= 0; }) && new Set(seen.names).size === 6 && seen.drawn, "six jobs, each with an icon and a preset behind it", seen.jobs);
       say(seen.others.join() === "all,blank-commands,blank-triggers,import", "and the other ways to begin", seen.others);
       if (how.touch) say(seen.rows === 6 && seen.tallest <= 64 && seen.lines.join() === "2,2", "a line for each on a phone, and the other ways two by two", [seen.tallest, seen.lines]);
@@ -197,7 +197,7 @@ async function run(id, port) {
       say(panel.width <= 520 && panel.side >= 12 && panel.round > 4 && panel.line < 1, "it is a small panel with room around it, its text under its heading", panel);
       await press("#saved-done");
       await closed();
-      await page.waitForFunction(function () { return !document.querySelector(".overview > .start") && document.getElementById("ov-tile-triggers").textContent.indexOf("1") >= 0; });
+      await page.waitForFunction(function () { return !document.querySelector(".overview > .start") && document.getElementById("ov-triggers").textContent.indexOf("1") >= 0; });
       say(await focus() === "overview-add", "behind it the Overview counts the new trigger and no longer asks where to begin", await focus());
     }
 
@@ -237,7 +237,7 @@ async function run(id, port) {
         var row = Array.from(document.querySelectorAll("#list .explorer-definition")).filter(function (li) { return li.querySelector(".row-name").textContent.trim() === name; })[0], list = document.getElementById("list").getBoundingClientRect();
         if (!row) return null;
         var r = row.getBoundingClientRect();
-        return { view: r.top >= list.top - 1 && r.top >= 0 && r.bottom <= innerHeight + 1, focus: row.contains(document.activeElement), open: !!state.selected, kind: state.kind, query: document.getElementById("query").value };
+        return { view: r.top >= list.top - 1 && r.top >= 0 && r.bottom <= innerHeight + 1, focus: row.contains(document.activeElement), open: !!state.selected, kind: state.kind, query: document.getElementById("query").value, at: [r.top, r.bottom, list.top, innerHeight] };
       }, name);
     }
     var row = await inList(name);
@@ -354,7 +354,7 @@ async function run(id, port) {
       // ---- somebody who may only look ----
       var viewer = await context.newPage();
       await viewer.goto(base + "/dev-login?role=viewer");
-      await viewer.waitForSelector("#overview-host .ov-tiles");
+      await viewer.waitForSelector("#ov-players");
       var none = await viewer.locator(".start").count();
       await viewer.click('.tab[data-kind="commands"]');
       await viewer.waitForSelector("#detail > .detail-empty");

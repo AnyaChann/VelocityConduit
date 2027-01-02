@@ -17,9 +17,9 @@
 }
 
 /* min-height: as tall as the Back button, so the top bar does not grow when that button appears (it did, on a phone) */
-.brand { font-weight: 650; font-size: 15px; gap: 10px; min-height: 32px; display: flex; align-items: center; min-width: 0; }
-.brand .muted { font-weight: 400; font-size: 13px; }
-.session { position: relative; display: inline-flex; align-items: center; font-size: 13px; height: auto; }
+.brand { font-weight: 650; font-size: var(--fs-4); gap: 10px; min-height: 32px; display: flex; align-items: center; min-width: 0; }
+.brand .muted { font-weight: 400; font-size: var(--fs-2); }
+.session { position: relative; display: inline-flex; align-items: center; font-size: var(--fs-2); height: auto; }
 .session:empty { display: none; }
 
 /* M36e: the name is the button of the account panel (who, permissions, connection, times, Sign out) */
@@ -54,11 +54,11 @@
 /* the bar rises over the review panel and the floating Wiki while the account panel hangs from it */
 .topbar:has(.session-panel:not([hidden])) { z-index: 60; }
 .session-panel-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.session-panel-head .session-avatar { width: 36px; height: 36px; font-size: 15px; }
+.session-panel-head .session-avatar { width: 36px; height: 36px; font-size: var(--fs-4); }
 .session-panel-who { display: grid; gap: 2px; min-width: 0; }
-.session-panel-who strong { font-size: 14px; font-weight: 650; }
-.session-panel-id { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.session-panel-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 14px 16px; font-size: 12.5px; line-height: 1.5; }
+.session-panel-who strong { font-size: var(--fs-3); font-weight: 650; }
+.session-panel-id { color: var(--muted); font-size: var(--fs-1); overflow-wrap: anywhere; }
+.session-panel-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; padding: 14px 16px; font-size: var(--fs-2); line-height: 1.5; }
 .session-panel-facts dt { color: var(--muted); }
 .session-panel-facts dd { margin: 0; overflow-wrap: anywhere; }
 .session-panel-nav { display: none; padding: 6px 8px; border-top: 1px solid var(--line); }
@@ -75,7 +75,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-weight: 700;
   color: var(--accent-fg);
   background: var(--accent-soft);
@@ -88,7 +88,7 @@
 }
 
 /* The role sits under the name as small colored text with a status dot, not as another bordered box. */
-.session .session-role { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.2; }
+.session .session-role { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-1); line-height: 1.2; }
 .session .session-role::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .session .session-role.ok { color: var(--ok-fg); }
 .session .session-role.muted { color: var(--muted); }
@@ -116,7 +116,7 @@
   border: 1px solid var(--warn);
   background: var(--warn-surface);
   color: var(--warn-text);
-  font-size: 13px;
+  font-size: var(--fs-2);
   cursor: help;
 }
 .cleartext-note.hidden { display: none; }
@@ -127,13 +127,13 @@
 }
 .locale-picker { position: relative; display: inline-flex; align-items: center; }
 .locale-picker .locale-select { padding-left: 34px; }
-.locale-picker .select-control > .select-trigger { font-size: 13px; }
+.locale-picker .select-control > .select-trigger { font-size: var(--fs-2); }
 .locale-select {
   min-height: var(--tool-h);
   padding: 0 12px;
   border-radius: var(--radius-sm);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--text);
   background: var(--panel-2);
   border: 1px solid var(--line-strong);
@@ -199,7 +199,7 @@
 .tool-word { white-space: nowrap; }
 
 /* M15d: expiry warning and reconnect form */
-.session-banner { position: sticky; top: var(--net-banner-h, 0px); z-index: 39; padding: 8px 12px; font-size: 13px; background: var(--warn-surface); color: var(--warn-text); border-bottom: 1px solid var(--warn); }
+.session-banner { position: sticky; top: var(--net-banner-h, 0px); z-index: 39; padding: 8px 12px; font-size: var(--fs-2); background: var(--warn-surface); color: var(--warn-text); border-bottom: 1px solid var(--warn); }
 .session-banner-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
 .session-banner-text { text-align: center; }
 .session-banner button { padding: 3px 10px; border-radius: var(--radius-sm); border: 1px solid var(--warn); background: transparent; color: inherit; cursor: pointer; }
@@ -218,7 +218,7 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 }
 
 /* the clock is one cell: its sign, the time and the plus stand together, and a press anywhere in it adds time */
-.session-clock-host { display: inline-flex; align-items: stretch; font-size: 13px; font-variant-numeric: tabular-nums; padding: 0 8px; }
+.session-clock-host { display: inline-flex; align-items: stretch; font-size: var(--fs-2); font-variant-numeric: tabular-nums; padding: 0 8px; }
 .session-clock { display: inline-flex; align-items: center; color: inherit; cursor: default; padding: 0; }
 .session-clock-face { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .session-clock-icon { display: inline-flex; }
@@ -264,7 +264,7 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 :is(.theme-toggle, .session-account):hover:not(:disabled), .locale-picker:hover .locale-code { background: none; color: var(--text); }
 .locale-picker .select-control { width: var(--cell); min-width: 0; }
 .locale-picker .select-control > .select-trigger > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.locale-code { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; pointer-events: none; }
+.locale-code { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: var(--fs-2); font-weight: 600; letter-spacing: .02em; pointer-events: none; }
 .locale-picker .select-control > .select-trigger[aria-expanded="true"] { box-shadow: none; }
 
 /* the line under a cell */

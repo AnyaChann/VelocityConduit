@@ -195,6 +195,7 @@ function lodgeIn(at, host, inner, old) {
   drawBranches();
 }
 function closeAct(back) {
+  if (pendingDraftWrites.action) { var write = pendingDraftWrites.action.run; cancelDraftWrite("action"); write(); }
   var at = tree.at, host = at && hostOf(at);
   tree.at = null; formState.select = null; formState.editIndex = null; formState.editType = null; formState.place = null; formState.more = null;
   if (!at) return;
@@ -212,7 +213,9 @@ function closeHost(at, host) {
 }
 
 // ---- the form of one action, in its row or where it is added
-var formState = { editIndex: null, editType: null, select: null, currentSpecs: [], place: null, more: null };
+// An action that is there already keeps what is changed in it, as every other field of a definition does (keepAction); a new one is
+// put in with its button.
+var formState = { editIndex: null, editType: null, select: null, currentSpecs: [], place: null, more: null, sent: null };
 
 // quiet: a redraw or a restore opens it; it does not move the page or the focus. field: the one of its settings that is meant
 function openAction(place, index, quiet, field) {
@@ -232,42 +235,125 @@ function openForm(place, index, type, stored, typed, quiet, field) {
     specs = Object.keys((stored || {}).fields || {}).map(function (key) { return { key: key }; });
   }
   if (moves) specs = specs.filter(function (spec) { return spec.key === "if" || spec.key === "to" && isScreen(type); }); // the rest is set in the creator
-  var submit = withIcon(el("button", { type: "button", class: "primary action-submit", text: adding ? t("ui.actionForm.addAction") : t("ui.fillForm.saveAction", { index: index + 1 }) }), adding ? "plus" : "check");
+  var submit = adding ? withIcon(el("button", { type: "button", class: "primary action-submit", text: t("ui.actionForm.addAction") }), "plus")
+    : el("button", { type: "button", class: "link btn-sm action-submit", text: t("ui.way.done") });
   submit.addEventListener("click", function () {
-    if (!updateActionFormValidity(formState.currentSpecs)) return;
-    var missing = more.missing(), at = tree.at;
-    if (missing) {
-      document.getElementById("action-form-validation").textContent = missing.words;
-      if (missing.at) missing.at.focus({ preventScroll: true });
-      return;
-    }
+    if (!adding) { if (keepAction(true)) closeAct(true); return; }
+    if (!actionWhole(true)) return;
     clearToasts("validation");
-    mutate({ op: adding ? "add" : "edit", part: at.place.part, slot: at.place.slot, index: adding ? undefined : at.index, type: type, fields: Object.assign(collectFields(formState.currentSpecs, !adding), more.read(!adding)) });
+    mutate({ op: "add", part: tree.at.place.part, slot: tree.at.place.slot, type: type, fields: Object.assign(collectFields(formState.currentSpecs, false), more.read(false)) });
   });
   var move = withIcon(el("button", { type: "button", id: "action-move", class: "link action-move", text: t("ui.animation.move"), title: t("ui.animation.moveTitle"), onclick: function () { // the way from a text that stands still to one that moves
     animOpen(itemsAt(place), adding ? null : tree.at.index, ANIM_FROM[type](collectFields(formState.currentSpecs, true)), place);
   } }), "motion");
-  var select = el("input", { type: "hidden", id: "action-type", value: type }), more = actMore(specs, stored, place);
+  var select = el("input", { type: "hidden", id: "action-type", value: type }), more = actMore(specs, stored, place, actionChanged);
   var form = el("div", { class: "act-form" }, [
     adding ? el("div", { class: "act-head" }, [typeIcon(type), el("strong", { class: "form-title", text: words })]) : null, select,
     el("p", { class: "act-about" }, [el("span", { text: actTypeAbout(type, info) }), el("code", { class: "type-id", text: type }), info ? wikiReferenceLink("action-types", type) : null,
       moves ? null : el("button", { type: "button", class: "link act-again", text: t("ui.actionForm.another"), onclick: function () { pickAgain(tree.at.place); } })]),
     el("div", { id: "action-fields", class: "field-inputs" }), more.node, el("p", { id: "action-form-validation", class: "validation", role: "status" }),
-    el("div", { class: "form-actions" }, [submit, button(t("ui.common.cancel"), false, function () { closeAct(true); }), move])
+    el("div", { class: "form-actions" }, [submit, adding ? button(t("ui.common.cancel"), false, function () { closeAct(true); }) : null, move])
   ]);
+  if (!adding) { form.addEventListener("change", actionChanged); form.addEventListener("focusout", actionChanged); }
   if (!lodge(form)) return false;
-  Object.assign(formState, { select: select, submit: submit, move: move, schemas: schemas, editIndex: index, editType: adding ? null : itemsAt(place)[index].type, items: itemsAt(place), place: place, stored: stored, more: more });
+  Object.assign(formState, { select: select, submit: submit, move: move, schemas: schemas, editIndex: index, editType: adding ? null : itemsAt(place)[index].type, items: itemsAt(place), place: place, stored: stored, more: more, sent: null });
   renderFieldInputs(specs, stored && stored.fields);
+  if (!adding && !typed && stored) formState.sent = actionSays();
   if (typed) more.take(typed);
   if (type === "server_command") serverSays();
   typeIntoForm(typed && Object.keys(typed).reduce(function (values, key) { values[actionFieldId(key)] = typed[key]; return values; }, {}));
   drawBranches();
+  if (typed && !adding) actionChanged(); // another kind of it: kept as soon as it is whole
   if (quiet) return true;
   if (field) { form.scrollIntoView({ block: "nearest", behavior: scrollBehavior() }); more.show(field); return true; }
   var first = form.querySelector("#action-fields input, #action-fields textarea, #action-fields .select-trigger");
   form.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
   if (first) first.focus({ preventScroll: true }); else more.begin();
   return true;
+}
+
+// ---- what is changed in an action goes into the draft, one change after another
+function actionSays() { return JSON.stringify([formState.select.value, collectFields(formState.currentSpecs, true), formState.more.read(true)]); }
+function actionEdited() { return !!(tree.at && tree.at.index !== null && tree.at.branch === undefined && formState.select); }
+function actionChanged() { if (actionEdited()) deferDraftWrite("action", keepAction, 120); }
+// Whether the form has all that the action needs; if not it says what is missing, and with `go` takes the person there
+function actionWhole(go) {
+  if (!updateActionFormValidity(formState.currentSpecs)) {
+    var first = go && missingRequiredFields(formState.currentSpecs)[0], control = first && actionControl(first.key || first);
+    if (control) control.focus({ preventScroll: true });
+    return false;
+  }
+  var missing = formState.more.missing();
+  if (!missing) return true;
+  if (!go) return false; // somebody is still at it
+  document.getElementById("action-form-validation").textContent = missing.words;
+  if (missing.at) missing.at.focus({ preventScroll: true });
+  return false;
+}
+// Answers whether the draft has, or is about to get, what the form says
+function keepAction(go) {
+  cancelDraftWrite("action");
+  if (!actionEdited()) return true;
+  var says = actionSays();
+  if (says === formState.sent) return true;
+  if (!actionWhole(go === true)) return false;
+  formState.sent = says;
+  saveAction(tree.at, formState.select.value, Object.assign(collectFields(formState.currentSpecs, true), formState.more.read(true)), says);
+  return true;
+}
+function saveAction(at, type, fields, says) {
+  var name = state.detail.name, kind = state.kind, detailSeq = state.detailSeq, mine = tree, place = at.place, form = at.inner, typed = [];
+  Array.prototype.forEach.call(form.querySelectorAll("input, textarea, select"), function (control) { typed.push([control, control.value]); });
+  function isCurrent() { return tree === mine && detailSeq === state.detailSeq && state.kind === kind && treeHere(); }
+  function context() { return { definition: name, area: "Action form", place: place, actionIndex: at.index + 1 }; }
+  clearToasts("validation");
+  mine.saving = mine.saving.then(function () {
+    return treePost(Object.assign({ op: "edit", slot: place.slot, index: at.index, type: type, fields: fields }, place.part ? { part: place.part } : {}));
+  }).then(function (resp) {
+    typed.forEach(function (one) { noteStored(one[0], one[1]); });
+    if (mine.at === at && formState.select && formState.sent === says) formState.more.kept();
+    if (mine.local) {
+      if (tree === mine) { looseTake(resp); actionSaid(at, type); } else { mine.local.list = resp.list; mine.local.changed(resp.list); }
+      return;
+    }
+    state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
+    if (isCurrent()) {
+      takeLists(resp, place);
+      actionSaid(at, type);
+      drawActionPreview();
+      if (state.detail && Array.isArray(tree.alist.items)) state.detail.actions = tree.alist.items;
+      actionsCounted(tree.alist.items || []);
+      renderLinks();
+      showValidation(resp.validation, context());
+    }
+    renderDraftPanel();
+    hideReview();
+  }).catch(function (error) {
+    if (mine.at === at && formState.select && formState.sent === says) formState.sent = null; // it is tried again with the next change, or with Done
+    if (mine.local) {
+      if (tree !== mine || !error) return;
+      var words = document.getElementById("action-form-validation");
+      if (error.status !== 401 && words && mine.local.host.contains(words)) { words.textContent = str(error.message, t("ui.error.unexpected")); return; }
+    }
+    if (isCurrent()) formError(error, context()); else if (error && error.status === 401) fail(error);
+  });
+  noteWrite(mine.saving);
+  return mine.saving;
+}
+// What its row says, without touching the form in it. Another kind of action is another row
+function actionSaid(at, type) {
+  var row = document.getElementById(placeId(at.place, at.index)), items = itemsAt(at.place), item = items[at.index];
+  if (!row || !item) return;
+  if (row.getAttribute("data-action-type") !== item.type) { drawTree(); return; }
+  var head = row.querySelector(":scope > .card-head"), held = head.contains(document.activeElement), open = head.querySelector(".block-open"), most = Number(listAt(at.place).maxActions) || 0;
+  var next = rowReady(actRow(items, at.index, at.place, animListed(items)[at.index], most > 0 && items.length >= most)).querySelector(":scope > .card-head"), opener = next.querySelector(".block-open");
+  ["aria-expanded", "aria-current"].forEach(function (name) { if (open.hasAttribute(name)) opener.setAttribute(name, open.getAttribute(name)); });
+  ["class", "title", "aria-label", "aria-description"].forEach(function (name) { if (opener.hasAttribute(name)) open.setAttribute(name, opener.getAttribute(name)); else open.removeAttribute(name); });
+  open.replaceChildren.apply(open, Array.from(opener.childNodes)); // the button itself stays: it may have the focus, or be pressed just now
+  var chips = head.querySelector(":scope > .act-chips"), fresh = next.querySelector(":scope > .act-chips");
+  if (chips && !(held && chips.contains(document.activeElement))) chips.remove();
+  if (fresh && !head.querySelector(":scope > .act-chips")) open.parentNode.insertBefore(fresh, open.nextSibling);
+  drawBranches();
 }
 
 // Another kind of action: what both kinds have keeps its text, so a line of the chat turned into an action bar is not typed again
@@ -310,6 +396,7 @@ function captureActionFormForRedraw() {
 function restoreActionForm(carried) {
   if (!carried) return;
   var open = false;
+  if (!carried.values) { if (itemsAt(carried.place)[carried.index]) openAction(carried.place, carried.index, true); return; } // only where it stood
   if (carried.index !== null) {
     open = openAction(carried.place, carried.index, true, hasMaker(carried.type) ? "if" : null);
     if (open && formState.select.value !== carried.type) openForm(carried.place, carried.index, carried.type, null, null, true);
@@ -436,7 +523,8 @@ function mutate(body, asker) {
   body.slot = place.slot;
   function isCurrent() { return detailSeq === state.detailSeq && state.kind === kind && state.selected === name && state.detail && state.detail.name === name; }
   var context = { definition: name, area: "Action form", place: place, actionIndex: typeof body.index === "number" ? body.index + 1 : null };
-  tree.saving.then(function () { return api("/api/" + kind + "/" + encodeURIComponent(name) + "/actions", { method: "POST", body: body }); }).then(function (resp) {
+  var mine = tree;
+  mine.saving = mine.saving.then(function () { return api("/api/" + kind + "/" + encodeURIComponent(name) + "/actions", { method: "POST", body: body }); }).then(function (resp) {
     if (asker) asker.kept();
     // The change belongs to the definition it was made in, but its answer must not overwrite another one on the page.
     state.draft = resp && Object.prototype.hasOwnProperty.call(resp, "draft") ? resp.draft : state.draft;
@@ -446,7 +534,7 @@ function mutate(body, asker) {
       var opens = !!tree.opening; // and has the focus then
       drawTree();
       if (!opens) focusAfterMutation(body, place);
-      renderDependencyTree(state.detail, state.kind, document.getElementById("dependency-tree-host"));
+      renderLinks();
       showValidation(resp.validation, context);
     }
     renderDraftPanel();
@@ -467,5 +555,4 @@ function settleOpen(body, place) {
   if (!at || at.branch !== undefined) return;
   formState.editIndex = at.index;
   if (formState.select) formState.place = at.place;
-  if (formState.submit && at.index !== null) { setButtonLabel(formState.submit, t("ui.fillForm.saveAction", { index: at.index + 1 })); withIcon(formState.submit, "check"); }
 }

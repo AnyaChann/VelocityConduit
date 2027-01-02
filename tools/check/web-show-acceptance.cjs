@@ -148,7 +148,7 @@ async function run(id, port) {
 
   try {
     await page.goto(base + "/dev-login");
-    await page.waitForSelector("#overview-host .ov-tiles");
+    await page.waitForSelector("#ov-players");
     var alex = "Alex", played = await words("ui.show.playedYou"), playing = await words("ui.show.playsYou"), again = await words("ui.show.again"), stopWord = await words("ui.show.stop"), window_ = await words("ui.show.window");
 
     // ---- signed in from the game ----
@@ -224,7 +224,7 @@ async function run(id, port) {
     await picture("draft");
     await page.evaluate(function () { closeShow(); return api("/api/draft/discard", { method: "POST", body: {} }); });
     await page.reload();
-    await page.waitForSelector("#definition-show, #overview-host .ov-tiles");
+    await page.waitForSelector("#definition-show, #ov-players");
 
     // ---- a subcommand ----
     await open("commands", "reload_all");
@@ -341,7 +341,7 @@ async function run(id, port) {
     // ---- somebody who may only look ----
     var viewer = await context.newPage();
     await viewer.goto(base + "/dev-login?role=viewer");
-    await viewer.waitForSelector("#overview-host .ov-tiles");
+    await viewer.waitForSelector("#ov-players");
     await viewer.evaluate(function () { navShowDefinitions("triggers", "on-join"); loadList(); });
     await viewer.waitForSelector("#detail .detail-head");
     say(await viewer.locator("#definition-show").count() === 0, "somebody who may only look has no such button");

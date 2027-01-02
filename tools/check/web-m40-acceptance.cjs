@@ -433,7 +433,10 @@ async function run(id, port) {
     say(end === "gone" && String(await saved("cooldown")) === "71", "so is a setting", [end, await saved("cooldown")]);
     await back();
     end = await away(async function () { await press("#action-block-1 .block-open"); await page.waitForSelector("#action-field-message"); await page.fill("#action-field-message", "typed, not sent"); });
-    say(end === "asked", "an action's text that nobody pressed Save for is asked about", end);
+    say(end === "gone" && /typed, not sent/.test(JSON.stringify(await page.evaluate(function () { return api("/api/triggers/on-interval/yaml"); }))), "and an action's text (M44d)", end);
+    await back();
+    end = await away(async function () { await press("#action-add .act-plus"); await page.waitForSelector(".pick-input"); await page.fill(".pick-input", vi ? "tin nhan chat" : "chat message"); await page.keyboard.press("Enter"); await page.waitForSelector("#action-field-message"); await page.fill("#action-field-message", "typed, not sent"); });
+    say(end === "asked", "an action that was not added yet is asked about", end);
     await page.locator("#confirm-overlay-host button.link").click();
     say(await value("#action-field-message") === "typed, not sent", "and is still there for someone who stays", await value("#action-field-message"));
     await page.evaluate(function () { closeAct(); });

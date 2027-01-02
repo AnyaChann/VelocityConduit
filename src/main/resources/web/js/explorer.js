@@ -95,7 +95,7 @@ function explorerActionIcon(name) {
     eye: ["M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"],
     code: ["M8 6l-6 6 6 6", "M16 6l6 6-6 6"],
     // M36: the menu behind a definition's "more" button (three dots)
-    more: ["M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"]
+    more: ["M12 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z", "M12 18a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"]
   };
   (paths[name] || paths.plus).forEach(function (d) {
     var path = document.createElementNS(ns, "path");
@@ -206,7 +206,7 @@ state.explorerCollapsed = readExplorerCollapsed();
 // The Explorer's width is dragged (or set with the arrow keys) on a wide screen and remembered per browser; dragging it
 // narrower than EXPLORER_WIDTH.snap folds it away, the same as the hide button. Without storage the default width stays.
 var EXPLORER_WIDTH_KEY = "velocityconduit:explorer-width";
-var EXPLORER_WIDTH = { min: 220, max: 560, def: 310, snap: 170 };
+var EXPLORER_WIDTH = { min: 236, max: 560, def: 310, snap: 170 };
 function clampExplorerWidth(width) {
   var columns = document.querySelector(".columns");
   var room = columns && columns.clientWidth ? Math.floor(columns.clientWidth * 0.5) : EXPLORER_WIDTH.max;
@@ -288,6 +288,7 @@ function drawListTools() {
   tools.dataset.edit = String(!!state.canEdit);
   Array.prototype.slice.call(tools.children, 1).forEach(function (old) { old.remove(); });
   listTools().slice(1).forEach(function (tool) { if (tool) tools.appendChild(listTool(tool)); });
+  tools.appendChild(arrangeMenu());
   if (listSearch) tools.appendChild(listSearch.button); // made with the pane (labelListPane)
   fitListTools();
 }
@@ -460,8 +461,8 @@ function renderList(body) {
   // Skip the rebuild when nothing visible changed (every edit calls loadList); rebuilding flashes and resets hover/scroll.
   var signature = null;
   try {
-    signature = JSON.stringify([state.kind, state.query, state.items, state.files, state.skipped, state.draft && [state.draft.kind, state.draft.name, state.draft.file],
-      state.enabledOverrides, state.collapsedFiles, state.targetFileName, state.selected, state.canEdit, state.helpOpen,
+    signature = JSON.stringify([state.kind, state.query, state.items, state.files, state.skipped, state.draft && [state.draft.kind, state.draft.name, state.draft.file, state.draft.changed],
+      state.enabledOverrides, state.collapsedFiles, arrange.by, arrange.only, arrange.at, arrange.folds, state.targetFileName, state.selected, state.canEdit, state.helpOpen,
       I18N.locale]); // a language switch must rebuild the row tooltips too
   } catch (ignored) { signature = null; }
   applyExplorerCollapsed();
@@ -474,10 +475,10 @@ function renderList(body) {
   var previousScrollTop = list.scrollTop, line = clearList(list);
   state.listBody = body || state.listBody || { items: state.items, total: state.items.length };
   var total = typeof state.listBody.total === "number" ? state.listBody.total : state.items.length;
-  var displayItems = state.items.slice();
+  var displayItems = arrangeSift(state.items.slice());
   var draftOnlyItem = null;
   var expectedDraftKind = state.kind === "triggers" ? "trigger" : "command";
-  if (state.draft && state.draft.kind === expectedDraftKind && state.draft.name
+  if (state.draft && state.draft.changed !== false && state.draft.kind === expectedDraftKind && state.draft.name && arrange.only === "all"
       && state.draft.file && !displayItems.some(function (item) { return item.name === state.draft.name; })) {
     draftOnlyItem = {
       name: state.draft.name,
@@ -495,14 +496,18 @@ function renderList(body) {
   var countText = state.query ? tn("ui.list.results", total) : state.kind === "triggers" ? tn("ui.list.triggers", total) : tn("ui.list.commands", total);
   // the tooltip has all of it, also in a pane too narrow for these words; what only it says is read out with them
   var countMore = (draftOnlyItem ? t("ui.renderList.unappliedDraft") : "") + (state.skipped ? t("ui.renderList.unreadableSkipped", { skipped: state.skipped }) : "");
-  count.textContent = countText;
-  count.title = countText + countMore;
-  if (countMore) count.appendChild(el("span", { class: "offscreen", text: countMore }));
+  var left = arrangeFoot(count, displayItems.length);
+  if (!left) {
+    count.textContent = countText;
+    count.title = countText + countMore;
+  }
+  if (countMore && !left) count.appendChild(el("span", { class: "offscreen", text: countMore }));
   list.removeAttribute("role");
   list.setAttribute("aria-label", (state.kind === "triggers" ? t("ui.renderList.triggerFileExplorer") : t("ui.renderList.commandFileExplorer")));
 
   var queryNeedle = state.query.toLowerCase();
-  var visibleFiles = state.files.filter(function (file) {
+  var visibleFiles = arrange.by !== "file" ? [] : state.files.filter(function (file) {
+    if (arrange.only !== "all") return displayItems.some(function (item) { return item.file === file.path; });
     return !queryNeedle || file.name.toLowerCase().indexOf(queryNeedle) >= 0
       || displayItems.some(function (item) {
         return item.file === file.path && (!queryNeedle || item.name.toLowerCase().indexOf(queryNeedle) >= 0 || state.items.indexOf(item) >= 0);
@@ -513,7 +518,9 @@ function renderList(body) {
     syncListFold();
     // Without a file there is no row, with its "+", to start from: the way to the first file is here.
     var canStart = state.canEdit && !state.helpOpen;
-    list.insertBefore(el("li", { class: "explorer-empty" }, [state.query
+    list.insertBefore(el("li", { class: "explorer-empty" }, [arrange.only !== "all"
+      ? emptyBox(t({ look: "ui.arrange.noLook", off: "ui.arrange.noOff", quiet: "ui.arrange.noQuiet" }[arrange.only]), null, function () { arrangeOnly("all"); }, t("ui.arrange.all"))
+      : state.query
       ? emptyBox(t("ui.renderList.noMatch", { query: clipQuery(state.query) }), t("ui.list.tryShorter"), clearSearch, t("ui.list.clearSearch"))
       : emptyBox(state.kind === "triggers" ? t("ui.renderList.noTriggersYet") : t("ui.renderList.noCommandsYet"),
         canStart ? t("ui.list.firstFile") : null, canStart ? openCreateFileDialog : null, t("ui.openCreateFileDialog.createYamlFile"))]), line);
@@ -545,7 +552,8 @@ function renderList(body) {
   visibleFiles.forEach(function (file) {
     ensureFile(file.path, file);
   });
-  displayItems.forEach(function (item) {
+  var groups = arrange.by === "file" ? null : arrangeGroups(displayItems);
+  if (!groups) displayItems.forEach(function (item) {
     var filePath = str(item.file, t("ui.list.unassignedFile")).replace(/\\/g, "/");
     ensureFile(filePath, null).items.push(item);
   });
@@ -565,6 +573,8 @@ function renderList(body) {
       itemsByFile[key] = folder.files[name].items;
     });
   })(root);
+  if (groups) groups.forEach(function (group) { fileKeys.push(arrangeKey(group.name)); itemsByFile[arrangeKey(group.name)] = group.items; });
+  if (listIsSifted()) arrange.lone = fileKeys.filter(function (key) { return itemsByFile[key].length; })[0] || null;
   // the file holding the open definition stays unfolded, so "collapse all" never hides where you are; read when
   // used, because choosing a definition only marks its row and does not rebuild this list
   function foldableFileKeys() {
@@ -575,12 +585,12 @@ function renderList(body) {
   // One action folds or unfolds every file, whichever is next; unfolding also reopens collapsed folders.
   listFolding = {
     next: function () {
-      if (foldableFileKeys().some(function (key) { return !state.collapsedFiles[key]; })) return "collapse";
-      return fileKeys.concat(folderKeys).some(function (key) { return state.collapsedFiles[key]; }) ? "expand" : null;
+      if (foldableFileKeys().some(function (key) { return !listIsShut(key); })) return "collapse";
+      return fileKeys.concat(folderKeys).some(listIsShut) ? "expand" : null;
     },
     press: function () {
-      if (listFolding.next() === "collapse") foldableFileKeys().forEach(function (key) { state.collapsedFiles[key] = true; });
-      else fileKeys.concat(folderKeys).forEach(function (key) { delete state.collapsedFiles[key]; });
+      if (listFolding.next() === "collapse") foldableFileKeys().forEach(function (key) { listShut(key, true); });
+      else fileKeys.concat(folderKeys).forEach(function (key) { listShut(key, false); });
       renderList(state.listBody);
     }
   };
@@ -597,18 +607,27 @@ function renderList(body) {
   function foldRow(key, shut) {
     function row() { return list.querySelector('li[data-key="' + CSS.escape(key) + '"]'); }
     var now = row();
-    slideBox(row, function () { state.collapsedFiles[key] = shut; renderList(state.listBody); }, { gone: now && now.querySelector(":scope > .explorer-children") });
+    slideBox(row, function () {
+      var at = now ? now.getBoundingClientRect().top : 0;
+      if (!shut) listOpenAlone(key);
+      listShut(key, shut);
+      renderList(state.listBody);
+      var next = row();
+      if (!now || !next) return;
+      var off = next.getBoundingClientRect().top - at; // what was pressed stays under the hand
+      if (explorerCanFold()) list.scrollTop += off; else window.scrollBy(0, off);
+    }, { gone: now && now.querySelector(":scope > .explorer-children") });
   }
 
   function appendFolder(folder, parent) {
     var key = state.kind + ":folder:" + folder.path;
-    var collapsed = !!state.collapsedFiles[key];
+    var collapsed = listIsShut(key);
     var toggle = el("button", {
       type: "button",
       class: "explorer-toggle explorer-folder-toggle",
       "aria-expanded": String(!collapsed),
       title: folder.path,
-      onclick: function () { foldRow(key, !state.collapsedFiles[key]); }
+      onclick: function () { foldRow(key, !listIsShut(key)); }
     }, [
       explorerCaret(),
       explorerFolderIcon(),
@@ -630,10 +649,20 @@ function renderList(body) {
     li.appendChild(children);
   }
 
+  // One of the groups the list can stand in instead of its files (arrange.js)
+  function appendGroup(group, parent) {
+    var key = arrangeKey(group.name), collapsed = listIsShut(key);
+    var li = el("li", { class: "explorer-file is-group", "data-key": key }, [el("div", { class: "explorer-file-row" }, [el("button", {
+      type: "button", class: "explorer-toggle explorer-file-toggle", "aria-expanded": String(!collapsed), title: group.name, onclick: function () { foldRow(key, !listIsShut(key)); }
+    }, [explorerCaret(), el("span", { class: "explorer-label", text: group.name }), el("span", { class: "explorer-count", text: formatNumber(group.items.length) })])])]);
+    parent.appendChild(li);
+    if (!collapsed) li.appendChild(el("ul", { class: "explorer-children explorer-definitions" }, group.items.map(listItem)));
+  }
+
   var fileMenus = 0;
   function appendFile(file, parent) {
     var key = state.kind + ":file:" + file.path;
-    var collapsed = !!state.collapsedFiles[key];
+    var collapsed = listIsShut(key);
     // The API supplies definitions in their source YAML order; retain it in the Explorer.
     var items = file.items.slice();
     // Every file is a file row with its definitions under it, whether it holds one or many. (A file with one definition
@@ -653,7 +682,7 @@ function renderList(body) {
           toast(t("ui.renderList.newDefinitionsWillAdded", { path: file.path }), "info");
           return;
         }
-        foldRow(key, !state.collapsedFiles[key]);
+        foldRow(key, !listIsShut(key));
       }
     }, [
       explorerCaret(),
@@ -712,6 +741,8 @@ function renderList(body) {
   var rows = document.createDocumentFragment();
   topFolders.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (folder) { appendFolder(folder, rows); });
   topFiles.sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (file) { appendFile(file, rows); });
+  if (groups) groups.forEach(function (group) { appendGroup(group, rows); });
+  list.classList.toggle("is-by-kind", arrange.by === "kind");
   list.insertBefore(rows, line);
   list.scrollTop = previousScrollTop;
   drawListWire();
@@ -789,6 +820,7 @@ function listItem(item) {
     })
   ]);
   if (state.selected === item.name) button.setAttribute("aria-current", "true");
+  markDraftRow(button);
   // M38b: over the type, while the pointer is on the row. The keyboard and touch have the same action in the menu of the
   // open definition, so the list keeps one Tab stop for each row.
   var keep = state.canEdit && !state.helpOpen && !item.draftOnly ? el("button", {
@@ -796,6 +828,19 @@ function listItem(item) {
     onclick: function () { openSavePreset(state.kind, { name: item.name }); }
   }, [explorerActionIcon("preset")]) : null;
   return el("li", { class: "explorer-definition" + (keep ? " has-preset" : "") }, [button, keep]);
+}
+
+// M44d: the one with unsaved changes carries a point after its name
+function isDrafted(name) { return !!state.draft && state.draft.changed !== false && state.draft.name === name && String(state.draft.kind || "") === (state.kind === "commands" ? "command" : "trigger"); }
+function markDrafted() {
+  Array.prototype.forEach.call(document.querySelectorAll("#list .row[data-name]"), markDraftRow);
+}
+function markDraftRow(row) {
+  var on = isDrafted(row.dataset.name);
+  if (row.classList.contains("has-draft") === on) return;
+  row.classList.toggle("has-draft", on);
+  if (on) row.setAttribute("aria-description", t("ui.draftBar.unsaved")); else row.removeAttribute("aria-description");
+  row.title = row.dataset.name + (on ? ": " + t("ui.draftBar.unsaved") : "");
 }
 
 function markSelected() {
@@ -815,6 +860,7 @@ function markSelected() {
 
 // Explorer keys (see renderList) of the folders and YAML file that contain a definition.
 function explorerKeysFor(item) {
+  if (arrange.by !== "file") return [arrangeKey(arrangeGroup(item))];
   var file = str(item.file, t("ui.list.unassignedFile")).replace(/\\/g, "/");
   var parts = file.split("/").filter(function (part) { return !!part && part !== "."; });
   if (!parts.length) parts = [t("ui.list.unassignedFile")];
@@ -842,14 +888,18 @@ function revealInList(name) {
     if (state.draft.kind === expectedKind) item = { name: state.draft.name, file: state.draft.file };
   }
   if (!item) return null;
-  var changed = false;
-  explorerKeysFor(item).forEach(function (key) {
-    if (state.collapsedFiles[key]) { state.collapsedFiles[key] = false; changed = true; }
-  });
+  if (!arrangeHas(item, arrange.only)) { arrangeKind(); renderList(state.listBody); } // what is left out cannot be shown
+  var changed = false, keys = explorerKeysFor(item);
+  if (keys.some(listIsShut)) {
+    listOpenAlone(keys[0]);
+    keys.forEach(function (key) { listShut(key, false); });
+    changed = true;
+  }
   if (changed) renderList(state.listBody);
   var list = document.getElementById("list");
   var row = Array.prototype.filter.call(list.querySelectorAll(".row"), function (one) { return one.dataset.name === name; })[0];
   if (!row) return null;
+  if (!explorerCanFold()) { row.scrollIntoView({ block: "nearest" }); return row; } // on a phone the page scrolls, not the list
   var listRect = list.getBoundingClientRect();
   var rowRect = row.getBoundingClientRect();
   if (rowRect.top < listRect.top) list.scrollTop -= (listRect.top - rowRect.top) + 8;

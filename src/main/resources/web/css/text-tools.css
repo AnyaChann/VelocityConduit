@@ -9,14 +9,14 @@
   justify-content: center;
   gap: 6px;
   min-width: 32px;
-  height: 32px;
+  height: var(--control-h-sm);
   padding: 0 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-weight: 500;
   line-height: 20px;
   cursor: pointer;
@@ -26,7 +26,7 @@
 .text-tool:focus-visible, .text-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .text-tool svg { flex: none; width: var(--icon); height: var(--icon); }
 .text-tool[data-tool="style"] { display: none; }
-.text-letter { width: 16px; font-size: 14px; line-height: 20px; text-align: center; }
+.text-letter { width: 16px; font-size: var(--fs-3); line-height: 20px; text-align: center; }
 .text-letter.is-bold { font-weight: 800; }
 .text-letter.is-italic { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 600; }
 .text-letter.is-underlined { text-decoration: underline; text-underline-offset: 2px; }
@@ -36,9 +36,9 @@
 /* A field whose placeholders are filled when it runs, such as a command: "Insert" stands at the end of its line */
 .fillable { position: relative; min-width: 0; --insert-w: 84px; }
 .fillable > :is(input[type], textarea.field-textarea) { width: 100%; padding-right: calc(var(--insert-w) + 8px); }
-.fillable > .text-tool { position: absolute; top: calc((var(--control-h) - 28px) / 2); right: 0; height: 28px; max-width: var(--insert-w); color: var(--muted); }
+.fillable > .text-tool { position: absolute; top: calc((var(--control-h) - var(--control-h-xs)) / 2); right: 0; height: var(--control-h-xs); max-width: var(--insert-w); color: var(--muted); }
 .fillable > .text-tool:is(:hover, :focus-visible, [aria-expanded="true"]), .fillable:focus-within > .text-tool { color: var(--text); }
-.text-codes { display: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; color: var(--muted); font-size: 12.5px; line-height: 18px; }
+.text-codes { display: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; color: var(--muted); font-size: var(--fs-2); line-height: 18px; }
 .text-codes .link { flex: none; }
 .text-bar.has-codes .text-tools { display: none; }
 .text-bar.has-codes .text-codes { display: flex; }
@@ -52,7 +52,7 @@
 .text-blends .text-swatch:is(:focus-visible, [aria-pressed="true"]) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .text-aim { overflow-wrap: anywhere; }
 .text-row { display: flex; align-items: center; gap: 8px; }
-.text-row label { font-size: 13px; line-height: 20px; }
+.text-row label { font-size: var(--fs-2); line-height: 20px; }
 .text-row input[type="color"] { width: 40px; height: 28px; margin-right: auto; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); cursor: pointer; }
 .text-row .btn-sm { flex: none; }
 .text-row.is-end { justify-content: flex-end; }
@@ -64,14 +64,14 @@
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  min-height: 32px;
+  min-height: var(--control-h-sm);
   padding: 6px 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 20px;
   text-align: left;
   cursor: pointer;
@@ -82,16 +82,16 @@
 .text-values { display: flex; flex-direction: column; gap: 2px; height: 302px; max-height: 50dvh; margin: 0 -6px -14px; padding-bottom: 8px; overflow-y: auto; }
 .text-values > * { flex: none; }
 .text-signs { display: grid; grid-template-columns: repeat(8, 1fr); margin: 2px 6px 4px; padding: 4px; border-radius: var(--radius-md); background: var(--game-bg); }
-.text-sign { display: grid; place-items: center; height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
+.text-sign { display: grid; place-items: center; height: var(--control-h-xs); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
 .text-sign canvas { image-rendering: pixelated; }
 .text-sign:hover { background: rgba(255, 255, 255, .12); }
 .text-sign:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.text-values > strong { padding: 10px 8px 2px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 18px; }
+.text-values > strong { padding: 10px 8px 2px; color: var(--muted); font-size: var(--fs-1); font-weight: 600; line-height: 18px; }
 .text-values > strong:first-child { padding-top: 0; }
-.text-values > p { margin: 0; padding: 0 8px; color: var(--muted); font-size: 13px; line-height: 19px; }
+.text-values > p { margin: 0; padding: 0 8px; color: var(--muted); font-size: var(--fs-2); line-height: 19px; }
 .text-value { display: flex; flex-direction: column; min-width: 0; }
-.text-value code { padding: 0; border: 0; background: none; color: var(--muted); font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; }
-.text-side { flex: none; max-width: 40%; overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.text-value code { padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-1); line-height: 16px; overflow-wrap: anywhere; }
+.text-side { flex: none; max-width: 40%; overflow: hidden; color: var(--muted); font-size: var(--fs-2); text-overflow: ellipsis; white-space: nowrap; }
 .ps-field .text-bar { margin: -4px 0; }
 @media (max-width: 820px) {
   .text-tools { flex-wrap: nowrap; }
