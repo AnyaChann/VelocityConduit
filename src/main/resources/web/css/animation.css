@@ -511,9 +511,12 @@ textarea.anim-lines-text { white-space: pre; overflow-x: auto; field-sizing: fix
 /* Which text is edited: its name and its words, filled, in the head of the settings and in the time, and a frame on the screen */
 .anim-maker .anim-side-head { align-items: stretch; gap: 4px; padding: 8px 10px 6px 12px; }
 .anim-lines { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; }
-.anim-line { display: flex; flex: 0 1 190px; align-items: center; gap: 10px; min-width: 0; min-height: 46px; padding: 4px 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
+.anim-line { display: flex; flex: 0 1 auto; align-items: center; gap: 10px; min-width: 0; min-height: 46px; padding: 4px 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
 .anim-line > svg { flex: none; }
-.anim-line-text { display: grid; min-width: 0; }
+.anim-line-text { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.anim-line .anim-line-text::after { content: ""; width: 104px; max-width: 100%; } /* as wide as this, or as the name of the place, whatever letters the computer has; the words below it do not count */
+.anim-line:only-child .anim-line-text::after { width: 144px; }
+.anim-line .anim-line-words { width: 0; min-width: 100%; }
 .anim-line .anim-line-place { overflow: hidden; color: var(--text); font-size: var(--fs-3); font-weight: 600; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
 .anim-line-words { overflow: hidden; color: var(--muted); font-size: var(--fs-1); font-weight: 400; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .anim-line[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-fg); }

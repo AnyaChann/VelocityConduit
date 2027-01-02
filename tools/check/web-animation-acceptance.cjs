@@ -349,6 +349,16 @@ async function run(id, port) {
     await page.waitForTimeout(150);
     bad = await faults("#anim-overlay .anim-dialog", true);
     say(!bad.length, "that page is whole and in place", bad);
+    if (id === "wide") {
+      var broad = await page.evaluate(function () {
+        var names = Array.from(document.querySelectorAll("#anim-overlay .anim-line-place")).filter(function (e) { return e.closest(".anim-line"); }), before = names[0].closest(".anim-line").offsetWidth;
+        names.forEach(function (e) { e.style.letterSpacing = "1px"; });
+        var out = { before: before, after: names[0].closest(".anim-line").offsetWidth, cut: names.some(function (e) { return e.scrollWidth > e.clientWidth; }) };
+        names.forEach(function (e) { e.style.letterSpacing = ""; });
+        return out;
+      });
+      say(!broad.cut && broad.after > broad.before, "the name of the place is whole with wider letters too", broad);
+    }
     await picture("frames");
     await press("#anim-frame-copy");
     await page.fill("#anim-frame-text", "<red>*</red>");
